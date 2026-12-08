@@ -76,9 +76,27 @@ COUNTRIES = [
     ('Szlovákia', [
         ('stvr', 'STVR Hírek (magyarul)', 'A szlovák közmédia magyar nyelvű hírműsora (STVR, Dvojka)', '16917'),
     ]),
+    ('Románia', [
+        ('ytc', 'Erdély TV Híradó', 'Az Erdély TV hivatalos YouTube-csatornája – teljes adások',
+         ('UCygomhFP-Neg4waF9hMgShQ', r'^Híradó')),
+        ('ytc', 'Erdély TV – hírek (egyes tudósítások)', 'Az Erdély TV híradójának egyes riportjai',
+         ('UCygomhFP-Neg4waF9hMgShQ', r'^(?!Híradó)')),
+        ('ytc', 'Erdély TV 24plusz', 'Politikai háttérműsor az Erdély TV-n', ('UCS5t4xWMT6lIZ9tcPROUd5A', r'^24plusz')),
+        ('ytc', 'TVR Marosvásárhely – magyar adás', 'A TVR marosvásárhelyi magyar szerkesztőségének műsorai',
+         ('UCEW5GUgokgx4ezcxKCouP_g', None)),
+    ]),
     ('Szerbia', [
         ('rss', 'RTV Híradó (magyarul)', 'Újvidéki Rádió-Televízió, RTV 2, 19:00',
          'https://media.rtv.rs/hu/rss/hirado.xml'),
+        ('rss', 'RTV Napjaink', 'RTV – közéleti, bel- és külpolitikai műsor', 'https://media.rtv.rs/hu/rss/napjaink.xml'),
+        ('rss', 'RTV Glóbusz', 'RTV – külpolitikai magazin', 'https://media.rtv.rs/hu/rss/globusz.xml'),
+        ('rss', 'RTV Visszapillantó', 'RTV 2 – heti visszatekintés', 'https://media.rtv.rs/hu/rss/visszapillanto.xml'),
+        ('rss', 'Újvidéki Rádió: PoliTér (hang)', 'Az Újvidéki Rádió magyar adásának politikai műsora',
+         'https://media.rtv.rs/hu/rss/politer.xml'),
+        ('rss', 'Újvidéki Rádió: Objektív (hang)', 'Az Újvidéki Rádió magyar adásának műsora',
+         'https://media.rtv.rs/hu/rss/objektiv.xml'),
+        ('rss', 'Újvidéki Rádió: Közös nevezőn (hang)', 'Az Újvidéki Rádió magyar adásának műsora',
+         'https://media.rtv.rs/hu/rss/kozos-nevezon.xml'),
         ('rss', 'RTV Dnevnik (szerbül)', 'Újvidéki Rádió-Televízió, RTV 1, 17:00',
          'https://media.rtv.rs/sr_lat/rss/dnevnik.xml'),
         ('pannon', 'Pannon TV Híradó (magyarul)', 'Szabadka, 17:30 / 20:00 / 22:00 (a YouTube-kiegészítő kell hozzá)',
@@ -252,7 +270,12 @@ def ytc_entries(data):
     out = yt_entries(None, 'channel_id=' + channel_id)
     if pattern:
         out = [e for e in out if re.search(pattern, e['title'])]
-    return out
+    seen, uniq = set(), []
+    for e in out:                       # pl. élő közvetítés + feltöltés ugyanazzal a címmel
+        if e['title'] not in seen:
+            seen.add(e['title'])
+            uniq.append(e)
+    return uniq
 
 
 def yt_entries(playlist_id, query=None):
