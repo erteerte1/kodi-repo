@@ -67,6 +67,9 @@ COUNTRIES = [
     ('Horvátország', [
         ('official', 'HRT – Dnevnik', 'A hivatalos HRT-kiegészítő', r'hrti|\bhrt\b'),
     ]),
+    ('Szlovákia', [
+        ('stvr', 'STVR Hírek (magyarul)', 'A szlovák közmédia magyar nyelvű hírműsora (STVR, Dvojka)', '16917'),
+    ]),
     ('Szerbia', [
         ('rss', 'RTV Híradó (magyarul)', 'Újvidéki Rádió-Televízió, RTV 2, 19:00',
          'https://media.rtv.rs/hu/rss/hirado.xml'),
@@ -198,7 +201,7 @@ def country(i):
 def feed(i, k):
     kind, title, plot, data = COUNTRIES[int(i)][1][int(k)]
     try:
-        entries = {'rss': rss_entries, 'yt': yt_entries, 'pannon': pannon_entries}[kind](data)
+        entries = {'rss': rss_entries, 'yt': yt_entries, 'pannon': pannon_entries, 'stvr': stvr_entries}[kind](data)
     except Exception as e:
         xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
         xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
@@ -282,6 +285,39 @@ def pannon_play(path):
         xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
 
 
+STVR = 'https://www.stvr.sk'
+
+
+def stvr_entries(series):
+    data = json.loads(http('%s/json/tv/archiv?e=1&archive=1&s=%s&p=1&l=40&o=desc' % (STVR, series)))
+    out = []
+    for p in data.get('program') or []:
+        air = p.get('air') or ''
+        title = '%s – %s' % (p.get('name') or 'Hírek', air[:10].replace('-', '.') + '.' if air else '')
+        out.append({'title': title, 'date': air[:10], 'thumb': p.get('image'),
+                    'plot': p.get('synopsis') or p.get('description') or '',
+                    'url': url_for(m='stvr_play', s=series, id=p.get('ID'))})
+    return out
+
+
+def stvr_play(series, vid):
+    try:
+        embed = http('%s/embed/archive/%s/%s' % (STVR, series, vid))
+        m = re.search(r'var\s+url\s*=\s*"([^"]+)"\s*\+\s*ruurl', embed)
+        if not m:
+            raise RuntimeError('nem találom a lejátszó adatait')
+        data = json.loads(http('https:%sb=mozilla&p=win&v=97&f=0&d=1' % m.group(1)))
+        clip = (data.get('playlist') or [data.get('clip') or {}])[0]
+        src = ((clip.get('sources') or [{}])[0]).get('src')
+        if not src:
+            raise RuntimeError('nincs lejátszható forrás')
+        resolve(src, clip.get('title', ''), hls='.m3u8' in src)
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] STVR: %r' % e, xbmc.LOGERROR)
+        xbmcgui.Dialog().notification('Híradók', 'STVR: %s' % str(e)[:80], xbmcgui.NOTIFICATION_ERROR, 6000)
+        xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+
+
 def live():
     for i, (title, plot, _) in enumerate(LIVE):
         add_item(title, url_for(m='play_live', i=i), plot, folder=False, playable=True)
@@ -341,6 +377,8 @@ def run(argv):
         live()
     elif m == 'play_live':
         play_live(p['i'])
+    elif m == 'stvr_play':
+        stvr_play(p['s'], p['id'])
     elif m == 'pannon_play':
         pannon_play(p['u'])
     elif m == 'play_url':
