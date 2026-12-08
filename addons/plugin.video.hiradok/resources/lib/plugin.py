@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
 """Híradók – európai híradók egy helyen.
 
-A legutóbbi adásokat a már telepített kiegészítők (ARD, ZDF, ARTE, Rai Play, Mediaset) adják,
-így azok lejátszása, felirata és a magyar fordítás ugyanúgy működik, mint ott.
+Forrástípusok:
+  addon    – egy telepített kiegészítő adott menüpontja (ARD, ZDF, ARTE, Rai Play, Mediaset)
+  official – egy hivatalos kiegészítő (ORF ON, ČT, HRT, SRF, Médiaklikk), név alapján megkeresve
+  rss      – a műsorszolgáltató saját podcast-/videó-RSS-e (RTV Vojvodine)
+  yt       – a műsorszolgáltató hivatalos YouTube-lejátszási listája (a YouTube-kiegészítő játssza le)
 Az élő hírcsatornák kizárólag a műsorszolgáltatók hivatalos adásai.
 """
 import json
 import re
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 
 import xbmc
 import xbmcaddon
@@ -19,6 +24,7 @@ ADDON = xbmcaddon.Addon()
 ICON = ADDON.getAddonInfo('icon')
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 ARD_GW = 'https://api.ardmediathek.de/page-gateway/pages/ard/grouping/%s?embedded=true'
+YT = 'plugin.video.youtube'
 
 ARD = 'plugin.video.ardsub'
 ZDF = 'plugin.video.zdfsub'
@@ -27,58 +33,49 @@ RAI = 'plugin.video.raitv'
 MEDIASET = 'plugin.video.videomediaset'
 
 ADDON_NAMES = {ARD: 'ARD Mediathek + feliratok', ZDF: 'ZDF Mediathek + feliratok', ARTE: 'ARTE Mediathek + feliratok',
-               RAI: 'Rai Play', MEDIASET: 'Mediaset Infinity – Piers'}
+               RAI: 'Rai Play', MEDIASET: 'Mediaset Infinity – Piers', YT: 'YouTube'}
 
-# ---------------------------------------------------------------- legutóbbi adások
-# (cím, leírás, kiegészítő, paraméterek)
+# (ország, [(típus, cím, leírás, adat), ...])
 COUNTRIES = [
+    ('Magyarország', [
+        ('official', 'M1 Híradó – Médiaklikk', 'A hivatalos Médiaklikk-kiegészítő', r'mediaklikk|mtva'),
+    ]),
     ('Németország', [
-        ('Tagesschau', 'ARD, 20:00 – a legutóbbi adások', ARD,
-         {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2Vzc2NoYXU'}),
-        ('tagesthemen', 'ARD, késő esti hírmagazin', ARD,
-         {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2VzdGhlbWVu'}),
-        ('heute journal', 'ZDF, esti hírmagazin', ZDF, {'mode': 'search', 'q': 'heute journal'}),
-        ('heute 19 Uhr', 'ZDF, főműsoridős híradó', ZDF, {'mode': 'search', 'q': 'heute 19 Uhr'}),
-        ('ARTE Journal', 'ARTE, német–francia európai híradó', ARTE, {'mode': 'search', 'q': 'ARTE Journal'}),
+        ('addon', 'Tagesschau', 'ARD, 20:00', (ARD, {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2Vzc2NoYXU'})),
+        ('addon', 'tagesthemen', 'ARD, késő esti hírmagazin',
+         (ARD, {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2VzdGhlbWVu'})),
+        ('addon', 'heute journal', 'ZDF, esti hírmagazin', (ZDF, {'mode': 'search', 'q': 'heute journal'})),
+        ('addon', 'heute 19 Uhr', 'ZDF, főműsoridős híradó', (ZDF, {'mode': 'search', 'q': 'heute 19 Uhr'})),
+        ('addon', 'ARTE Journal', 'ARTE, német–francia európai híradó', (ARTE, {'mode': 'search', 'q': 'ARTE Journal'})),
+    ]),
+    ('Ausztria', [
+        ('official', 'ORF ON – ZIB és a többi ORF-híradó', 'A hivatalos ORF-kiegészítő (osztrák VPN kell)', r'orf'),
+    ]),
+    ('Svájc', [
+        ('official', 'SRF – Tagesschau', 'A hivatalos SRF Play TV kiegészítő', r'srfplay|\bsrf\b'),
     ]),
     ('Olaszország', [
-        ('Tg1, Tg2, Tg3', 'Rai – a legutóbbi kiadások', RAI, {'mode': 'tg'}),
-        ('Tg5', 'Mediaset – a legutóbbi kiadások', MEDIASET, {'action': 'search_results', 'q': 'Tg5', 'mode': 'episodes'}),
-        ('Rai élő csatornák (Rainews24 is)', 'Rai Play élő adások', RAI, {'mode': 'live_tv'}),
+        ('addon', 'Tg1, Tg2, Tg3', 'Rai – a legutóbbi kiadások', (RAI, {'mode': 'tg'})),
+        ('addon', 'Tg5', 'Mediaset – a legutóbbi kiadások',
+         (MEDIASET, {'action': 'search_results', 'q': 'Tg5', 'mode': 'episodes'})),
+        ('addon', 'Rai élő csatornák (Rainews24 is)', 'Rai Play élő adások', (RAI, {'mode': 'live_tv'})),
+    ]),
+    ('Csehország', [
+        ('official', 'ČT – Události, ČT24', 'A hivatalos Česká televize-kiegészítő',
+         r'ivysilani|ivysílání|ceskatelevize|česká televize|ceska televize|\bct24\b|\bčt\b'),
+    ]),
+    ('Horvátország', [
+        ('official', 'HRT – Dnevnik', 'A hivatalos HRT-kiegészítő', r'hrti|\bhrt\b'),
+    ]),
+    ('Szerbia', [
+        ('rss', 'RTV Híradó (magyarul)', 'Újvidéki Rádió-Televízió, RTV 2, 19:00',
+         'https://media.rtv.rs/hu/rss/hirado.xml'),
+        ('rss', 'RTV Dnevnik (szerbül)', 'Újvidéki Rádió-Televízió, RTV 1, 17:00',
+         'https://media.rtv.rs/sr_lat/rss/dnevnik.xml'),
+        ('yt', 'N1 Dnevnik – Belgrád', 'N1, 19:00 (a YouTube-kiegészítő kell hozzá)',
+         'PLtkTKfgc4b4VA7ytBRgVS1tHpQ7cC_VoT'),
     ]),
 ]
-
-# A hivatalos ORF-, cseh és horvát kiegészítőt név alapján keressük meg (azonosítójuk eltérhet):
-# (ország, cím, leírás, keresett minta az azonosítóban/névben)
-OFFICIAL = [
-    ('Ausztria', 'ORF ON – ZIB és a többi ORF-híradó', 'A hivatalos ORF-kiegészítő (osztrák VPN kell)',
-     r'orf'),
-    ('Csehország', 'ČT – Události, ČT24', 'A hivatalos Česká televize-kiegészítő',
-     r'ivysilani|ivysílání|ceskatelevize|česká televize|ceska televize|\bct24\b|\bčt\b'),
-    ('Horvátország', 'HRT – Dnevnik', 'A hivatalos HRT-kiegészítő',
-     r'hrti|\bhrt\b'),
-]
-
-
-def installed_video_addons():
-    q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Addons.GetAddons',
-         'params': {'type': 'xbmc.addon.video', 'enabled': True, 'properties': ['name']}}
-    try:
-        r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
-        return [(a['addonid'], a.get('name', '')) for a in r.get('result', {}).get('addons', [])]
-    except Exception:
-        return []
-
-
-def find_official(pattern):
-    rx = re.compile(pattern, re.I)
-    for aid, name in installed_video_addons():
-        if aid == 'plugin.video.hiradok':
-            continue
-        if rx.search(aid) or rx.search(name):
-            return aid, name
-    return None, None
-
 
 # ---------------------------------------------------------------- élő hírcsatornák (hivatalos adások)
 LIVE = [
@@ -109,14 +106,25 @@ def has_addon(aid):
     return xbmc.getCondVisibility('System.HasAddon(%s)' % aid)
 
 
-def add_dir(label, url, plot='', icon=None, folder=True, playable=False):
+def add_item(label, url, plot='', icon=None, folder=True, playable=False, date=None, duration=None):
     li = xbmcgui.ListItem(label)
     li.setArt({'icon': icon or ICON, 'thumb': icon or ICON})
     tag = li.getVideoInfoTag()
     tag.setPlot(plot)
+    if duration:
+        tag.setDuration(int(duration))
+    if date:
+        try:
+            tag.setFirstAired(date)
+        except Exception:
+            pass
     if playable:
         li.setProperty('IsPlayable', 'true')
     xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+
+
+def grey(text):
+    return '[COLOR grey]%s[/COLOR]' % text
 
 
 def end(content='videos'):
@@ -131,36 +139,118 @@ def http(url, headers=None, timeout=20):
         return r.read().decode('utf-8', 'replace')
 
 
+def installed_video_addons():
+    q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Addons.GetAddons',
+         'params': {'type': 'xbmc.addon.video', 'enabled': True, 'properties': ['name']}}
+    try:
+        r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
+        return [(a['addonid'], a.get('name', '')) for a in r.get('result', {}).get('addons', [])]
+    except Exception:
+        return []
+
+
+def find_official(pattern, addons):
+    rx = re.compile(pattern, re.I)
+    for aid, name in addons:
+        if aid == 'plugin.video.hiradok':
+            continue
+        if rx.search(aid) or rx.search(name):
+            return aid, name
+    return None, None
+
+
 # ---------------------------------------------------------------- menük
 def root():
     for i, (country, _) in enumerate(COUNTRIES):
-        add_dir('[B]%s[/B] – legutóbbi híradók' % country, url_for(m='country', i=i))
-    for i, (country, title, plot, pattern) in enumerate(OFFICIAL):
-        aid, name = find_official(pattern)
-        if aid:
-            add_dir('[B]%s[/B] – %s' % (country, title), 'plugin://%s/' % aid, '%s (%s)' % (plot, name))
-        else:
-            add_dir('[COLOR grey]%s – %s (a hivatalos kiegészítő nincs telepítve)[/COLOR]' % (country, title),
-                    url_for(m='missing_official', i=i), plot, folder=False)
-    add_dir('[B]Élő hírcsatornák[/B]', url_for(m='live'), 'Hivatalos élő adások')
+        add_item('[B]%s[/B]' % country, url_for(m='country', i=i))
+    add_item('[B]Élő hírcsatornák[/B]', url_for(m='live'), 'Hivatalos élő adások')
     end('files')
 
 
 def country(i):
-    _, items = COUNTRIES[int(i)]
-    for title, plot, aid, params in items:
-        if has_addon(aid):
-            target = 'plugin://%s/?%s' % (aid, urllib.parse.urlencode(params))
-            add_dir(title, target, plot)
+    name, items = COUNTRIES[int(i)]
+    addons = installed_video_addons() if any(it[0] == 'official' for it in items) else []
+    for k, (kind, title, plot, data) in enumerate(items):
+        if kind == 'addon':
+            aid, params = data
+            if has_addon(aid):
+                add_item(title, 'plugin://%s/?%s' % (aid, urllib.parse.urlencode(params)), plot)
+            else:
+                add_item(grey('%s (nincs telepítve: %s)' % (title, ADDON_NAMES.get(aid, aid))),
+                         url_for(m='missing', a=aid), plot, folder=False)
+        elif kind == 'official':
+            aid, aname = find_official(data, addons)
+            if aid:
+                add_item(title, 'plugin://%s/' % aid, '%s (%s)' % (plot, aname))
+            else:
+                add_item(grey('%s (a hivatalos kiegészítő nincs telepítve)' % title),
+                         url_for(m='missing_official'), plot, folder=False)
+        elif kind == 'yt' and not has_addon(YT):
+            add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
-            add_dir('[COLOR grey]%s (nincs telepítve: %s)[/COLOR]' % (title, ADDON_NAMES.get(aid, aid)),
-                    url_for(m='missing', a=aid), plot, folder=False)
+            add_item(title, url_for(m='feed', i=i, k=k), plot)
     end('files')
+
+
+def feed(i, k):
+    kind, title, plot, data = COUNTRIES[int(i)][1][int(k)]
+    try:
+        entries = rss_entries(data) if kind == 'rss' else yt_entries(data)
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
+        xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
+                                      xbmcgui.NOTIFICATION_ERROR, 6000)
+        return end()
+    for e in entries:
+        add_item(e['title'], e['url'], e.get('plot') or plot, e.get('thumb'), folder=False, playable=True,
+                 date=e.get('date'), duration=e.get('duration'))
+    end('episodes')
+
+
+def _dur(text):
+    s = 0
+    for p in re.findall(r'\d+', text or ''):
+        s = s * 60 + int(p)
+    return s or None
+
+
+def rss_entries(url):
+    root_el = ET.fromstring(http(url).encode('utf-8'))
+    out = []
+    for it in root_el.iter('item'):
+        enc = it.find('enclosure')
+        if enc is None or not enc.get('url'):
+            continue
+        media = enc.get('url').replace(' ', '%20')
+        date = ''
+        try:
+            date = parsedate_to_datetime(it.findtext('pubDate') or '').strftime('%Y-%m-%d')
+        except Exception:
+            pass
+        plot = re.sub(r'<[^>]+>', '', it.findtext('description') or '').strip()
+        out.append({'title': (it.findtext('title') or '').strip(), 'plot': plot, 'date': date,
+                    'duration': _dur(it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}duration')),
+                    'url': url_for(m='play_url', u=media)})
+    return out
+
+
+def yt_entries(playlist_id):
+    ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015',
+          'media': 'http://search.yahoo.com/mrss/'}
+    root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?playlist_id=' + playlist_id).encode('utf-8'))
+    out = []
+    for e in root_el.findall('a:entry', ns):
+        vid = e.findtext('yt:videoId', '', ns)
+        thumb = e.find('media:group/media:thumbnail', ns)
+        out.append({'title': e.findtext('a:title', '', ns), 'date': (e.findtext('a:published', '', ns) or '')[:10],
+                    'thumb': thumb.get('url') if thumb is not None else None,
+                    'url': 'plugin://%s/play/?video_id=%s' % (YT, vid)})
+    return out
 
 
 def live():
     for i, (title, plot, _) in enumerate(LIVE):
-        add_dir(title, url_for(m='play_live', i=i), plot, folder=False, playable=True)
+        add_item(title, url_for(m='play_live', i=i), plot, folder=False, playable=True)
     end('videos')
 
 
@@ -179,19 +269,22 @@ def m1_stream():
     return 'https:' + url if url.startswith('//') else url
 
 
+def resolve(url, title='', hls=True):
+    ia = hls and has_addon('inputstream.adaptive')
+    li = xbmcgui.ListItem(title, path=url if ia else url + '|User-Agent=' + urllib.parse.quote(UA))
+    if hls:
+        li.setMimeType('application/vnd.apple.mpegurl')
+        li.setContentLookup(False)
+    if ia:
+        li.setProperty('inputstream', 'inputstream.adaptive')
+        li.setProperty('inputstream.adaptive.stream_headers', 'User-Agent=' + urllib.parse.quote(UA))
+    xbmcplugin.setResolvedUrl(HANDLE, True, li)
+
+
 def play_live(i):
     title, plot, url = LIVE[int(i)]
     try:
-        if url == 'm1':
-            url = m1_stream()
-        ia = has_addon('inputstream.adaptive')
-        li = xbmcgui.ListItem(title, path=url if ia else url + '|User-Agent=' + urllib.parse.quote(UA))
-        li.setMimeType('application/vnd.apple.mpegurl')
-        li.setContentLookup(False)
-        if ia:
-            li.setProperty('inputstream', 'inputstream.adaptive')
-            li.setProperty('inputstream.adaptive.stream_headers', 'User-Agent=' + urllib.parse.quote(UA))
-        xbmcplugin.setResolvedUrl(HANDLE, True, li)
+        resolve(m1_stream() if url == 'm1' else url, title)
     except Exception as e:
         xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
         xbmcgui.Dialog().notification('Híradók', '%s: %s' % (title, str(e)[:80]), xbmcgui.NOTIFICATION_ERROR, 6000)
@@ -208,10 +301,14 @@ def run(argv):
         root()
     elif m == 'country':
         country(p['i'])
+    elif m == 'feed':
+        feed(p['i'], p['k'])
     elif m == 'live':
         live()
     elif m == 'play_live':
         play_live(p['i'])
+    elif m == 'play_url':
+        resolve(p['u'], hls=False)
     elif m == 'missing':
         missing(p['a'])
     elif m == 'missing_official':
