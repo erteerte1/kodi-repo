@@ -3269,6 +3269,8 @@ def dispatch():
         return search_menu()
     if action == 'search_prompt':
         return search_prompt(PARAMS.get('mode', 'all'))
+    if action == 'search_results':            # közvetlen keresés (pl. a Híradók kiegészítőből)
+        return search_results(PARAMS.get('q', ''), PARAMS.get('mode', 'all'))
     if action == 'play_v2':
         return play_v2(PARAMS.get('content_id', ''))
     if action == 'vod_diagnostic':

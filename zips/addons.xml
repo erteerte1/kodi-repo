@@ -57,6 +57,26 @@
   </extension>
 </addon>
 
+<addon id="plugin.video.hiradok" name="Híradók" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Európai híradók egy helyen: legutóbbi adások és élő hírcsatornák</summary>
+    <description lang="hu_HU">Tagesschau, tagesthemen, heute, ARTE Journal, Tg1/Tg2/Tg3, Tg5 a meglévő kiegészítőkön keresztül, valamint élő hírcsatornák hivatalos forrásból (tagesschau24, DW, France 24, Euronews, ORF 2, M1).</description>
+    <summary lang="en_GB">European news programmes in one place</summary>
+    <description lang="en_GB">Latest news broadcasts and live news channels from official sources.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
+
 <addon id="plugin.video.magyarstream" name="Magyar Stream Gyűjtő" version="6.3.3" provider-name="Magyar Stream">
   <requires><import addon="xbmc.python" version="3.0.0"/></requires>
   <extension point="xbmc.python.pluginsource" library="addon.py"><provides>video</provides></extension>
@@ -69,7 +89,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.21">
+<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.22">
   <requires>
     <import addon="xbmc.python" version="3.0.0" />
   </requires>
