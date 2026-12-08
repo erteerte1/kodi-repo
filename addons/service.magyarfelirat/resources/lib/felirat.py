@@ -589,7 +589,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         def progress(done, total, partial):
             if player is None or state['token'] != token or not player.isPlayingVideo():
                 return
-            if done == 1 and total > 1:                   # az első darab után: magyar az elején
+            if done < total:                              # minden darab után frissítjük a feliratot
                 live['n'] += 1
                 p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_%d.srt' % live['n'])
                 with open(p, 'w', encoding='utf-8') as f:
@@ -599,9 +599,16 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if not quiet:
             notify('Magyar felirat készül…', 5000)
         t0 = time.time()
+        start_at = 0
+        if player is not None:
+            try:
+                start_at = forditas.start_index(cues, player.getTime())   # ahol épp tart a lejátszás
+            except Exception:
+                start_at = 0
         hu, engines = forditas.translate_cues(
             cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
-            show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log)
+            show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
+            start_at=start_at)
         text = forditas.build_srt(hu)
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())

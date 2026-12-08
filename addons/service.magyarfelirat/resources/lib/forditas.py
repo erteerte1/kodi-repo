@@ -14,8 +14,8 @@ import urllib.request
 
 UA = 'Mozilla/5.0 (Linux; Android 12) Kodi service.magyarfelirat'
 GEMINI = 'https://generativelanguage.googleapis.com/v1beta/'
-FIRST_CHUNK = 70          # az első darab kicsi, hogy hamar legyen magyar szöveg
-CHUNK = 450               # a többi darab: 2-3 kérés egy epizódhoz (kevesebb kérés = kevesebb 429)
+FIRST_CHUNK = 60          # az első darab kicsi, hogy hamar legyen magyar szöveg
+CHUNK = 200               # a többi darab: 3-4 kérés egy epizódhoz; mindegyik után frissül a felirat
 
 
 class QuotaError(Exception):
@@ -359,13 +359,34 @@ def google_translate(lines, src='it'):
 SRC_NAMES = {'it': 'olasz', 'de': 'német', 'fr': 'francia', 'en': 'angol', 'es': 'spanyol'}
 
 
-def chunks(n):
-    i, first = 0, True
+def cue_seconds(timing):
+    m = re.match(r'(\d+):(\d+):(\d+)', timing or '')
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else 0
+
+
+def start_index(cues, seconds):
+    """Az a felirat, amelyik a lejátszás jelenlegi pontján (vagy utána) jön."""
+    for i, (t, _) in enumerate(cues):
+        if cue_seconds(t) >= seconds - 5:
+            return i
+    return 0
+
+
+def chunks(n, start=0):
+    """Darabok a lejátszás helyétől előre, aztán az elejétől a lejátszás helyéig."""
+    start = max(0, min(start, n - 1)) if n else 0
+    i, first = start, True
     while i < n:
         size = FIRST_CHUNK if first else CHUNK
-        yield i, min(n, i + size)
-        i += size
+        end = n if n - (i + size) < 60 and not first else min(n, i + size)   # ne maradjon apró vége
+        yield i, end
+        i = end
         first = False
+    i = 0
+    while i < start:
+        end = start if start - (i + CHUNK) < 60 else i + CHUNK
+        yield i, end
+        i = end
 
 
 class Incomplete(Exception):
@@ -376,7 +397,7 @@ class Incomplete(Exception):
 
 
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
-                   progress=None, log=lambda m: None):
+                   progress=None, log=lambda m: None, start_at=0):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
     Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
     a további munkát, Incomplete kivételt dob a részeredménnyel."""
@@ -387,7 +408,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     engines = set()
     gemini_ok = bool(key)
     google_ok = use_google
-    parts = list(chunks(len(texts)))
+    parts = list(chunks(len(texts), start_at))
     sname = SRC_NAMES.get(src, src)
     reason = ''
     for k, (a, b) in enumerate(parts):
@@ -428,7 +449,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                 google_ok = False
         if done is None:
             partial = [(cues[i][0], out[i]) for i in range(len(cues))]
-            if a == 0:
+            if k == 0:
                 raise RuntimeError(reason or 'Nincs működő fordító')
             raise Incomplete(reason or 'Nincs működő fordító', partial, engines)
         out[a:b] = done
