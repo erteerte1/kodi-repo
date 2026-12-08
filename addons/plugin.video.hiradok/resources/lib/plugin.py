@@ -72,6 +72,8 @@ COUNTRIES = [
          'https://media.rtv.rs/hu/rss/hirado.xml'),
         ('rss', 'RTV Dnevnik (szerbül)', 'Újvidéki Rádió-Televízió, RTV 1, 17:00',
          'https://media.rtv.rs/sr_lat/rss/dnevnik.xml'),
+        ('pannon', 'Pannon TV Híradó (magyarul)', 'Szabadka, 17:30 / 20:00 / 22:00 (a YouTube-kiegészítő kell hozzá)',
+         '/tv/hirado'),
         ('yt', 'N1 Dnevnik – Belgrád', 'N1, 19:00 (a YouTube-kiegészítő kell hozzá)',
          'PLtkTKfgc4b4VA7ytBRgVS1tHpQ7cC_VoT'),
     ]),
@@ -93,6 +95,7 @@ LIVE = [
     ('Euronews English', '', 'https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8'),
     ('Euronews Deutsch', '', 'https://cdn-euronews.akamaized.net/live/eds/euronews-de/25027/index.m3u8'),
     ('Euronews Italiano', '', 'https://cdn-euronews.akamaized.net/live/eds/euronews-it/25085/index.m3u8'),
+    ('Pannon TV', 'Szabadka – magyar nyelvű vajdasági televízió', 'https://stream2.nmih.hu:4102/live.m3u8'),
     ('M1 (kísérleti)', 'MTVA élő adás a mediaklikk.hu lejátszójából', 'm1'),
 ]
 
@@ -185,7 +188,7 @@ def country(i):
             else:
                 add_item(grey('%s (a hivatalos kiegészítő nincs telepítve)' % title),
                          url_for(m='missing_official'), plot, folder=False)
-        elif kind == 'yt' and not has_addon(YT):
+        elif kind in ('yt', 'pannon') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
             add_item(title, url_for(m='feed', i=i, k=k), plot)
@@ -195,7 +198,7 @@ def country(i):
 def feed(i, k):
     kind, title, plot, data = COUNTRIES[int(i)][1][int(k)]
     try:
-        entries = rss_entries(data) if kind == 'rss' else yt_entries(data)
+        entries = {'rss': rss_entries, 'yt': yt_entries, 'pannon': pannon_entries}[kind](data)
     except Exception as e:
         xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
         xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
@@ -246,6 +249,37 @@ def yt_entries(playlist_id):
                     'thumb': thumb.get('url') if thumb is not None else None,
                     'url': 'plugin://%s/play/?video_id=%s' % (YT, vid)})
     return out
+
+
+PANNON = 'https://pannonrtv.com'
+
+
+def pannon_entries(path):
+    out, seen = [], set()
+    for page in (0, 1):
+        html = http(PANNON + path + ('?page=%d' % page if page else ''))
+        for href, title in re.findall(r'<a[^>]+href="(%s/[^"?#]+)"[^>]*>\s*([^<]{3,120}?)\s*</a>' % re.escape(path), html):
+            if href in seen:
+                continue
+            seen.add(href)
+            m = re.search(r'(\d{4})(\d{2})(\d{2})', href)
+            out.append({'title': title.replace('&#039;', "'").replace('&amp;', '&'),
+                        'date': '%s-%s-%s' % m.groups() if m else '',
+                        'url': url_for(m='pannon_play', u=href)})
+    return out
+
+
+def pannon_play(path):
+    try:
+        html = http(PANNON + path)
+        m = re.search(r'(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=))([\w-]{11})', html)
+        if not m:
+            raise RuntimeError('ehhez az adáshoz nem találok videót')
+        li = xbmcgui.ListItem(path='plugin://%s/play/?video_id=%s' % (YT, m.group(1)))
+        xbmcplugin.setResolvedUrl(HANDLE, True, li)
+    except Exception as e:
+        xbmcgui.Dialog().notification('Híradók', 'Pannon TV: %s' % str(e)[:80], xbmcgui.NOTIFICATION_ERROR, 6000)
+        xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
 
 
 def live():
@@ -307,6 +341,8 @@ def run(argv):
         live()
     elif m == 'play_live':
         play_live(p['i'])
+    elif m == 'pannon_play':
+        pannon_play(p['u'])
     elif m == 'play_url':
         resolve(p['u'], hls=False)
     elif m == 'missing':
