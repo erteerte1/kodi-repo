@@ -13,7 +13,7 @@ import urllib.request
 UA = 'Mozilla/5.0 (Linux; Android 12) Kodi service.magyarfelirat'
 GEMINI = 'https://generativelanguage.googleapis.com/v1beta/'
 FIRST_CHUNK = 70          # az első darab kicsi, hogy hamar legyen magyar szöveg
-CHUNK = 220               # a többi darab: ~4-5 kérés egy epizódhoz
+CHUNK = 450               # a többi darab: 2-3 kérés egy epizódhoz (kevesebb kérés = kevesebb 429)
 
 
 class QuotaError(Exception):
@@ -93,6 +93,7 @@ def http(url, data=None, headers=None, timeout=60):
 # ---------------------------------------------------------------- Gemini
 _MODEL_CACHE = {}
 _BAD_MODELS = set()
+LOG = lambda m: None          # a szolgáltatás beállítja
 
 
 def _model_rank(name):
@@ -114,29 +115,33 @@ def _model_rank(name):
     return score
 
 
+def ranked_models(key):
+    """A használható 'flash' modellek, a legjobbtól (a kimerült/megszűnt modellek nélkül)."""
+    if key not in _MODEL_CACHE:
+        try:
+            data = json.loads(http(GEMINI + 'models?pageSize=200', headers={'x-goog-api-key': key}, timeout=20))
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 401, 403):
+                raise KeyError_('A Gemini-kulcs nem működik (HTTP %d).' % e.code)
+            data = {}
+        names = []
+        for m in data.get('models', []):
+            if 'generateContent' in m.get('supportedGenerationMethods', []):
+                n = m.get('name', '').split('/')[-1]
+                if _model_rank(n) >= 0:
+                    names.append(n)
+        names.sort(key=_model_rank, reverse=True)
+        _MODEL_CACHE[key] = names or ['gemini-2.5-flash', 'gemini-2.5-flash-lite']
+    return [n for n in _MODEL_CACHE[key] if n not in _BAD_MODELS]
+
+
 def pick_model(key, wanted=''):
     if wanted:
         return wanted
-    if key in _MODEL_CACHE:
-        return _MODEL_CACHE[key]
-    try:
-        data = json.loads(http(GEMINI + 'models?pageSize=200', headers={'x-goog-api-key': key}, timeout=20))
-    except urllib.error.HTTPError as e:
-        if e.code in (400, 401, 403):
-            raise KeyError_('A Gemini-kulcs nem működik (HTTP %d).' % e.code)
-        raise
-    best, best_s = 'gemini-2.5-flash', -1
-    for m in data.get('models', []):
-        if 'generateContent' not in m.get('supportedGenerationMethods', []):
-            continue
-        name = m.get('name', '').split('/')[-1]
-        if name in _BAD_MODELS:
-            continue
-        s = _model_rank(name)
-        if s > best_s:
-            best, best_s = name, s
-    _MODEL_CACHE[key] = best
-    return best
+    models = ranked_models(key)
+    if not models:
+        raise QuotaError('Mára minden Gemini-modell kerete elfogyott.')
+    return models[0]
 
 
 PROMPT = (
@@ -159,36 +164,42 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
     body = {'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
             'generationConfig': {'temperature': 0.3, 'responseMimeType': 'application/json',
                                  'thinkingConfig': {'thinkingBudget': 0}}}
-    url = GEMINI + 'models/%s:generateContent' % model_name
     hdr = {'x-goog-api-key': key}
-    for attempt in range(3):
+    waits = 0
+    while True:
+        url = GEMINI + 'models/%s:generateContent' % model_name
         try:
-            data = json.loads(http(url, body, hdr, timeout=120))
+            data = json.loads(http(url, body, hdr, timeout=180))
             break
         except urllib.error.HTTPError as e:
-            msg = e.read()[:400].decode('utf-8', 'replace')
+            msg = e.read()[:6000].decode('utf-8', 'replace')
+            low = msg.lower().replace('_', '').replace(' ', '')
             if e.code == 400 and 'thinking' in msg.lower() and 'thinkingConfig' in body['generationConfig']:
-                del body['generationConfig']['thinkingConfig']      # régebbi/újabb modell nem ismeri
+                del body['generationConfig']['thinkingConfig']      # a modell nem ismeri
+                continue
+            if e.code in (429, 404) and not model:
+                per_minute = e.code == 429 and 'perminute' in low and 'perday' not in low \
+                    and '"limit":0' not in low
+                if per_minute and waits < 3:
+                    m = re.search(r'retryDelay"\s*:\s*"(\d+)', msg)
+                    time.sleep(min(int(m.group(1)) + 2 if m else 30, 70))
+                    waits += 1
+                    continue
+                # napi keret elfogyott / a modellnek nincs ingyenes kerete / megszűnt: következő modell
+                _BAD_MODELS.add(model_name)
+                LOG('Gemini: %s nem használható most (HTTP %d), másik modellt próbálok' % (model_name, e.code))
+                model_name = pick_model(key)                         # QuotaError, ha nincs több
+                waits = 0
                 continue
             if e.code == 429:
-                if 'perday' in msg.lower().replace('_', '').replace(' ', '') or attempt == 2:
-                    raise QuotaError(msg)
-                time.sleep(20 * (attempt + 1))                       # percenkénti keret: várunk
-                continue
+                raise QuotaError(msg[:300])
             if e.code in (401, 403) or (e.code == 400 and 'api key' in msg.lower()):
                 raise KeyError_('A Gemini-kulcs nem működik.')
-            if e.code == 404 and not model and attempt < 2:
-                _BAD_MODELS.add(model_name)              # a modell megszűnt: másikat választunk
-                _MODEL_CACHE.pop(key, None)
-                model_name = pick_model(key)
-                url = GEMINI + 'models/%s:generateContent' % model_name
-                continue
-            if e.code >= 500 and attempt < 2:
+            if e.code >= 500 and waits < 2:
+                waits += 1
                 time.sleep(5)
                 continue
-            raise RuntimeError('Gemini HTTP %d: %s' % (e.code, msg))
-    else:
-        raise RuntimeError('Gemini: nem sikerült')
+            raise RuntimeError('Gemini HTTP %d: %s' % (e.code, msg[:200]))
     parts = data['candidates'][0]['content']['parts']
     text = ''.join(p.get('text', '') for p in parts if not p.get('thought'))
     text = re.sub(r'^```(?:json)?|```$', '', text.strip()).strip()
@@ -199,38 +210,50 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
 
 
 # ---------------------------------------------------------------- Google Fordító (kulcs nélkül)
+class GoogleBusy(Exception):
+    """A Google Fordító ideiglenesen letiltott (HTTP 429)."""
+
+
 def _gtx(text, src):
     data = urllib.parse.urlencode({'q': text})
-    url = ('https://translate.googleapis.com/translate_a/single?client=gtx&sl=%s&tl=hu&dt=t'
-           % src)
-    res = json.loads(http(url, data, {'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'},
-                          timeout=40))
-    return ''.join(seg[0] for seg in res[0] if seg and seg[0])
+    url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=%s&tl=hu&dt=t' % src
+    for attempt in range(4):
+        try:
+            res = json.loads(http(url, data, {'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'},
+                                  timeout=40))
+            return ''.join(seg[0] for seg in res[0] if seg and seg[0])
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 3:
+                time.sleep(15 * (attempt + 1))
+                continue
+            if e.code == 429:
+                raise GoogleBusy('A Google Fordító túl sok kérést kapott, később újra próbálom.')
+            raise
+
+
+def _gtx_lines(batch, src):
+    joined = '\n'.join(l.replace('\n', ' ¦ ') for l in batch)
+    res = _gtx(joined, src).strip('\n').split('\n')
+    if len(res) == len(batch):
+        return [r.replace(' ¦ ', '\n').replace('¦', '\n').strip() for r in res]
+    if len(batch) == 1:
+        return [' '.join(res).replace(' ¦ ', '\n').replace('¦', '\n').strip()]
+    h = len(batch) // 2                          # összecsúszott sorok: két felében újra
+    time.sleep(1)
+    return _gtx_lines(batch[:h], src) + _gtx_lines(batch[h:], src)
 
 
 def google_translate(lines, src='it'):
-    out = []
-    batch, size = [], 0
-    def flush():
-        if not batch:
-            return
-        joined = '\n'.join(l.replace('\n', ' ¦ ') for l in batch)
-        res = [r for r in _gtx(joined, src).strip('\n').split('\n')]
-        if len(res) == len(batch):
-            out.extend(r.replace(' ¦ ', '\n').replace('¦', '\n').strip() for r in res)
-        else:                                   # ha összecsúsztak a sorok: egyenként
-            for l in batch:
-                out.append(_gtx(l.replace('\n', ' ¦ '), src).replace(' ¦ ', '\n').replace('¦', '\n').strip())
-                time.sleep(0.2)
-        del batch[:]
-        time.sleep(0.5)
-    for l in lines:
-        if size + len(l) > 3500:
-            flush()
-            size = 0
-        batch.append(l)
-        size += len(l) + 1
-    flush()
+    out, batch, size = [], [], 0
+    for l in lines + [None]:
+        if l is None or (batch and size + len(l) > 3500):
+            if batch:
+                out.extend(_gtx_lines(batch, src))
+                time.sleep(1.5)
+            batch, size = [], 0
+        if l is not None:
+            batch.append(l)
+            size += len(l) + 1
     return out
 
 
@@ -247,44 +270,71 @@ def chunks(n):
         first = False
 
 
+class Incomplete(Exception):
+    """Csak részben sikerült: .cues a részben magyar felirat, .engines a használt motorok."""
+    def __init__(self, msg, cues, engines):
+        Exception.__init__(self, msg)
+        self.cues, self.engines = cues, engines
+
+
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                    progress=None, log=lambda m: None):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
-    Visszaad: (magyar cues, használt motor(ok) halmaza)."""
+    Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
+    a további munkát, Incomplete kivételt dob a részeredménnyel."""
+    global LOG
+    LOG = log
     texts = [b for _, b in cues]
     out = list(texts)
     engines = set()
     gemini_ok = bool(key)
+    google_ok = use_google
     parts = list(chunks(len(texts)))
+    sname = SRC_NAMES.get(src, src)
+    reason = ''
     for k, (a, b) in enumerate(parts):
         piece = texts[a:b]
         done = None
         if gemini_ok:
             try:
-                done = gemini_translate(piece, key, model, SRC_NAMES.get(src, src), show)
+                done = gemini_translate(piece, key, model, sname, show)
                 engines.add('Gemini')
-            except QuotaError:
-                log('Gemini-keret elfogyott, Google Fordítóra váltok')
+            except QuotaError as e:
+                log('Gemini-keret: %s' % e)
+                reason = 'elfogyott a Gemini mai kerete'
                 gemini_ok = False
             except KeyError_ as e:
                 log(str(e))
+                reason = str(e)
                 gemini_ok = False
             except Exception as e:                      # rossz válasz: kisebb darabokban újra
                 log('Gemini hiba (%r), két részben próbálom' % e)
                 try:
                     h = len(piece) // 2
-                    done = (gemini_translate(piece[:h], key, model, SRC_NAMES.get(src, src), show) +
-                            gemini_translate(piece[h:], key, model, SRC_NAMES.get(src, src), show))
+                    done = (gemini_translate(piece[:h], key, model, sname, show) +
+                            gemini_translate(piece[h:], key, model, sname, show))
                     engines.add('Gemini')
+                except QuotaError:
+                    reason = 'elfogyott a Gemini mai kerete'
+                    gemini_ok = False
                 except Exception as e2:
                     log('Gemini megint hibázott: %r' % e2)
-                    done = None
-        if done is None and use_google:
-            done = google_translate(piece, src)
-            engines.add('Google Fordító')
+        if done is None and google_ok:
+            try:
+                done = google_translate(piece, src)
+                engines.add('Google Fordító')
+            except Exception as e:
+                log('Google Fordító: %r' % e)
+                reason = (reason + '; ' if reason else '') + 'a Google Fordító most nem fogad kérést'
+                google_ok = False
         if done is None:
-            raise RuntimeError('Nincs működő fordító')
+            partial = [(cues[i][0], out[i]) for i in range(len(cues))]
+            if a == 0:
+                raise RuntimeError(reason or 'Nincs működő fordító')
+            raise Incomplete(reason or 'Nincs működő fordító', partial, engines)
         out[a:b] = done
         if progress:
             progress(k + 1, len(parts), [(cues[i][0], out[i]) for i in range(len(cues))])
+        if k + 1 < len(parts) and 'Gemini' in engines and gemini_ok:
+            time.sleep(4)                               # ne fussunk bele a percenkénti keretbe
     return [(cues[i][0], out[i]) for i in range(len(cues))], engines

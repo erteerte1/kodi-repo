@@ -490,6 +490,7 @@ def handle(player, token, state):
 # ---------------------------------------------------------------- fordítás
 WORK_DIR = 'special://temp/magyarfelirat_work/'
 IN_PROGRESS = set()
+COOLDOWN = {'until': 0}          # kerettúllépés után egy ideig nem fordítunk előre
 KEY_FILE = 'gemini_kulcs.txt'
 
 
@@ -526,8 +527,19 @@ def translation_enabled(a, kind):
             'other': sbool(a, 'tr_other', False)}.get(kind, False)
 
 
+APPLY_LOCK = threading.Lock()
+
+
+def _apply_locked(player, path, token, state):
+    with APPLY_LOCK:                                    # egyszerre csak egy betöltés fusson
+        try:
+            apply_subtitle(player, path, token, state)
+        except Exception as e:
+            log('betöltési hiba: %r' % e)
+
+
 def _apply_async(player, path, token, state):
-    t = threading.Thread(target=apply_subtitle, args=(player, path, token, state))
+    t = threading.Thread(target=_apply_locked, args=(player, path, token, state))
     t.daemon = True
     t.start()
 
@@ -588,10 +600,23 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         elif not quiet:
             notify('Magyar felirat kész (%s)' % ' + '.join(sorted(engines)), 5000)
         return saved
+    except forditas.Incomplete as e:
+        COOLDOWN['until'] = time.time() + 1800
+        log('részleges fordítás: %s' % e)
+        if player is not None and state['token'] == token and player.isPlayingVideo():
+            p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_vege.srt')
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(forditas.build_srt(e.cues))
+            _apply_async(player, p, token, state)
+        if not quiet:
+            notify('Csak részben lett magyar (%s). Később újra próbálom.' % e, 9000)
+        return None
     except Exception as e:
         log('fordítási hiba: %r' % e)
+        if '429' in str(e) or 'kerete' in str(e) or 'nem fogad' in str(e):
+            COOLDOWN['until'] = time.time() + 1800
         if not quiet:
-            notify('Fordítási hiba: %s' % str(e)[:80], 7000)
+            notify('Nem sikerült lefordítani: %s' % str(e)[:90], 9000)
         return None
     finally:
         IN_PROGRESS.discard(job)
@@ -632,6 +657,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
 def prefetch_next(a, it, roots):
     """A következő RaiPlay-részt is lefordítja a háttérben, ha még nincs magyar felirata."""
     import forras
+    if time.time() < COOLDOWN['until']:
+        return
     nxt = forras.next_rai_item(it.get('container', ''), it.get('path', ''))
     if not nxt:
         return
