@@ -1,0 +1,82 @@
+# Feliratszinkron
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#30000"
+msgid "Feliratszinkron"
+msgstr ""
+
+msgctxt "#30001"
+msgid "Forrás (a gépen)"
+msgstr ""
+
+msgctxt "#30002"
+msgid "Cél (a boxon)"
+msgstr ""
+
+msgctxt "#30003"
+msgid "Működés"
+msgstr ""
+
+msgctxt "#30010"
+msgid "Feliratok mappája a gépen (SMB/NFS megosztás)"
+msgstr ""
+
+msgctxt "#30011"
+msgid "Válaszd ki a gép megosztott feliratmappáját, pl. smb://192.168.1.10/Feliratok/"
+msgstr ""
+
+msgctxt "#30012"
+msgid "Felhasználónév a megosztáshoz (nem kötelező)"
+msgstr ""
+
+msgctxt "#30013"
+msgid "Csak akkor kell, ha a mappát nem Kodi hálózati helyként, jelszóval adtad hozzá."
+msgstr ""
+
+msgctxt "#30014"
+msgid "Jelszó a megosztáshoz (nem kötelező)"
+msgstr ""
+
+msgctxt "#30020"
+msgid "Letöltési mappa a boxon"
+msgstr ""
+
+msgctxt "#30021"
+msgid "Ide kerülnek a feliratok, a gépen lévő mappaszerkezettel együtt. A hiányzó mappákat a kiegészítő magától létrehozza."
+msgstr ""
+
+msgctxt "#30030"
+msgid "Csak feliratfájlok"
+msgstr ""
+
+msgctxt "#30031"
+msgid "Feliratkiterjesztések (vesszővel)"
+msgstr ""
+
+msgctxt "#30032"
+msgid "Megváltozott fájlok jelzése (méret alapján)"
+msgstr ""
+
+msgctxt "#30033"
+msgid "Ha a gépen lévő felirat mérete eltér a boxon lévőtől, frissítendőnek jelöli és szinkronizáláskor újra letölti."
+msgstr ""
+
+msgctxt "#30034"
+msgid "Állapot mutatása a sorozatlistában"
+msgstr ""
+
+msgctxt "#30035"
+msgid "Sorozatonként kiírja, hány felirat van már a boxon. Nagyon sok sorozatnál lassíthatja a lista betöltését."
+msgstr ""
+
+msgctxt "#30036"
+msgid "Automatikus szinkronizálás a Kodi indulásakor"
+msgstr ""
+
+msgctxt "#30037"
+msgid "Induláskor csendben letölti a hiányzó feliratokat, ha a gép elérhető."
+msgstr ""
+

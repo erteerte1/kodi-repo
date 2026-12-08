@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addons>
+<addon id="plugin.program.feliratszinkron" name="Feliratszinkron" version="1.0.0" provider-name="Tamas">
+    <requires>
+        <import addon="xbmc.python" version="3.0.0"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>executable video</provides>
+    </extension>
+    <extension point="xbmc.service" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="hu_HU">Feliratok letöltése a gép megosztott mappájából a boxra</summary>
+        <summary lang="en_GB">Copy subtitles from a shared PC folder to the box</summary>
+        <description lang="hu_HU">A gép (pl. OneDrive) feliratmappáját az otthoni hálózaton át (SMB/NFS) böngészi. Sorozatonként mutatja, mi van már a boxon és mi hiányzik; egyes fájlokat, mappákat vagy mindent letölt, a hiányzó mappákat magától létrehozza. Felhőbelépés nem kell.</description>
+        <description lang="en_GB">Browses the subtitle folder of your PC over the home network (SMB/NFS), shows what is already on the box and downloads what is missing.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <assets>
+            <icon>resources/icon.png</icon>
+        </assets>
+    </extension>
+</addon>
+
+<addon id="plugin.video.ardsub" name="ARD Mediathek + feliratok" version="1.0.1" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">ARD Mediathek filmek és sorozatok, feliratokkal</summary>
+    <summary lang="en_GB">ARD Mediathek films and series with subtitles</summary>
+    <description lang="hu_HU">Böngészés (rovatok, A–Z, adók) és keresés az ARD Mediathekben, sorozatok évadonként. Az ARD feliratait SRT-vé alakítja, betölti a lejátszóba, és kérésre elmenti egy mappába (pl. Sorozat S01E02.srt néven).</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>
+
+<addon id="plugin.video.artesub" name="ARTE Mediathek + feliratok" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">ARTE Mediathek filmek és sorozatok, feliratokkal</summary>
+    <summary lang="en_GB">ARTE Mediathek films and series with subtitles</summary>
+    <description lang="hu_HU">Böngészés (kezdőlap, kategóriák) és keresés az ARTE-n, sorozatok évadonként, ARTE élő adás. A feliratok a lejátszóban választhatók, és kérésre SRT-ként mappába menthetők (pl. Sorozat S01E02.srt néven). Nyelv: német, francia, angol, spanyol, olasz, lengyel.</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>
+
+<addon id="plugin.video.magyarstream" name="Magyar Stream Gyűjtő" version="6.3.3" provider-name="Magyar Stream">
+  <requires><import addon="xbmc.python" version="3.0.0"/></requires>
+  <extension point="xbmc.python.pluginsource" library="addon.py"><provides>video</provides></extension>
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Közös film- és sorozatkatalógus</summary>
+    <description lang="hu_HU">Közös film- és sorozatkatalógus a telepített Kodi-kiegészítőkből és a saját médiatárból: betanítható keresés, friss, műfaj és év szerinti listák, TMDb-leírások és szereplők, figyelt sorozatok új epizódokkal, közös Folytatás. A lejátszás az eredeti kiegészítőn keresztül történik. Csak jogszerűen hozzáférhető forrásokhoz.</description>
+    <platform>all</platform><license>GPL-2.0-or-later</license><language>hu</language>
+    <assets><icon>resources/icon.png</icon></assets>
+  </extension>
+</addon>
+
+<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.20">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0" />
+  </requires>
+  <extension library="default.py" point="xbmc.python.pluginsource">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <language>it hu</language>
+    <platform>all</platform>
+    <summary lang="hu_HU">Kodi 22 Mediaset Infinity – dinamikus többévados sorozatkezelés</summary>
+    <description lang="hu_HU">Kodi 22 kompatibilis Mediaset Infinity fork v2-alapú A–Z katalógussal és dinamikus sorozatcsalád-felderítéssel. A külön videóágon publikált évadokat ugyanahhoz az SE szülőhöz köti, a teljes epizódokat egy listába fűzi, és a később megjelenő évadokat is megpróbálja automatikusan hozzáadni. A lejátszás a hivatalos v2 entitlement folyamaton történik. A Mediaset feliratait SRT-vé alakítja, betölti és bekapcsolja, kérésre mappába menti.</description>
+    <license>GPL-3.0-only</license>
+    <source>https://github.com/phate89/Mediaset-Play-plugin.video.videomediaset</source>
+    <reuselanguageinvoker>false</reuselanguageinvoker>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>
+
+<addon id="plugin.video.zdfsub" name="ZDF Mediathek + feliratok" version="1.1.2" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">ZDF Mediathek filmek és sorozatok, feliratokkal</summary>
+    <summary lang="en_GB">ZDF Mediathek films and series with subtitles</summary>
+    <description lang="hu_HU">Böngészés (A–Z, kategóriák, műfajok, csatornák) és keresés a ZDF Mediathekben, sorozatok évadonként, filmek lejátszása. A ZDF feliratait automatikusan SRT-vé alakítja, betölti a lejátszóba, és kérésre el is menti egy mappába (pl. Sorozat S01E02.srt néven).</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>
+
+<addon id="repository.erteerte1" name="Tamás Kodi-tárolója" version="1.0.0" provider-name="Tamas">
+    <extension point="xbmc.addon.repository" name="Tamás Kodi-tárolója">
+        <dir>
+            <info compressed="false">https://raw.githubusercontent.com/erteerte1/kodi-repo/main/zips/addons.xml</info>
+            <checksum>https://raw.githubusercontent.com/erteerte1/kodi-repo/main/zips/addons.xml.md5</checksum>
+            <datadir zip="true">https://raw.githubusercontent.com/erteerte1/kodi-repo/main/zips/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="hu_HU">Tamás saját Kodi-bővítményei, automatikus frissítéssel</summary>
+        <summary lang="en_GB">Tamas's own Kodi add-ons with automatic updates</summary>
+        <description lang="hu_HU">ZDF, ARD, ARTE és Mediaset feliratokkal, Magyar Stream Gyűjtő, automatikus magyar felirat, Feliratszinkron.</description>
+        <description lang="en_GB">Personal Kodi add-ons.</description>
+        <platform>all</platform>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>
+
+<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.0.3" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.service" library="service.py" start="login"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Lejátszáskor automatikusan betölti a pendrive Felirat mappájából a sorozatrész magyar feliratát.</summary>
+    <description lang="hu_HU">Bármelyik kiegészítőben (RaiPlay, Mediaset, ZDF, ARD, ARTE stb.) indított sorozatrésznél megkeresi a csatlakoztatott meghajtók Felirat/Sorozatnév/SorozatnévS1E01 fájlját, betölti és bekapcsolja. Ha a részt nem tudja azonosítani, felkínálja az adott sorozat feliratlistáját.</description>
+    <summary lang="en_GB">Automatically loads the matching Hungarian subtitle from the Felirat folder on attached drives.</summary>
+    <description lang="en_GB">Looks for Felirat/ShowName/ShowNameS1E01 on attached drives when an episode starts playing in any add-on, and activates it.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
+</addons>

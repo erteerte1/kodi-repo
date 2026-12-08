@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.0.3" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.service" library="service.py" start="login"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Lejátszáskor automatikusan betölti a pendrive Felirat mappájából a sorozatrész magyar feliratát.</summary>
+    <description lang="hu_HU">Bármelyik kiegészítőben (RaiPlay, Mediaset, ZDF, ARD, ARTE stb.) indított sorozatrésznél megkeresi a csatlakoztatott meghajtók Felirat/Sorozatnév/SorozatnévS1E01 fájlját, betölti és bekapcsolja. Ha a részt nem tudja azonosítani, felkínálja az adott sorozat feliratlistáját.</description>
+    <summary lang="en_GB">Automatically loads the matching Hungarian subtitle from the Felirat folder on attached drives.</summary>
+    <description lang="en_GB">Looks for Felirat/ShowName/ShowNameS1E01 on attached drives when an episode starts playing in any add-on, and activates it.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

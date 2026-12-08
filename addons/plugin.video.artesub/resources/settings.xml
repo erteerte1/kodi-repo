@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Általános">
+    <setting id="lang" type="enum" label="ARTE nyelv (kínálat és hangsáv)" values="Deutsch|Français|English|Español|Italiano|Polski" default="0"/>
+  </category>
+  <category label="Feliratok">
+    <setting id="subs_autoshow" type="bool" label="Felirat bekapcsolása lejátszáskor" default="true"/>
+    <setting id="subs_lang" type="text" label="Előnyben részesített feliratnyelv (pl. de, fr, en)" default="de"/>
+    <setting id="subs_sdh" type="bool" label="Hallássérülteknek szóló (SDH) felirat előnyben" default="false"/>
+    <setting id="subs_external" type="bool" label="Felirat külön SRT-ként is a lejátszóba (ha a beépített nem jelenik meg)" default="false"/>
+    <setting id="subs_save" type="bool" label="SRT másolat mentése mappába" default="false"/>
+    <setting id="subs_folder" type="folder" label="Mentési mappa" default="" enable="eq(-1,true)"/>
+  </category>
+</settings>

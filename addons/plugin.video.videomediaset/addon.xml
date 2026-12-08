@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.20">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0" />
+  </requires>
+  <extension library="default.py" point="xbmc.python.pluginsource">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <language>it hu</language>
+    <platform>all</platform>
+    <summary lang="hu_HU">Kodi 22 Mediaset Infinity – dinamikus többévados sorozatkezelés</summary>
+    <description lang="hu_HU">Kodi 22 kompatibilis Mediaset Infinity fork v2-alapú A–Z katalógussal és dinamikus sorozatcsalád-felderítéssel. A külön videóágon publikált évadokat ugyanahhoz az SE szülőhöz köti, a teljes epizódokat egy listába fűzi, és a később megjelenő évadokat is megpróbálja automatikusan hozzáadni. A lejátszás a hivatalos v2 entitlement folyamaton történik. A Mediaset feliratait SRT-vé alakítja, betölti és bekapcsolja, kérésre mappába menti.</description>
+    <license>GPL-3.0-only</license>
+    <source>https://github.com/phate89/Mediaset-Play-plugin.video.videomediaset</source>
+    <reuselanguageinvoker>false</reuselanguageinvoker>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>

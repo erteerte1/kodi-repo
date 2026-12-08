@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Lejátszás">
+    <setting id="stream_mode" type="enum" label="Lejátszási mód" values="Automatikus (HLS, ha van inputstream.adaptive)|MP4 közvetlen link|HLS (inputstream.adaptive)" default="0"/>
+    <setting id="audio_lang" type="text" label="Előnyben részesített hangsáv nyelve (pl. deu, eng)" default="deu"/>
+    <setting id="audio_desc" type="bool" label="Hangos narráció (Audiodeskription) változat használata" default="false"/>
+  </category>
+  <category label="Feliratok">
+    <setting id="subs_enabled" type="bool" label="Feliratok letöltése és betöltése" default="true"/>
+    <setting id="subs_autoshow" type="bool" label="Felirat bekapcsolása lejátszáskor" default="true"/>
+    <setting id="subs_lang" type="text" label="Előnyben részesített feliratnyelv (pl. deu, eng)" default="deu"/>
+    <setting id="subs_save" type="bool" label="SRT másolat mentése mappába" default="false"/>
+    <setting id="subs_folder" type="folder" label="Mentési mappa" default="" enable="eq(-1,true)"/>
+  </category>
+</settings>

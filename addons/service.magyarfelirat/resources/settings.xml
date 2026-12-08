@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="32000">
+    <setting id="folder_name" type="text" label="32001" default="Felirat"/>
+    <setting id="auto_scan" type="bool" label="32002" default="true"/>
+    <setting id="notify" type="bool" label="32003" default="true"/>
+    <setting id="ask_on_episode_miss" type="bool" label="32004" default="true"/>
+    <setting id="ask_on_series_miss" type="bool" label="32005" default="false"/>
+    <setting id="delay" type="slider" label="32006" default="2" range="0,1,10" option="int"/>
+    <setting id="debug" type="bool" label="32007" default="false"/>
+  </category>
+  <category label="32010">
+    <setting type="lsep" label="32011"/>
+    <setting id="custom1" type="folder" label="32012" default=""/>
+    <setting id="custom2" type="folder" label="32013" default=""/>
+    <setting id="custom3" type="folder" label="32014" default=""/>
+  </category>
+</settings>

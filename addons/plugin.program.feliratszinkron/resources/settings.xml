@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings version="1">
+    <section id="plugin.program.feliratszinkron">
+        <category id="main" label="30000">
+            <group id="1" label="30001">
+                <setting id="source" type="path" label="30010" help="30011">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                        <writable>false</writable>
+                    </constraints>
+                    <control type="button" format="path">
+                        <heading>30010</heading>
+                    </control>
+                </setting>
+                <setting id="smb_user" type="string" label="30012" help="30013">
+                    <level>0</level>
+                    <default></default>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <control type="edit" format="string"><heading>30012</heading></control>
+                </setting>
+                <setting id="smb_pass" type="string" label="30014">
+                    <level>0</level>
+                    <default></default>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <control type="edit" format="string">
+                        <heading>30014</heading>
+                        <hidden>true</hidden>
+                    </control>
+                </setting>
+            </group>
+            <group id="2" label="30002">
+                <setting id="target" type="path" label="30020" help="30021">
+                    <level>0</level>
+                    <default>/storage/emulated/0/Feliratok/</default>
+                    <constraints>
+                        <allowempty>false</allowempty>
+                        <writable>true</writable>
+                    </constraints>
+                    <control type="button" format="path">
+                        <heading>30020</heading>
+                    </control>
+                </setting>
+            </group>
+            <group id="3" label="30003">
+                <setting id="only_subs" type="boolean" label="30030">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="extensions" type="string" label="30031">
+                    <level>0</level>
+                    <default>srt,ass,ssa,sub,idx,vtt,smi,sup,txt</default>
+                    <dependencies>
+                        <dependency type="enable" setting="only_subs">true</dependency>
+                    </dependencies>
+                    <control type="edit" format="string"><heading>30031</heading></control>
+                </setting>
+                <setting id="compare_size" type="boolean" label="30032" help="30033">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="show_counts" type="boolean" label="30034" help="30035">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="autosync" type="boolean" label="30036" help="30037">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+            </group>
+        </category>
+    </section>
+</settings>

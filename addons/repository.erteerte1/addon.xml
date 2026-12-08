@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="repository.erteerte1" name="Tamás Kodi-tárolója" version="1.0.0" provider-name="Tamas">
+    <extension point="xbmc.addon.repository" name="Tamás Kodi-tárolója">
+        <dir>
+            <info compressed="false">https://raw.githubusercontent.com/erteerte1/kodi-repo/main/zips/addons.xml</info>
+            <checksum>https://raw.githubusercontent.com/erteerte1/kodi-repo/main/zips/addons.xml.md5</checksum>
+            <datadir zip="true">https://raw.githubusercontent.com/erteerte1/kodi-repo/main/zips/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="hu_HU">Tamás saját Kodi-bővítményei, automatikus frissítéssel</summary>
+        <summary lang="en_GB">Tamas's own Kodi add-ons with automatic updates</summary>
+        <description lang="hu_HU">ZDF, ARD, ARTE és Mediaset feliratokkal, Magyar Stream Gyűjtő, automatikus magyar felirat, Feliratszinkron.</description>
+        <description lang="en_GB">Personal Kodi add-ons.</description>
+        <platform>all</platform>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+    </extension>
+</addon>

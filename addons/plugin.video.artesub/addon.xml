@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.artesub" name="ARTE Mediathek + feliratok" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">ARTE Mediathek filmek és sorozatok, feliratokkal</summary>
+    <summary lang="en_GB">ARTE Mediathek films and series with subtitles</summary>
+    <description lang="hu_HU">Böngészés (kezdőlap, kategóriák) és keresés az ARTE-n, sorozatok évadonként, ARTE élő adás. A feliratok a lejátszóban választhatók, és kérésre SRT-ként mappába menthetők (pl. Sorozat S01E02.srt néven). Nyelv: német, francia, angol, spanyol, olasz, lengyel.</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

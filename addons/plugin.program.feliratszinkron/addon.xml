@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.program.feliratszinkron" name="Feliratszinkron" version="1.0.0" provider-name="Tamas">
+    <requires>
+        <import addon="xbmc.python" version="3.0.0"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>executable video</provides>
+    </extension>
+    <extension point="xbmc.service" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="hu_HU">Feliratok letöltése a gép megosztott mappájából a boxra</summary>
+        <summary lang="en_GB">Copy subtitles from a shared PC folder to the box</summary>
+        <description lang="hu_HU">A gép (pl. OneDrive) feliratmappáját az otthoni hálózaton át (SMB/NFS) böngészi. Sorozatonként mutatja, mi van már a boxon és mi hiányzik; egyes fájlokat, mappákat vagy mindent letölt, a hiányzó mappákat magától létrehozza. Felhőbelépés nem kell.</description>
+        <description lang="en_GB">Browses the subtitle folder of your PC over the home network (SMB/NFS), shows what is already on the box and downloads what is missing.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+        <assets>
+            <icon>resources/icon.png</icon>
+        </assets>
+    </extension>
+</addon>

@@ -1,0 +1,60 @@
+# Kodi Media Center language file
+msgid ""
+msgstr ""
+"Project-Id-Version: service.magyarfelirat\n"
+"Language: en_GB\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#32000"
+msgid "Általános"
+msgstr "Általános"
+
+msgctxt "#32001"
+msgid "Feliratmappa neve a meghajtókon"
+msgstr "Feliratmappa neve a meghajtókon"
+
+msgctxt "#32002"
+msgid "Csatlakoztatott meghajtók automatikus átnézése"
+msgstr "Csatlakoztatott meghajtók automatikus átnézése"
+
+msgctxt "#32003"
+msgid "Értesítés, ha betöltöttem a feliratot"
+msgstr "Értesítés, ha betöltöttem a feliratot"
+
+msgctxt "#32004"
+msgid "Ha a részt nem ismerem fel: a sorozat feliratlistájának felajánlása"
+msgstr "Ha a részt nem ismerem fel: a sorozat feliratlistájának felajánlása"
+
+msgctxt "#32005"
+msgid "Ha a sorozatot sem találom: az összes sorozatmappa felajánlása"
+msgstr "Ha a sorozatot sem találom: az összes sorozatmappa felajánlása"
+
+msgctxt "#32006"
+msgid "Várakozás indítás után (másodperc)"
+msgstr "Várakozás indítás után (másodperc)"
+
+msgctxt "#32007"
+msgid "Hibakereső mód (kiírja, mit olvasott ki a lejátszott műsorból)"
+msgstr "Hibakereső mód (kiírja, mit olvasott ki a lejátszott műsorból)"
+
+msgctxt "#32010"
+msgid "Saját mappák"
+msgstr "Saját mappák"
+
+msgctxt "#32011"
+msgid "Csak akkor kell, ha az automatikus keresés nem találja a Felirat mappát"
+msgstr "Csak akkor kell, ha az automatikus keresés nem találja a Felirat mappát"
+
+msgctxt "#32012"
+msgid "1. feliratmappa"
+msgstr "1. feliratmappa"
+
+msgctxt "#32013"
+msgid "2. feliratmappa"
+msgstr "2. feliratmappa"
+
+msgctxt "#32014"
+msgid "3. feliratmappa"
+msgstr "3. feliratmappa"

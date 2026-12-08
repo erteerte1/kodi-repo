@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.ardsub" name="ARD Mediathek + feliratok" version="1.0.1" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">ARD Mediathek filmek és sorozatok, feliratokkal</summary>
+    <summary lang="en_GB">ARD Mediathek films and series with subtitles</summary>
+    <description lang="hu_HU">Böngészés (rovatok, A–Z, adók) és keresés az ARD Mediathekben, sorozatok évadonként. Az ARD feliratait SRT-vé alakítja, betölti a lejátszóba, és kérésre elmenti egy mappába (pl. Sorozat S01E02.srt néven).</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

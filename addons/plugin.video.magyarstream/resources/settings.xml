@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="TMDb – leírás, szereplők">
+    <setting type="lsep" label="Ingyenes kulcs: themoviedb.org → Profil → Beállítások → API"/>
+    <setting id="tmdb_enabled" type="bool" label="TMDb-adatok használata (leírás, szereplők, poszter, műfaj)" default="true"/>
+    <setting id="tmdb_key" type="text" label="TMDb API-kulcs (v3) vagy olvasási token (v4)" default=""/>
+    <setting id="tmdb_lang" type="labelenum" label="Leírások nyelve" values="hu-HU|en-US|de-DE" default="hu-HU"/>
+    <setting type="action" label="TMDb-fiók összekapcsolása (Megnézendő lista)" action="RunPlugin(plugin://plugin.video.magyarstream/?action=tmdb_link)"/>
+    <setting type="action" label="TMDb-fiók leválasztása" action="RunPlugin(plugin://plugin.video.magyarstream/?action=tmdb_unlink)"/>
+    <setting id="translate_search" type="bool" label="Idegen nyelvű forrásokban a cím fordításával keres (pl. olasz forrásban olaszul)" default="true"/>
+    <setting id="tmdb_limit" type="slider" label="Listánként legfeljebb ennyi címhez kér adatot" default="150" range="20,10,500" option="int"/>
+  </category>
+  <category label="Listák">
+    <setting id="auto_more" type="bool" label="Adatlapon a film címére is rákeres minden betanított keresőjű forrásban" default="true"/>
+    <setting id="audio_pref" type="labelenum" label="Források sorrendje az adatlapon és a „legjobb forrás” lejátszásnál" values="Szinkron elöl|Felirat elöl|Eredeti sorrend" default="Szinkron elöl"/>
+    <setting id="search_order" type="labelenum" label="Keresési találatok sorrendje" values="Újabbak elöl|Legjobb egyezés elöl" default="Újabbak elöl"/>
+    <setting id="pages_search_first" type="slider" label="Gyors keresés: oldalak száma addononként" default="2" range="1,1,10" option="int"/>
+    <setting id="pages_search" type="slider" label="Mélyebb keresés (Több találat): oldalak száma" default="10" range="1,1,30" option="int"/>
+    <setting id="pages_list" type="slider" label="Friss listák: oldalak száma forrásonként" default="3" range="1,1,10" option="int"/>
+    <setting id="pages_genre" type="slider" label="Műfaji listák: oldalak száma" default="5" range="1,1,20" option="int"/>
+    <setting id="pages_year" type="slider" label="Év szerinti listák: oldalak száma (egy év)" default="5" range="1,1,20" option="int"/>
+    <setting id="cache_hours" type="slider" label="Listák megőrzése visszalépéshez (óra)" default="12" range="1,1,48" option="int"/>
+    <setting id="parallel" type="bool" label="Addonok párhuzamos lekérése (gyorsabb; gyenge dobozon kapcsold ki)" default="true"/>
+    <setting id="timeout" type="slider" label="Időkorlát lassú addonra (másodperc)" default="30" range="10,5,120" option="int" enable="eq(-1,true)"/>
+  </category>
+  <category label="Háttér és követés">
+    <setting id="bg_enabled" type="bool" label="Háttérfrissítés (friss listák előtöltése, figyelt sorozatok)" default="true"/>
+    <setting id="bg_hours" type="labelenum" label="Frissítés gyakorisága (óra)" values="1|3|6|12|24" default="6" enable="eq(-1,true)"/>
+    <setting id="notify" type="bool" label="Értesítés új epizódról" default="true"/>
+    <setting id="next_episode" type="bool" label="Sorozatoknál a rész végén a következő felajánlása" default="true"/>
+    <setting id="track" type="bool" label="Lejátszások követése (Folytatás, Megnézve)" default="true"/>
+  </category>
+  <category label="Mentés és hibajelentés">
+    <setting type="action" label="Betanítások, kedvencek, figyelt sorozatok mentése fájlba" action="RunPlugin(plugin://plugin.video.magyarstream/?action=backup)"/>
+    <setting type="action" label="Visszaállítás mentésfájlból" action="RunPlugin(plugin://plugin.video.magyarstream/?action=restore)"/>
+    <setting type="action" label="Hibajelentés készítése (fájlba, elküldéshez)" action="RunPlugin(plugin://plugin.video.magyarstream/?action=bug_report)"/>
+  </category>
+</settings>

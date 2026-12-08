@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Feliratok">
+    <setting id="subs_enabled" type="bool" label="Feliratok letöltése és betöltése" default="true"/>
+    <setting id="subs_autoshow" type="bool" label="Felirat bekapcsolása lejátszáskor" default="true"/>
+    <setting id="subs_lang" type="text" label="Előnyben részesített feliratnyelv (pl. it)" default="it"/>
+    <setting id="subs_save" type="bool" label="SRT másolat mentése mappába" default="false"/>
+    <setting id="subs_folder" type="folder" label="Mentési mappa" default="" enable="eq(-1,true)"/>
+  </category>
+  <category label="Sebesség">
+    <setting id="cache_minutes" type="number" label="Listák gyorsítótárazása (perc, 0 = kikapcsolva)" default="30"/>
+    <setting id="clear_cache" type="action" label="Gyorsítótár törlése most" action="RunPlugin(plugin://plugin.video.videomediaset/?action=clear_cache)" option="close"/>
+  </category>
+</settings>

@@ -1,0 +1,167 @@
+6.3.3
+- A háttérfrissítés nem indul el és nem folytatódik, amíg a gyűjtőben keresés vagy listalekérés fut (15 perc múlva újrapróbálja).
+- Minden lekérés indulása, vége, időtartama és hibája bekerül a Kodi naplójába; a hibajelentés a háttérfrissítés és a keresés állapotát is mutatja.
+
+6.3.2
+- Keresési találatból megnyitott adatlapon is: a gyűjtő a film saját címére rákeres minden betanított keresőjű forrásban (pl. „karácsony” → „Karácsonyi kábulat”), és a talált változatokat hozzáadja. Ha a cím pontosan a beírt szó, nem keres újra.
+
+6.3.1
+- Keresés: az okos leállás csak két egymást követő, egyező cím nélküli oldal után állítja le a lapozást (eddig már az első ilyen oldal után), így azok az addonok sem maradnak le, amelyek az első oldalon eredeti, pl. angol címeket adnak.
+
+6.3.0
+- Forrásonkénti kapcsolók (Szolgáltatások → addon): használat a közös keresésben BE/KI, használat a listákban (friss, műfaj, év) BE/KI.
+- A források nyelve: a ZDF, ARD, ARTE stb. magától német, a RaiPlay és a Mediaset olasz; addononként átállítható.
+- Fordított keresés: magyarul beírt címnél a gyűjtő a TMDb-ből kikeresi a cím német, olasz stb. változatát, és az idegen nyelvű forrásban azzal keres (Összesítés: „keresve: …”). Kikapcsolható: Beállítások → TMDb.
+- Az idegen nyelvű forrás találatát a TMDb a forrás nyelvén azonosítja, így ugyanahhoz a magyar című tételhez kerül, magyar leírással.
+- A színészre keresés és a Felfedezés címei így a német és olasz forrásokban is megtalálhatók.
+
+6.2.0
+- Keresés színészre vagy alkotóra (főmenü, TMDb-kulccsal): név → találatok → az illető filmjei és sorozatai.
+- Szinkron/felirat jelölés a listákban is: SZ (zöld) = van szinkronos forrás, F (sárga) = van feliratos forrás; magyarázat az Összesítésben.
+- A szinkron/felirat felismerése a forrás leírásának elejét is figyeli, nem csak a címét.
+
+6.1.0
+- Műfaji, év szerinti, friss és szűrt listákból megnyitott adatlapon a gyűjtő a cím alapján minden betanított keresőjű forrásban is keres, és a talált változatokat hozzáadja („+N forrás a betanított keresőkből”). Így azok a források is megjelennek, amelyeknek nincs műfaji menüjük. Az eredmény 12 óráig megmarad. Kikapcsolható: Beállítások → Listák.
+
+6.0.0
+- Hibajelentés egy gombnyomással (főmenü, Beállítások → Mentés és hibajelentés): verziók, beállítások, források és a bővítmény naplósorai egy fájlban – TMDb-kulcs, jelszó és webcímek nélkül.
+- Szinkron/felirat jelölés a forrásoknál ([SZINKRON], [FELIRAT]); a források sorrendje beállítható (Szinkron elöl / Felirat elöl / Eredeti).
+- „Lejátszás a legjobb forrásból”: ha az első forrás nem indul el (hiba vagy 40 mp), automatikusan a következő jön.
+- Sorozatok: Évadok és epizódok a TMDb-ből magyar leírással, megnézett részek jelölésével; egy részre lépve a gyűjtő megkeresi a forrásokban, a sorozatok mappáiban is (évad → rész).
+- A rész végén a következő rész felajánlása (20 mp után magától bezárul; kikapcsolható).
+- Neked ajánlott: a megnézett filmjeid és sorozataid alapján (TMDb-ajánlások).
+- TMDb-fiók összekapcsolása (Beállítások → TMDb): Megnézendő lista a főmenüben, hozzáadás és eltávolítás a helyi menüből. A jelszót a bővítmény nem tárolja.
+- A friss listák a Kodi újraindítása után is azonnal megjelennek (lemezre mentve).
+
+5.6.0
+- Szereplők és alkotók: minden TMDb-vel azonosított címnél (cím oldala, adatlap, helyi menü) a szereplők, a rendező, a forgatókönyvíró, a zeneszerző stb. listája.
+- Egy személyre lépve az összes filmje és sorozata a legújabbtól, szerepnévvel, életrajzzal; bármelyikre lépve a gyűjtő megkeresi a forrásokban.
+- A Kodi saját információs ablakában a színészre kattintás továbbra is csak a helyi médiatárban keres (ezt a Kodi nem engedi átirányítani).
+
+5.5.0
+- Lejátszás közben az információs képernyőn (Info gomb, OSD) a TMDb leírása, szereplői, posztere és értékelése jelenik meg a gyűjtőből indított filmeknél (Kodi 20+).
+- Felfedezés (TMDb): eredeti nyelv szerint (41 nyelv, pl. olasz, izlandi) és gyártó ország szerint.
+- Minden listában (keresés, friss, műfaj, év): „Szűrés nyelv vagy ország szerint” – a találatok nyelvek és országok szerint, darabszámmal.
+- A TMDb-adatok kiegészülnek az eredeti nyelvvel és a gyártó országokkal (a régebbi tárolt adatok automatikusan frissülnek).
+
+5.4.0
+- Keresési sorrend: a címben a keresett szót tartalmazó találatok elöl, a legújabbtól a régebbiek felé; utánuk az elválasztó alatt a többi, szintén évszám szerint. Beállítások → Listák: „Legjobb egyezés elöl” is választható.
+- Külön sorozatkereső: addononként betanítható „Keresés – sorozatok (külön kereső)”; a közös keresés a filmes és a sorozatos keresőt egyszerre használja (egyedül is működik).
+
+5.3.1
+- Mentés: a TMDb-kulcs (és a többi beállítás) a Kodi beállításfájljából is kiolvasva kerül a mentésbe; a mentés végén kiírja, hogy a kulcs bekerült-e, és figyelmeztet, ha nem.
+
+5.3.0
+- Gyorsabb keresés: először addononként csak 2 oldal (beállítható); a lista alján „Több találat – mélyebb keresés” (alapból 10 oldal).
+- Okos leállás: ha egy oldalon már nincs a keresett szót tartalmazó cím, az adott addonban nem lapoz tovább.
+- Az addonok párhuzamos lekérése alapból bekapcsolva (3 egyszerre); a túl lassú addon az időkorlát után kimarad, a többi találat megjelenik. Gyenge dobozon kikapcsolható.
+- Részleges keresés (betanított kereső nélkül) legfeljebb a friss listák oldalszámáig.
+
+5.2.1
+- Mentés javítva: közvetlen írás ideiglenes fájl nélkül (hálózati mappára is), a hiba pontos okának kiírása.
+- Androidon, ha a pendrive vagy a kiválasztott mappa nem írható, automatikusan ugyanarra a meghajtóra, a Kodi saját mappájába (Android/data/.../files/MagyarStream) ment; végső tartalék a Kodi adatmappája. A mentés helyét kiírja.
+- Visszaállítás: a beállításokat (TMDb-kulcs stb.) a Kodin keresztül állítja be, így a Kodi nem írja vissza a régieket; a régi mentésfájlokat is kezeli. A legutóbbi mentés mappájában nyílik.
+- Mentés és visszaállítás a Szolgáltatások menüből is elérhető.
+
+5.2.0
+- Új: Felfedezés (TMDb) – filmek és sorozatok: népszerű, felkapott, legjobbra értékelt, moziban most, hamarosan, év szerint (1920-tól), műfaj szerint; lapozható, poszterrel, leírással, értékeléssel.
+- Egy címet kiválasztva a gyűjtő megkeresi a telepített forrásokban (magyar, majd eredeti címmel), és csak az ehhez a filmhez tartozó találatokat mutatja; ha nincs meg, ezt jelzi.
+- Hivatalos hazai elérhetőség a címnél (előfizetéses, ingyenes, kölcsönözhető – a TMDb/JustWatch adataiból).
+- Hasonló címek a helyi menüből és a cím oldaláról.
+- A forrásokból készült év és műfaj szerinti listák tetején link a TMDb teljes listájához.
+
+5.1.0
+- Automatikus felismerés betanítás nélkül: Szolgáltatások → „Automatikus felismerés – minden szolgáltatás”, vagy addononként. Üres beállításnál a főmenü első pontja.
+- Felismeri a legfrissebb filmek és sorozatok/epizódok listáját, a műfaji almenüket (magyar, angol, német nevek), az év szerinti menüt (sablon két évszámos menüpontból) és a keresést, ha az addon elmenti a korábbi kereséseket.
+- Mentés előtt jóváhagyó lista; a kézi betanítást sosem írja felül, és az újrafuttatás csak új menüpontot ajánl.
+- Biztonság: keresés, beállítások, bejelentkezés, letöltés és hasonló menüpontokat nem nyit meg; legfeljebb 30 mappát néz át addononként, két szint mélyen.
+- A mentésfájl az automatikus felismerés adatait is tartalmazza.
+
+5.0.0
+- TMDb-adatok: magyar leírás, szereplők, rendező, műfaj, értékelés, poszter és háttérkép a listákban és az információs panelen (Beállítások → TMDb-kulcs). Szigorú címegyezés, helyi gyorsítótár (30 nap).
+- A listák tartalomtípust jeleznek a Kodinak, így a felület a bal oldali panelen is mutatja a leírást.
+- Csoportosítás TMDb-azonosító szerint is: „Dűne” és „Dune” egy tételbe kerül.
+- Műfaji és év szerinti listák a TMDb műfaj- és évadatait is használják.
+- Figyelt sorozatok: helyi menüből figyelhető sorozat, háttérellenőrzés, értesítés és „Új epizódok” lista.
+- Közös Folytatás és Megnézve jelölés minden forrásra; a gyűjtőből indított lejátszás követése, folytatás a megszakítás helyétől.
+- Háttérfrissítés: a friss listák előtöltése a beállított időközönként (lejátszás közben nem fut).
+- Beállítások: oldalkorlátok, listamegőrzés, párhuzamos lekérés (kísérleti), háttérfrissítés, értesítések.
+- Widgetmód (&widget=1): párbeszédablakok nélkül, a kezdőképernyő-widgetekhez.
+- Mentés és visszaállítás: betanítások, kedvencek, figyelt sorozatok, beállítások egy ZIP-fájlba.
+- Kodi 20+ InfoTagVideo, Kodi 19 visszaeséssel; a kód modulokra bontva (core, tmdb, watch).
+- Javítás: egy menüpont betanításának törlése hibával leállt.
+
+4.4.0
+- Keresési találatok rangsorolása: elöl a pontos címegyezés, majd a keresőszóval kezdődő, a szót tartalmazó, végül a toldalékos (pl. „tengeren”) címek.
+- Azok a találatok, amelyek címében egyáltalán nem szerepel a keresett szó, egy elválasztó sor alá kerülnek („Egyéb találatok”).
+- Azonos szinten a szolgáltatások eredeti sorrendje megmarad.
+
+4.3.0
+- Azonos címek összevonása: a címből levágja a formázást és a kiegészítéseket ([HD], (Szinkronos), „Magyar szinkron”, 1080p stb.), és a címbe írt évszámot is felismeri, pl. „Avatar (2009) [HD]” és „Avatar – Magyar szinkron” egy tételbe kerül.
+- Évszám nélküli találat a cím egyetlen ismert évéhez csatlakozik; eltérő évű azonos címek (remake-ek) külön maradnak, de egymás alatt.
+- Az adatlapon minden forrásnál látszik az eredeti cím, így megkülönböztethetők a változatok.
+
+4.2.1
+- A találati és katalóguslisták 15 perc helyett 12 óráig (vagy a Kodi újraindításáig) maradnak meg, így egy film megnézése után a visszalépés nem indít új keresést. A legutóbbi 10 lista marad meg. Friss lekéréshez a lista alján lévő „Lista frissítése” pont szolgál.
+
+4.2.0
+- Új főmenüpontok: Filmek év szerint, Sorozatok év szerint (az aktuális évtől 2000-ig évenként, előtte évtizedenként, valamint 1920 előtt).
+- Források: saját Kodi-médiatár; szolgáltatásonként betanítható év szerinti lista két mintaévvel (Szolgáltatások → addon → Év szerinti lista), egy évre legfeljebb 5 oldal, évtizednél évenként 1 oldal; a betanított friss listák elemei, ha az addon megadja az évet.
+
+4.1.0
+- Új főmenüpontok: Filmek műfaj szerint, Sorozatok műfaj szerint (20 műfaj).
+- Források: saját Kodi-médiatár műfaja; szolgáltatásonként betanítható műfaji menüpontok (Szolgáltatások → addon → Műfaji menüpontok betanítása), legfeljebb 5 oldal; a betanított friss listák elemei, ha az addon megadja a műfajt.
+- Magyar, angol és német műfajnevek felismerése (pl. Vígjáték / Comedy / Komödie).
+- A műfaji listák is 15 percig megmaradnak visszalépéskor.
+
+4.0.9
+- Visszalépéskor a gyűjtő nem keres újra: a legutóbbi 6 lista 15 percig a Kodi-munkamenetben marad.
+- A keresőszó bekerül a találati lista címébe, így a Vissza gomb nem kér újra keresőszót.
+- Új „Lista frissítése” pont a találatok alján, ha mégis friss lekérés kell.
+
+4.0.8
+- Lapozás: a gyűjtő követi az addonok „Következő oldal” elemeit. Betanított keresésnél legfeljebb 10, friss listáknál 3, részleges keresésnél 10 oldal; forrásonként legfeljebb 500 elem.
+- Az Összesítés oldalszámot is mutat, és jelzi, ha lett volna még további oldal.
+- Egy listában legfeljebb 500 csoportosított tétel jelenik meg (korábban 250).
+
+4.0.7
+- Sikertelen keresésbetanításnál mindkét minta megfigyelt címe megjelenik, így látható, szerepel-e benne a keresőszó.
+- A biztonsági szűrő egész szavakat vizsgál: az „author” és hasonló paraméterek már nem akadályozzák a mentést.
+- Gyorsítótár-paraméterek (időbélyeg, t, _, rnd stb.) kihagyása a keresési sablonból.
+- Betanítás közbeni hiba nem szakítja meg csendben a folyamatot; a Kodi naplóba kerül.
+
+4.0.6
+- Kimaradt engedélyezett pluginok kézi kijelölése.
+- Keresés a betanított film- és sorozatlistákban, ha nincs teljes kereső; forrásonkénti részleges jelzés.
+- Szolgáltatásonkénti keresési próba és kibővített diagnosztika.
+
+4.0.5
+- Sikertelen első minta után is elindítható a második.
+- Mintánkénti diagnosztika, mentés kizárólag két egyező érvényes mintánál.
+- A gyökérmappa nem írja felül a diagnosztikai státuszt.
+
+4.0.4
+- Kétmintás keresésbetanítás, látható összetett keresési paraméterek ellenőrzésével.
+- A felismert keresési útvonal rögzítése visszalépés előtt.
+
+4.0.3
+- Keresés betanítása: felismerési értesítés, részletes hibaok, helyben tárolt útvonalak változatlanok.
+
+4.0.2
+- Szolgáltatásonként teljes betanítás törlése.
+- Egyedi törlés megerősítéssel; más szolgáltatások beállításai megmaradnak.
+- Az érintett folyamatban lévő betanítás megszakítása törléskor.
+
+4.0.1
+- Legutóbbi 30 keresés helyi tárolása és újraindítása.
+- Egyedi törlés és megerősített teljes törlés.
+- Ismételt keresések előre kerülnek, duplikáció nélkül.
+
+4.0.0
+- Közös katalógus: filmek, sorozatok, újdonságok.
+- Opt-in keresési és katalógusmappák, megerősítéssel.
+- Csoportosított filmadatlap és forrásválasztás.
+- Eredeti Kodi addonra delegált lejátszás.
+- Címkedvencek, helyi médiatár és folytatás.
+- Filmio belépési pont a telepített Kodi addonhoz.
+- Szimulált tesztelés; valódi Kodi kompatibilitás ellenőrzendő.
