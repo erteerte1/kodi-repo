@@ -494,21 +494,36 @@ COOLDOWN = {'until': 0}          # kerettúllépés után egy ideig nem fordítu
 KEY_FILE = 'gemini_kulcs.txt'
 
 
+def _key_from_text(t):
+    m = re.search(r'AIza[0-9A-Za-z_\-]{20,}', t or '')
+    return m.group(0) if m else ''
+
+
 def gemini_key(a, roots):
-    k = (a.getSetting('gemini_key') or '').strip()
+    """A kulcs a beállításokból, vagy egy 'gemini' nevű szövegfájlból (gemini_kulcs.txt,
+    gemini_kulcs.txt.txt stb.) a Felirat mappában vagy a meghajtó gyökerében."""
+    k = _key_from_text(a.getSetting('gemini_key'))
     if k:
         return k
-    for r in roots + [fallback_root()]:
-        p = join(r, KEY_FILE)
-        if xbmcvfs.exists(p):
-            try:
-                f = xbmcvfs.File(p)
-                k = f.read().strip().split()[0] if f else ''
-                f.close()
-                if k:
-                    return k
-            except Exception:
-                pass
+    places = list(roots) + [fallback_root()]
+    for r in roots:                                     # a meghajtó gyökere is (Felirat mappa szülője)
+        parent = re.sub(r'[^\\/]+[\\/]?$', '', r.rstrip('/\\') + '/')
+        if parent and parent not in places:
+            places.append(parent)
+    for r in places:
+        for f in listdir(r)[1]:
+            n = norm(f)
+            if 'gemini' in n and (n.endswith('txt') or 'kulcs' in n or 'key' in n):
+                try:
+                    h = xbmcvfs.File(join(r, f))
+                    raw = h.readBytes()
+                    h.close()
+                    k = _key_from_text(bytes(raw).decode('utf-8', 'ignore'))
+                    if k:
+                        log('Gemini-kulcs innen: %s' % join(r, f))
+                        return k
+                except Exception as e:
+                    log('kulcsfájl hiba: %r' % e)
     return ''
 
 
@@ -562,9 +577,12 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         use_google = a.getSetting('engine') != '2'          # 0: Gemini+Google, 1: csak Google, 2: csak Gemini
         if a.getSetting('engine') == '1':
             key = ''
-        if not key and not use_google:
-            notify('Nincs Gemini-kulcs (Felirat/%s)' % KEY_FILE, 6000)
-            return None
+        if not key and a.getSetting('engine') != '1':
+            log('nincs Gemini-kulcs; keresett helyek: %r' % roots)
+            notify('Nem találom a Gemini-kulcsot (Felirat/%s)' % KEY_FILE, 8000)
+            if not use_google:
+                return None
+            xbmc.sleep(3000)
         xbmcvfs.mkdirs(WORK_DIR)
         live = {'n': 0}
 
