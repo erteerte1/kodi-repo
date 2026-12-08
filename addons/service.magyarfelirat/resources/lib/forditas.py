@@ -151,18 +151,59 @@ PROMPT = (
     '- Természetes, gördülékeny, beszélt magyar nyelv; rövid, jól olvasható feliratok.\n'
     '- A tegezést/magázást a helyzethez igazítsd; a neveket ne fordítsd le.\n'
     '- A sortöréseket (\\n) és a párbeszédjelet ("- ") tartsd meg.\n'
-    '- Pontosan {n} elemű JSON-tömböt adj vissza (csak a tömböt, magyarázat nélkül), '
-    'az i-edik elem az i-edik sor fordítása.\n\n'
-    'Sorok (JSON):\n{lines}'
+    '- Minden bemeneti elemhez pontosan egy kimeneti elem tartozzon, ugyanazzal az "i" '
+    'sorszámmal; sorokat ne vonj össze és ne hagyj ki. Összesen {n} elem.\n'
+    '- Csak a JSON-tömböt add vissza: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
+    'Sorok:\n{lines}'
 )
+SCHEMA = {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': {
+    'i': {'type': 'INTEGER'}, 't': {'type': 'STRING'}}, 'required': ['i', 't']}}
+
+
+def _parse_reply(text, lines):
+    text = re.sub(r'^```(?:json)?|```$', '', text.strip()).strip()
+    try:
+        out = json.loads(text)
+    except ValueError:
+        m = re.search(r'\[.*\]', text, re.S)               # ha szöveg is van körülötte
+        if not m:
+            raise ValueError('Gemini: nem JSON a válasz: %r' % text[:80])
+        out = json.loads(m.group(0))
+    if isinstance(out, dict):                              # pl. {"translations": [...]}
+        lists = [v for v in out.values() if isinstance(v, list)]
+        out = lists[0] if lists else []
+    res = list(lines)
+    got = 0
+    if out and all(isinstance(x, dict) for x in out):
+        for x in out:
+            i = x.get('i')
+            t = x.get('t') if 't' in x else (x.get('text') or x.get('translation'))
+            try:
+                i = int(i) - 1
+            except (TypeError, ValueError):
+                continue
+            if 0 <= i < len(lines) and isinstance(t, str) and t.strip():
+                res[i] = t.replace('\\n', '\n').strip()
+                got += 1
+    elif out and len(out) == len(lines):
+        for i, t in enumerate(out):
+            if str(t).strip():
+                res[i] = str(t).replace('\\n', '\n').strip()
+                got += 1
+    missing = len(lines) - got
+    if missing > max(2, len(lines) // 20):                 # 5%-nál több hiányzik: hibának vesszük
+        raise ValueError('Gemini: %d sorból %d hiányzik a válaszból' % (len(lines), missing))
+    return res
 
 
 def gemini_translate(lines, key, model='', src='olasz', show=''):
     model_name = pick_model(key, model)
-    prompt = PROMPT.format(src=src, n=len(lines), lines=json.dumps(lines, ensure_ascii=False),
+    items = [{'i': k + 1, 't': l} for k, l in enumerate(lines)]
+    prompt = PROMPT.format(src=src, n=len(lines), lines=json.dumps(items, ensure_ascii=False),
                            show=(' (a(z) „%s” című sorozatból)' % show) if show else '')
     body = {'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
             'generationConfig': {'temperature': 0.3, 'responseMimeType': 'application/json',
+                                 'responseSchema': SCHEMA, 'maxOutputTokens': 32768,
                                  'thinkingConfig': {'thinkingBudget': 0}}}
     hdr = {'x-goog-api-key': key}
     waits = 0
@@ -174,8 +215,15 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
         except urllib.error.HTTPError as e:
             msg = e.read()[:6000].decode('utf-8', 'replace')
             low = msg.lower().replace('_', '').replace(' ', '')
-            if e.code == 400 and 'thinking' in msg.lower() and 'thinkingConfig' in body['generationConfig']:
-                del body['generationConfig']['thinkingConfig']      # a modell nem ismeri
+            gc = body['generationConfig']
+            if e.code == 400 and 'thinking' in msg.lower() and 'thinkingConfig' in gc:
+                del gc['thinkingConfig']                             # a modell nem ismeri
+                continue
+            if e.code == 400 and 'schema' in msg.lower() and 'responseSchema' in gc:
+                del gc['responseSchema']
+                continue
+            if e.code == 400 and 'maxoutputtokens' in low and 'maxOutputTokens' in gc:
+                del gc['maxOutputTokens']
                 continue
             if e.code in (429, 404) and not model:
                 per_minute = e.code == 429 and 'perminute' in low and 'perday' not in low \
@@ -200,13 +248,14 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
                 time.sleep(5)
                 continue
             raise RuntimeError('Gemini HTTP %d: %s' % (e.code, msg[:200]))
-    parts = data['candidates'][0]['content']['parts']
+    cands = data.get('candidates') or []
+    if not cands or not (cands[0].get('content') or {}).get('parts'):
+        why = (cands[0].get('finishReason') if cands else '') or \
+            (data.get('promptFeedback') or {}).get('blockReason') or 'üres válasz'
+        raise ValueError('Gemini: nincs szöveg a válaszban (%s)' % why)
+    parts = cands[0]['content']['parts']
     text = ''.join(p.get('text', '') for p in parts if not p.get('thought'))
-    text = re.sub(r'^```(?:json)?|```$', '', text.strip()).strip()
-    out = json.loads(text)
-    if not isinstance(out, list) or len(out) != len(lines):
-        raise ValueError('Gemini: %s sor jött vissza %d helyett' % (len(out) if isinstance(out, list) else '?', len(lines)))
-    return [str(x).replace('\\n', '\n').strip() or lines[i] for i, x in enumerate(out)]
+    return _parse_reply(text, lines)
 
 
 # ---------------------------------------------------------------- Google Fordító (kulcs nélkül)
@@ -319,6 +368,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                     gemini_ok = False
                 except Exception as e2:
                     log('Gemini megint hibázott: %r' % e2)
+                    reason = 'Gemini-hiba: %s' % str(e2)[:70]
         if done is None and google_ok:
             try:
                 done = google_translate(piece, src)
