@@ -272,6 +272,25 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
             if e.code == 400 and 'maxoutputtokens' in low and 'maxOutputTokens' in gc:
                 del gc['maxOutputTokens']
                 continue
+            if e.code == 400 and 'location' in msg.lower():
+                raise RuntimeError('a Gemini a mostani (VPN-) országból nem érhető el')
+            if e.code == 400 and 'api key' not in msg.lower():
+                # „Request contains an invalid argument”: egy opcionális beállítást nem ismer a modell
+                for opt in ('thinkingConfig', 'responseSchema', 'maxOutputTokens', 'responseMimeType'):
+                    if opt in gc:
+                        LOG('Gemini 400 (%s): %s nélkül próbálom' % (model_name, opt))
+                        del gc[opt]
+                        break
+                else:
+                    if not model:                                    # másik modellt próbálunk
+                        _BAD_MODELS[model_name] = time.time() + 3 * 3600
+                        model_name = pick_model(key)
+                        body['generationConfig'] = {'temperature': 0.3, 'responseMimeType': 'application/json',
+                                                    'responseSchema': SCHEMA, 'maxOutputTokens': 32768,
+                                                    'thinkingConfig': {'thinkingBudget': 0}}
+                    else:
+                        raise RuntimeError('Gemini 400: %s' % msg[:150])
+                continue
             if e.code in (429, 404) and not model:
                 per_minute = e.code == 429 and 'perminute' in low and 'perday' not in low \
                     and '"limit":0' not in low
