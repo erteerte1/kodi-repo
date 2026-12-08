@@ -118,3 +118,7 @@ msgstr ""
 msgctxt "#32034"
 msgid "A következő RaiPlay-részt előre lefordítom"
 msgstr ""
+
+msgctxt "#32035"
+msgid "Letöltött feliratok (OpenSubtitles stb.), ha nem magyarok"
+msgstr ""

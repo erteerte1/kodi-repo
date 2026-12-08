@@ -391,6 +391,7 @@ def sort_key(path):
 
 # ---------------------------------------------------------------- betöltés
 def apply_subtitle(player, src, token, state):
+    state['hu_token'] = token                          # ehhez a lejátszáshoz már van magyar
     xbmcvfs.mkdirs(TMP_DIR)
     for f in listdir(TMP_DIR)[1]:
         xbmcvfs.delete(TMP_DIR + f)
@@ -444,6 +445,15 @@ def handle(player, token, state):
     se_txt = 'S%sE%s' % (info['season'] if info['season'] is not None else '?',
                          info['episode'] if info['episode'] is not None else '?')
 
+    if info['episode'] is None and roots:
+        film = find_film_subtitle(roots, info['titles'])
+        if film:
+            log('film felirat: %s' % film)
+            apply_subtitle(player, film, token, state)
+            if sbool(a, 'notify', True):
+                notify('Magyar felirat betöltve: %s' % basename(film))
+            return
+
     idx = {}
     if paths:
         idx, _ = index_episodes(paths)
@@ -489,6 +499,7 @@ def handle(player, token, state):
 
 # ---------------------------------------------------------------- fordítás
 WORK_DIR = 'special://temp/magyarfelirat_work/'
+FILM_DIR = 'Filmek'
 IN_PROGRESS = set()
 COOLDOWN = {'until': 0}          # kerettúllépés után egy ideig nem fordítunk előre
 KEY_FILE = 'gemini_kulcs.txt'
@@ -539,7 +550,8 @@ def translation_enabled(a, kind):
         return False
     return {'raiplay': sbool(a, 'tr_raiplay', True),
             'mediaset': sbool(a, 'tr_mediaset', True),
-            'other': sbool(a, 'tr_other', False)}.get(kind, False)
+            'other': sbool(a, 'tr_other', False),
+            'downloaded': sbool(a, 'tr_downloaded', True)}.get(kind, False)
 
 
 APPLY_LOCK = threading.Lock()
@@ -563,7 +575,10 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
     """Lefordítja és elmenti; ha player meg van adva, menet közben be is tölti."""
     import forditas
     import forras
-    series_name = (basename(series_dirs[0]) if series_dirs else '') or src.get('series') or 'Ismeretlen sorozat'
+    if src.get('film'):
+        series_name = FILM_DIR
+    else:
+        series_name = (basename(series_dirs[0]) if series_dirs else '') or src.get('series') or 'Ismeretlen sorozat'
     job = (forras.compact(series_name).lower(), src.get('season'), src.get('episode'), src.get('title', ''))
     if job in IN_PROGRESS:
         return None
@@ -707,6 +722,65 @@ def prefetch_next(a, it, roots):
         notify('A következő rész magyar felirata is elkészült', 4000)
 
 
+def find_film_subtitle(roots, titles):
+    wanted = [norm(t) for t in titles if len(norm(t)) >= 3]
+    for r in roots:
+        d = join(r, FILM_DIR, True)
+        for f in listdir(d)[1]:
+            if not f.lower().endswith(SUB_EXT):
+                continue
+            stem = norm(os.path.splitext(f)[0])
+            if stem and any(stem == w or (len(stem) >= 6 and (stem in w or w in stem)) for w in wanted):
+                return join(d, f)
+    return None
+
+
+def watch_downloads(player, token, state, started):
+    """Lejátszás közben figyeli, tölt-e le a felhasználó (pl. OpenSubtitlesről) idegen nyelvű
+    feliratot; ha igen, lefordítja magyarra."""
+    import forditas
+    import forras
+    seen = set()
+    while state['token'] == token:
+        xbmc.sleep(3000)
+        if state['token'] != token or not player.isPlayingVideo():
+            return
+        a = addon()
+        if not translation_enabled(a, 'downloaded') or IN_PROGRESS:
+            continue
+        if state.get('hu_token') == token:              # már magyar megy: nem fordítunk
+            continue
+        d = forras.fresh_downloaded(started)
+        if not d or d['path'] in seen:
+            continue
+        seen.add(d['path'])
+        try:
+            f = xbmcvfs.File(d['path'])
+            cues = forditas.parse_subs(forditas.decode(f.readBytes()))
+            f.close()
+        except Exception as e:
+            log('letöltött felirat nem olvasható: %r' % e)
+            continue
+        if not cues or forditas.looks_hungarian(cues):
+            continue
+        info = get_play_info(player)
+        custom = [a.getSetting('custom%d' % i) for i in (1, 2, 3)]
+        roots = find_subtitle_roots(a.getSetting('folder_name'), sbool(a, 'auto_scan', True), custom)
+        title = info['title'] or xbmc.getInfoLabel('Player.Title') or os.path.splitext(d['name'])[0]
+        if info['episode']:
+            series = all_series_dirs(roots) if roots else {}
+            paths = match_series(series, info['titles'])
+            src = {'cues': cues, 'lang': d['lang'], 'series': info['show'] or (info['titles'] or [title])[0],
+                   'season': info['season'], 'episode': info['episode'], 'title': title}
+        else:
+            paths = []
+            src = {'cues': cues, 'lang': d['lang'], 'series': '', 'season': None, 'episode': None,
+                   'title': title, 'film': True}
+        log('letöltött felirat: %s (%s)' % (d['name'], d['lang']))
+        notify('Letöltött felirat – fordítom magyarra…', 4000)
+        run_translation(a, src, roots, paths, player, token, state, quiet=False)
+
+
 # ---------------------------------------------------------------- szolgáltatás
 class Player(xbmc.Player):
     def __init__(self):
@@ -721,6 +795,15 @@ class Player(xbmc.Player):
         t = threading.Thread(target=self._run, args=(tok,))
         t.daemon = True
         t.start()
+        w = threading.Thread(target=self._watch, args=(tok, time.time() + 15))   # a forrás saját feliratai ne számítsanak
+        w.daemon = True
+        w.start()
+
+    def _watch(self, tok, started):
+        try:
+            watch_downloads(self, tok, self.state, started)
+        except Exception as e:
+            log('figyelő hiba: %r' % e)
 
     def _run(self, tok):
         try:

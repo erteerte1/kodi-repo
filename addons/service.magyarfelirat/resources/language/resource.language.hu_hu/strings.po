@@ -118,3 +118,7 @@ msgstr "Gemini-modell (üresen: automatikus)"
 msgctxt "#32034"
 msgid "A következő RaiPlay-részt előre lefordítom"
 msgstr "A következő RaiPlay-részt előre lefordítom"
+
+msgctxt "#32035"
+msgid "Letöltött feliratok (OpenSubtitles stb.), ha nem magyarok"
+msgstr "Letöltött feliratok (OpenSubtitles stb.), ha nem magyarok"

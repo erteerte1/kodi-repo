@@ -180,8 +180,82 @@ def safe_folder(name):
 def file_name(folder_name, season, episode, title=''):
     if episode:
         return '%sS%dE%02d.srt' % (compact(folder_name), season or 1, episode)
-    t = compact(title) or 'felirat'
-    return '%s_%s.srt' % (compact(folder_name), t[:40])
+    if title:                                       # film: Felirat/Filmek/<Cím>.srt
+        return safe_folder(title)[:80] + '.srt'
+    return '%s.srt' % compact(folder_name)
+
+
+# ---------------------------------------------------------------- letöltött feliratok (OpenSubtitles stb.)
+LANG_HINTS = [('en', r'(?<![a-z])(en|eng|english|angol)(?![a-z])'), ('de', r'(?<![a-z])(de|ger|deu|german|deutsch|nemet)(?![a-z])'),
+              ('fr', r'(?<![a-z])(fr|fre|fra|french|francais|francia)(?![a-z])'), ('it', r'(?<![a-z])(it|ita|italian|italiano|olasz)(?![a-z])'),
+              ('es', r'(?<![a-z])(es|spa|spanish|espanol|spanyol)(?![a-z])')]
+HU_HINT = r'(?<![a-z])(hu|hun|hungarian|magyar)(?![a-z])'
+SUB_EXT = ('.srt', '.vtt', '.ass', '.ssa', '.sub')
+OWN_DIRS = ('magyarfelirat', 'mediaset_subs')
+
+
+def lang_from_name(name):
+    n = name.lower()
+    if re.search(HU_HINT, n):
+        return 'hu'
+    for code, rx in LANG_HINTS:
+        if re.search(rx, n):
+            return code
+    return 'auto'
+
+
+def download_dirs():
+    """Ahová a Kodi és a feliratkereső kiegészítők (OpenSubtitles .org/.com) a letöltött feliratot teszik."""
+    dirs = ['special://temp/', 'special://temp/oss/', 'special://temp/subtitles/']
+    base = 'special://profile/addon_data/'
+    try:
+        for d in xbmcvfs.listdir(base)[0]:
+            if d.startswith('service.subtitles.'):
+                dirs += [base + d + '/temp/', base + d + '/']
+    except Exception:
+        pass
+    try:
+        q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Settings.GetSettingValue',
+             'params': {'setting': 'subtitles.custompath'}}
+        cp = json.loads(xbmc.executeJSONRPC(json.dumps(q))).get('result', {}).get('value')
+        if cp:
+            dirs.append(cp)
+    except Exception:
+        pass
+    return dirs
+
+
+def fresh_downloaded(since):
+    """A 'since' óta letöltött, nem magyar feliratfájl (a legújabb), vagy None."""
+    import os
+    best = None
+    for d in download_dirs():
+        if any(o in d for o in OWN_DIRS):
+            continue
+        try:
+            files = xbmcvfs.listdir(d)[1]
+        except Exception:
+            continue
+        for f in files:
+            fl = f.lower()
+            if not fl.endswith(SUB_EXT) or '.hu.' in fl or fl.endswith('.hu.srt'):
+                continue
+            path = xbmcvfs.translatePath(d + f) if d.startswith('special://') else d.rstrip('/\\') + '/' + f
+            try:
+                mt = os.path.getmtime(path)
+            except OSError:
+                try:
+                    mt = xbmcvfs.Stat(path).st_mtime()
+                except Exception:
+                    continue
+            if mt >= since and (best is None or mt > best[0]):
+                best = (mt, path, f)
+    if not best:
+        return None
+    lang = lang_from_name(best[2])
+    if lang == 'hu':
+        return None
+    return {'path': best[1], 'lang': lang, 'name': best[2]}
 
 
 def write_text(path, text):

@@ -356,7 +356,8 @@ def google_translate(lines, src='it'):
 
 
 # ---------------------------------------------------------------- az egész
-SRC_NAMES = {'it': 'olasz', 'de': 'német', 'fr': 'francia', 'en': 'angol', 'es': 'spanyol'}
+SRC_NAMES = {'it': 'olasz', 'de': 'német', 'fr': 'francia', 'en': 'angol', 'es': 'spanyol',
+             'auto': 'idegen'}
 
 
 def cue_seconds(timing):
