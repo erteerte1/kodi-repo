@@ -551,7 +551,8 @@ def translation_enabled(a, kind):
     return {'raiplay': sbool(a, 'tr_raiplay', True),
             'mediaset': sbool(a, 'tr_mediaset', True),
             'other': sbool(a, 'tr_other', False),
-            'downloaded': sbool(a, 'tr_downloaded', True)}.get(kind, False)
+            'downloaded': sbool(a, 'tr_downloaded', True),
+            'ivysilani': sbool(a, 'tr_ivysilani', True)}.get(kind, False)
 
 
 APPLY_LOCK = threading.Lock()
@@ -569,6 +570,15 @@ def _apply_async(player, path, token, state):
     t = threading.Thread(target=_apply_locked, args=(player, path, token, state))
     t.daemon = True
     t.start()
+
+
+def google_first(a, src):
+    """Letöltött feliratnál és az iVysíláninál beállítható, hogy a Google Fordítóval kezdjen."""
+    if src.get('downloaded'):
+        return a.getSetting('dl_engine') == '1'
+    if src.get('kind') == 'ivysilani':
+        return (a.getSetting('iv_engine') or '1') == '1'
+    return False
 
 
 def run_translation(a, src, roots, series_dirs, player=None, token=None, state=None, quiet=False):
@@ -624,7 +634,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         hu, engines = forditas.translate_cues(
             cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
-            start_at=start_at, google_first=bool(src.get('downloaded')) and a.getSetting('dl_engine') == '1')
+            start_at=start_at, google_first=google_first(a, src))
         text = forditas.build_srt(hu)
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
@@ -681,7 +691,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
                 break
     if not translation_enabled(a, kind):
         return False
-    src = forras.get_source(it, prop)
+    src = forras.get_source(it, prop, min_ts)
     if not src:
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
         return False
@@ -689,6 +699,9 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     src['episode'] = src.get('episode') or info['episode']
     if not src.get('series'):
         src['series'] = info['show'] or (info['titles'] or [''])[0]
+    if not src.get('episode'):                     # nincs részszám: filmként mentjük (Felirat/Filmek)
+        src['film'] = True
+        src['title'] = src.get('title') or info['title'] or (info['titles'] or ['felirat'])[0]
     run_translation(a, src, roots, paths, player, token, state)
     if kind == 'raiplay' and sbool(a, 'prefetch', True):
         prefetch_next(a, it, roots)

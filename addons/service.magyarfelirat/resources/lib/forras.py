@@ -31,6 +31,8 @@ def source_kind(it_path, prop):
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
         return 'raiplay'
+    if 'ivysilani' in p.lower() or 'ceskatelevize' in p.lower():
+        return 'ivysilani'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
@@ -125,7 +127,41 @@ def rai_episode(path_id):
     return None
 
 
-def get_source(it, prop):
+IVY_LANG = {'cze': 'cs', 'ces': 'cs', 'slk': 'sk', 'slo': 'sk', 'eng': 'en', 'ger': 'de', 'deu': 'de'}
+
+
+def ivysilani_source(it_path, since):
+    """Az iVysílání kiegészítő a feliratot a saját adatmappájába menti (pl. cze.sub) lejátszás előtt."""
+    import os
+    aid = 'plugin.video.ivysilani.cz'
+    m = re.search(r'plugin://([^/?]+)', it_path or '')
+    if m and 'ivysilani' in m.group(1):
+        aid = m.group(1)
+    folder = xbmcvfs.translatePath('special://profile/addon_data/%s/' % aid)
+    best = None
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return None
+    for f in names:
+        if not f.lower().endswith(('.sub', '.srt', '.vtt')):
+            continue
+        full = os.path.join(folder, f)
+        mt = os.path.getmtime(full)
+        if mt >= since and (best is None or mt > best[0]):
+            best = (mt, full, f)
+    if not best:
+        return None
+    with open(best[1], 'rb') as fh:
+        cues = forditas.parse_subs(forditas.decode(fh.read()))
+    if not cues:
+        log('iVysílání: a feliratfájl nem értelmezhető (%s)' % best[2])
+        return None
+    lang = IVY_LANG.get(best[2].split('.')[0].lower(), 'cs')
+    return {'cues': cues, 'lang': lang, 'series': '', 'season': None, 'episode': None, 'title': '', 'kind': 'ivysilani'}
+
+
+def get_source(it, prop, since=0):
     """Az aktuális részhez tartozó idegen nyelvű felirat: dict(cues, lang, series, season, episode)."""
     if prop and prop.get('path'):
         try:
@@ -139,6 +175,12 @@ def get_source(it, prop):
                         'title': prop.get('title', '')}
         except Exception as e:
             log('jelzett felirat nem olvasható: %r' % e)
+    if 'ivysilani' in (it.get('path', '') + xbmc.getInfoLabel('Player.Filenameandpath')).lower():
+        try:
+            return ivysilani_source(it.get('path', ''), since)
+        except Exception as e:
+            log('iVysílání felirat hiba: %r' % e)
+            return None
     params = plugin_params(it.get('path', ''))
     if 'plugin.video.raitv' in it.get('path', '') and params.get('path_id'):
         try:

@@ -138,3 +138,11 @@ msgstr ""
 msgctxt "#32039"
 msgid "Google Fordító (kíméli a Gemini-keretet; ha nem megy: Gemini)"
 msgstr ""
+
+msgctxt "#32040"
+msgid "iVysílání (cseh televízió)"
+msgstr ""
+
+msgctxt "#32041"
+msgid "iVysílánínál kezdje ezzel"
+msgstr ""
