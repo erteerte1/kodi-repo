@@ -95,11 +95,21 @@ def candidate_roots():
     return out
 
 
+def fallback_root():
+    """Ha a pendrive nem írható: a belső tárhely Felirat mappája (Androidon), különben addon_data."""
+    if xbmcvfs.exists('/storage/emulated/0/'):
+        return '/storage/emulated/0/Felirat/'
+    return xbmcvfs.translatePath('special://profile/addon_data/%s/Felirat/' % ADDON_ID)
+
+
 def find_subtitle_roots(folder_name, auto_scan, custom):
     """A 'Felirat' mappák listája: saját mappák + a meghajtókon talált példányok."""
     # a beállított név mellett a Felirat/Feliratok alakot is mindig elfogadjuk
     targets = {norm(folder_name or 'Felirat'), 'felirat', 'feliratok'}
     found = [c for c in custom if c]
+    fb = fallback_root()
+    if xbmcvfs.exists(fb):
+        found.append(fb)
     if auto_scan:
         for root in candidate_roots():
             dirs, _ = listdir(root)
@@ -220,6 +230,7 @@ def remember_focused_item():
     if not label:
         return
     LAST_ITEM.update(time=time.time(), label=label, title=lab('ListItem.Title'),
+                     path=lab('ListItem.FileNameAndPath'), container=path,
                      show=lab('ListItem.TVShowTitle'), season=lab('ListItem.Season'),
                      episode=lab('ListItem.Episode'), folder=lab('Container.FolderName'),
                      parents=ancestors(path))
@@ -428,11 +439,17 @@ def handle(player, token, state):
         log('nincs Felirat mappa')
         if debug:
             notify('Nem találok „%s” mappát egyik meghajtón sem' % (a.getSetting('folder_name') or 'Felirat'), 6000)
-        return
-    series = all_series_dirs(roots)
+    series = all_series_dirs(roots) if roots else {}
     paths = match_series(series, info['titles'])
     se_txt = 'S%sE%s' % (info['season'] if info['season'] is not None else '?',
                          info['episode'] if info['episode'] is not None else '?')
+
+    idx = {}
+    if paths:
+        idx, _ = index_episodes(paths)
+    if not pick(idx, info['season'], info['episode']) and \
+            translate_if_possible(player, token, state, a, info, roots, paths):
+        return
 
     if not paths:
         log('nincs illő sorozatmappa: %r' % info['titles'])
@@ -468,6 +485,174 @@ def handle(player, token, state):
     apply_subtitle(player, sub, token, state)
     if sbool(a, 'notify', True):
         notify('Magyar felirat betöltve: %s' % basename(sub))
+
+
+# ---------------------------------------------------------------- fordítás
+WORK_DIR = 'special://temp/magyarfelirat_work/'
+IN_PROGRESS = set()
+KEY_FILE = 'gemini_kulcs.txt'
+
+
+def gemini_key(a, roots):
+    k = (a.getSetting('gemini_key') or '').strip()
+    if k:
+        return k
+    for r in roots + [fallback_root()]:
+        p = join(r, KEY_FILE)
+        if xbmcvfs.exists(p):
+            try:
+                f = xbmcvfs.File(p)
+                k = f.read().strip().split()[0] if f else ''
+                f.close()
+                if k:
+                    return k
+            except Exception:
+                pass
+    return ''
+
+
+def fresh_item():
+    it = dict(LAST_ITEM)
+    if not it or time.time() - it.get('time', 0) > 120:
+        return {}
+    return it
+
+
+def translation_enabled(a, kind):
+    if not sbool(a, 'translate', True):
+        return False
+    return {'raiplay': sbool(a, 'tr_raiplay', True),
+            'mediaset': sbool(a, 'tr_mediaset', True),
+            'other': sbool(a, 'tr_other', False)}.get(kind, False)
+
+
+def _apply_async(player, path, token, state):
+    t = threading.Thread(target=apply_subtitle, args=(player, path, token, state))
+    t.daemon = True
+    t.start()
+
+
+def run_translation(a, src, roots, series_dirs, player=None, token=None, state=None, quiet=False):
+    """Lefordítja és elmenti; ha player meg van adva, menet közben be is tölti."""
+    import forditas
+    import forras
+    series_name = (basename(series_dirs[0]) if series_dirs else '') or src.get('series') or 'Ismeretlen sorozat'
+    job = (forras.compact(series_name).lower(), src.get('season'), src.get('episode'), src.get('title', ''))
+    if job in IN_PROGRESS:
+        return None
+    IN_PROGRESS.add(job)
+    try:
+        cues = src['cues']
+        if forditas.looks_hungarian(cues):
+            log('a forrásfelirat már magyar, nem fordítom')
+            return None
+        key = gemini_key(a, roots)
+        use_google = a.getSetting('engine') != '2'          # 0: Gemini+Google, 1: csak Google, 2: csak Gemini
+        if a.getSetting('engine') == '1':
+            key = ''
+        if not key and not use_google:
+            notify('Nincs Gemini-kulcs (Felirat/%s)' % KEY_FILE, 6000)
+            return None
+        xbmcvfs.mkdirs(WORK_DIR)
+        live = {'n': 0}
+
+        def progress(done, total, partial):
+            if player is None or state['token'] != token or not player.isPlayingVideo():
+                return
+            if done == 1 and total > 1:                   # az első darab után: magyar az elején
+                live['n'] += 1
+                p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_%d.srt' % live['n'])
+                with open(p, 'w', encoding='utf-8') as f:
+                    f.write(forditas.build_srt(partial))
+                _apply_async(player, p, token, state)
+
+        if not quiet:
+            notify('Magyar felirat készül…', 5000)
+        t0 = time.time()
+        hu, engines = forditas.translate_cues(
+            cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
+            show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log)
+        text = forditas.build_srt(hu)
+        saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
+                            src.get('episode'), src.get('title', ''), fallback_root())
+        log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
+        if player is not None and state['token'] == token and player.isPlayingVideo():
+            final = saved
+            if not final:
+                final = xbmcvfs.translatePath(WORK_DIR + 'kesz.srt')
+                with open(final, 'w', encoding='utf-8') as f:
+                    f.write(text)
+            _apply_async(player, final, token, state)
+        if not saved:
+            notify('A magyar feliratot nem tudtam elmenteni', 6000)
+        elif not quiet:
+            notify('Magyar felirat kész (%s)' % ' + '.join(sorted(engines)), 5000)
+        return saved
+    except Exception as e:
+        log('fordítási hiba: %r' % e)
+        if not quiet:
+            notify('Fordítási hiba: %s' % str(e)[:80], 7000)
+        return None
+    finally:
+        IN_PROGRESS.discard(job)
+
+
+def translate_if_possible(player, token, state, a, info, roots, paths):
+    """True, ha fordítással kezeltük a részt (akkor nem kell a régi felajánló ablak)."""
+    import forras
+    it = fresh_item()
+    min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
+    prop = forras.read_prop(min_ts)
+    kind = forras.source_kind(it.get('path', ''), prop)
+    if kind == 'mediaset' and not prop:
+        # a Mediaset a lejátszás indulása után tölti le a feliratot: várunk a jelzésére
+        for _ in range(40):
+            xbmc.sleep(500)
+            if state['token'] != token:
+                return True
+            prop = forras.read_prop(min_ts)
+            if prop:
+                break
+    if not translation_enabled(a, kind):
+        return False
+    src = forras.get_source(it, prop)
+    if not src:
+        log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
+        return False
+    src['season'] = src.get('season') if src.get('season') is not None else info['season']
+    src['episode'] = src.get('episode') or info['episode']
+    if not src.get('series'):
+        src['series'] = info['show'] or (info['titles'] or [''])[0]
+    run_translation(a, src, roots, paths, player, token, state)
+    if kind == 'raiplay' and sbool(a, 'prefetch', True):
+        prefetch_next(a, it, roots)
+    return True
+
+
+def prefetch_next(a, it, roots):
+    """A következő RaiPlay-részt is lefordítja a háttérben, ha még nincs magyar felirata."""
+    import forras
+    nxt = forras.next_rai_item(it.get('container', ''), it.get('path', ''))
+    if not nxt:
+        return
+    pid = forras.plugin_params(nxt).get('path_id')
+    if not pid:
+        return
+    try:
+        src = forras.rai_episode(pid)
+    except Exception as e:
+        log('következő rész: %r' % e)
+        return
+    if not src:
+        return
+    series = all_series_dirs(roots) if roots else {}
+    paths = match_series(series, [src.get('series', '')])
+    if paths:
+        idx, _ = index_episodes(paths)
+        if pick(idx, src.get('season'), src.get('episode')):
+            return                                         # már van magyar
+    if run_translation(a, src, roots, paths, quiet=True):
+        notify('A következő rész magyar felirata is elkészült', 4000)
 
 
 # ---------------------------------------------------------------- szolgáltatás

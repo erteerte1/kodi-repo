@@ -69,7 +69,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.20">
+<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.21">
   <requires>
     <import addon="xbmc.python" version="3.0.0" />
   </requires>
@@ -129,18 +129,19 @@
     </extension>
 </addon>
 
-<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.0.3" provider-name="Tamas">
+<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.1.0" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
   <extension point="xbmc.service" library="service.py" start="login"/>
   <extension point="xbmc.addon.metadata">
     <summary lang="hu_HU">Lejátszáskor automatikusan betölti a pendrive Felirat mappájából a sorozatrész magyar feliratát.</summary>
-    <description lang="hu_HU">Bármelyik kiegészítőben (RaiPlay, Mediaset, ZDF, ARD, ARTE stb.) indított sorozatrésznél megkeresi a csatlakoztatott meghajtók Felirat/Sorozatnév/SorozatnévS1E01 fájlját, betölti és bekapcsolja. Ha a részt nem tudja azonosítani, felkínálja az adott sorozat feliratlistáját.</description>
+    <description lang="hu_HU">Bármelyik kiegészítőben (RaiPlay, Mediaset, ZDF, ARD, ARTE stb.) indított sorozatrésznél megkeresi a csatlakoztatott meghajtók Felirat/Sorozatnév/SorozatnévS1E01 fájlját, betölti és bekapcsolja. Ha a részt nem tudja azonosítani, felkínálja az adott sorozat feliratlistáját. Ha nincs magyar felirat, a RaiPlay és a Mediaset olasz feliratát lefordítja (Gemini ingyenes kulccsal vagy Google Fordítóval), elmenti és betölti.</description>
     <summary lang="en_GB">Automatically loads the matching Hungarian subtitle from the Felirat folder on attached drives.</summary>
     <description lang="en_GB">Looks for Felirat/ShowName/ShowNameS1E01 on attached drives when an episode starts playing in any add-on, and activates it.</description>
     <platform>all</platform>
     <license>MIT</license>
+    <news>1.1.0: automatikus fordítás magyarra (Gemini / Google Fordító), mentés a Felirat mappába, a következő RaiPlay-rész előfordítása.</news>
     <assets>
       <icon>icon.png</icon>
     </assets>

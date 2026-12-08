@@ -1,0 +1,216 @@
+# -*- coding: utf-8 -*-
+"""Honnan van idegen nyelvű felirat a lejátszott részhez, és hova mentsük a magyart."""
+import json
+import re
+import time
+import urllib.parse
+
+import xbmc
+import xbmcgui
+import xbmcvfs
+
+import forditas
+
+PROP = 'magyarfelirat.source'      # a saját kiegészítők (Mediaset-fork stb.) ide jelzik a feliratot
+RAI_BASE = 'https://www.raiplay.it'
+
+
+def log(msg):
+    xbmc.log('[service.magyarfelirat] %s' % msg, xbmc.LOGINFO)
+
+
+# ---------------------------------------------------------------- forrás felismerése
+def source_kind(it_path, prop):
+    """'raiplay' | 'mediaset' | 'other' | ''"""
+    p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
+    if prop:
+        addon = prop.get('addon', '')
+        if 'videomediaset' in addon:
+            return 'mediaset'
+        if addon:
+            return 'other'
+    if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
+        return 'raiplay'
+    if 'videomediaset' in p or 'mediaset' in p.lower():
+        return 'mediaset'
+    return ''
+
+
+def read_prop(min_ts=0):
+    """A kiegészítő jelzése, ha ehhez a lejátszáshoz tartozik (min_ts: a kattintás ideje)."""
+    raw = xbmcgui.Window(10000).getProperty(PROP)
+    if not raw:
+        return {}
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        return {}
+    ts = d.get('ts', 0)
+    if time.time() - ts > 300 or ts < min_ts:       # régi jelzés: nem ehhez a részhez tartozik
+        return {}
+    return d
+
+
+def plugin_params(path):
+    if not path or '?' not in path:
+        return {}
+    return dict(urllib.parse.parse_qsl(path.split('?', 1)[1]))
+
+
+def rai_url(path_id):
+    url = path_id.replace(' ', '%20')
+    if url.startswith('/raiplay/'):
+        url = url.replace('/raiplay/', 'https://www.raiplay.it/', 1)
+    if url.startswith('//'):
+        url = 'https:' + url
+    elif url.startswith('/'):
+        url = RAI_BASE + url
+    if url.endswith('.html'):
+        url = url[:-5] + '.json'
+    url = url.replace('.html?json', '.json')
+    return url
+
+
+def _int(v):
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def rai_episode(path_id):
+    """RaiPlay rész adatai + olasz felirat letöltve: dict vagy None."""
+    data = json.loads(forditas.http(rai_url(path_id), timeout=30))
+    video = data.get('video') or {}
+    subs = list(video.get('subtitlesArray') or video.get('subtitleList') or data.get('subtitlesArray') or [])
+    for k in ('subtitles', 'subtitlesUrl'):
+        if isinstance(video.get(k), str) and video.get(k):
+            subs.append({'url': video[k]})
+    if not subs:
+        log('RaiPlay: ehhez a részhez nincs felirat (%s)' % path_id)
+        return None
+    subs = sorted(subs, key=lambda s: 0 if str(s.get('language', '')).lower().startswith('it') else 1)
+    pi = data.get('program_info') or {}
+    info = {
+        'series': pi.get('name') or data.get('program_name') or '',
+        'season': _int(data.get('season')) or _int(pi.get('season')),
+        'episode': _int(data.get('episode')),
+        'title': data.get('episode_title') or data.get('name') or '',
+        'lang': 'it',
+    }
+    urls = []
+    for s in subs:
+        url = s.get('url') or ''
+        if not isinstance(url, str) or not url:
+            continue
+        if url.startswith('//'):
+            url = 'https:' + url
+        elif url.startswith('/'):
+            url = RAI_BASE + url
+        url = urllib.parse.quote(url, safe=':/?&=%')
+        if url.lower().endswith('.stl'):          # a bináris STL mellett általában van SRT is
+            urls.append(url[:-3] + 'srt')
+        urls.append(url)
+    for url in urls:
+        try:
+            text = forditas.decode(forditas.http(url, timeout=30))
+        except Exception as e:
+            log('RaiPlay felirat letöltési hiba: %r' % e)
+            continue
+        cues = forditas.parse_subs(text)
+        if cues:
+            info['cues'] = cues
+            return info
+    log('RaiPlay: a feliratot nem tudtam értelmezni (%s)' % urls[:2])
+    return None
+
+
+def get_source(it, prop):
+    """Az aktuális részhez tartozó idegen nyelvű felirat: dict(cues, lang, series, season, episode)."""
+    if prop and prop.get('path'):
+        try:
+            f = xbmcvfs.File(prop['path'])
+            text = forditas.decode(f.readBytes())
+            f.close()
+            cues = forditas.parse_subs(text)
+            if cues:
+                return {'cues': cues, 'lang': prop.get('lang', 'it'), 'series': prop.get('series', ''),
+                        'season': _int(prop.get('season')), 'episode': _int(prop.get('episode')),
+                        'title': prop.get('title', '')}
+        except Exception as e:
+            log('jelzett felirat nem olvasható: %r' % e)
+    params = plugin_params(it.get('path', ''))
+    if 'plugin.video.raitv' in it.get('path', '') and params.get('path_id'):
+        try:
+            return rai_episode(params['path_id'])
+        except Exception as e:
+            log('RaiPlay adatok hiba: %r' % e)
+    return None
+
+
+# ---------------------------------------------------------------- következő rész (RaiPlay)
+def next_rai_item(container, current_path):
+    if not container or 'plugin.video.raitv' not in container:
+        return None
+    q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
+         'params': {'directory': container, 'media': 'video'}}
+    try:
+        r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
+        files = [f.get('file', '') for f in r.get('result', {}).get('files', [])]
+    except Exception:
+        return None
+    files = [f for f in files if 'mode=play' in f]
+    if current_path in files:
+        i = files.index(current_path)
+        if i + 1 < len(files):
+            return files[i + 1]
+    return None
+
+
+# ---------------------------------------------------------------- mentés
+def compact(name):
+    """'Mare fuori' -> 'Marefuori' (Tamás fájlnév-szokása: SorozatnévS1E01)."""
+    return re.sub(r'[^\w]', '', name or '', flags=re.UNICODE)
+
+
+def safe_folder(name):
+    return re.sub(r'[\\/:*?"<>|]', '', name or '').strip().rstrip('.') or 'Ismeretlen sorozat'
+
+
+def file_name(folder_name, season, episode, title=''):
+    if episode:
+        return '%sS%dE%02d.srt' % (compact(folder_name), season or 1, episode)
+    t = compact(title) or 'felirat'
+    return '%s_%s.srt' % (compact(folder_name), t[:40])
+
+
+def write_text(path, text):
+    f = xbmcvfs.File(path, 'w')
+    try:
+        ok = f.write(text.encode('utf-8'))
+    finally:
+        f.close()
+    return bool(ok) and xbmcvfs.exists(path)
+
+
+def save(srt_text, series_dirs, roots, series_name, season, episode, title, fallback_root):
+    """Elmenti a magyar feliratot. Először a sorozat meglévő mappájába, aztán a meghajtók
+    Felirat mappájába, végül (ha a pendrive nem írható) a belső tárhelyre."""
+    from felirat import join, basename                     # körkörös import elkerülése
+    targets = []
+    for d in series_dirs:
+        targets.append((d, basename(d)))
+    folder = safe_folder(series_name)
+    for r in roots:
+        targets.append((join(r, folder, True), folder))
+    targets.append((join(fallback_root, folder, True), folder))
+    for d, fname_base in targets:
+        try:
+            if not xbmcvfs.exists(d):
+                xbmcvfs.mkdirs(d)
+            path = join(d, file_name(fname_base, season, episode, title))
+            if write_text(path, srt_text):
+                return path
+        except Exception as e:
+            log('nem írható: %s (%r)' % (d, e))
+    return None

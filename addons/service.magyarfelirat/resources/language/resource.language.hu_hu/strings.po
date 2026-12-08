@@ -58,3 +58,63 @@ msgstr "2. feliratmappa"
 msgctxt "#32014"
 msgid "3. feliratmappa"
 msgstr "3. feliratmappa"
+
+msgctxt "#32020"
+msgid "Fordítás"
+msgstr "Fordítás"
+
+msgctxt "#32021"
+msgid "Ha nincs magyar felirat: lefordítom (és elmentem)"
+msgstr "Ha nincs magyar felirat: lefordítom (és elmentem)"
+
+msgctxt "#32022"
+msgid "Melyik forrásnál fordítsak?"
+msgstr "Melyik forrásnál fordítsak?"
+
+msgctxt "#32023"
+msgid "RaiPlay"
+msgstr "RaiPlay"
+
+msgctxt "#32024"
+msgid "Mediaset Infinity"
+msgstr "Mediaset Infinity"
+
+msgctxt "#32025"
+msgid "Egyéb (ZDF, ARD, ARTE – ha jelzik a feliratot)"
+msgstr "Egyéb (ZDF, ARD, ARTE – ha jelzik a feliratot)"
+
+msgctxt "#32026"
+msgid "Fordító"
+msgstr "Fordító"
+
+msgctxt "#32027"
+msgid "Fordítómotor"
+msgstr "Fordítómotor"
+
+msgctxt "#32028"
+msgid "Gemini, ha elfogy: Google Fordító"
+msgstr "Gemini, ha elfogy: Google Fordító"
+
+msgctxt "#32029"
+msgid "Csak Google Fordító (kulcs nélkül)"
+msgstr "Csak Google Fordító (kulcs nélkül)"
+
+msgctxt "#32030"
+msgid "Csak Gemini"
+msgstr "Csak Gemini"
+
+msgctxt "#32031"
+msgid "Gemini API-kulcs (üresen: Felirat/gemini_kulcs.txt)"
+msgstr "Gemini API-kulcs (üresen: Felirat/gemini_kulcs.txt)"
+
+msgctxt "#32032"
+msgid "Haladó"
+msgstr "Haladó"
+
+msgctxt "#32033"
+msgid "Gemini-modell (üresen: automatikus)"
+msgstr "Gemini-modell (üresen: automatikus)"
+
+msgctxt "#32034"
+msgid "A következő RaiPlay-részt előre lefordítom"
+msgstr "A következő RaiPlay-részt előre lefordítom"

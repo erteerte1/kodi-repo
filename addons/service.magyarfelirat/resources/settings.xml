@@ -9,6 +9,19 @@
     <setting id="delay" type="slider" label="32006" default="2" range="0,1,10" option="int"/>
     <setting id="debug" type="bool" label="32007" default="false"/>
   </category>
+  <category label="32020">
+    <setting id="translate" type="bool" label="32021" default="true"/>
+    <setting type="lsep" label="32022"/>
+    <setting id="tr_raiplay" type="bool" label="32023" default="true"/>
+    <setting id="tr_mediaset" type="bool" label="32024" default="true"/>
+    <setting id="tr_other" type="bool" label="32025" default="false"/>
+    <setting type="lsep" label="32026"/>
+    <setting id="engine" type="enum" label="32027" lvalues="32028|32029|32030" default="0"/>
+    <setting id="gemini_key" type="text" label="32031" default="" option="hidden"/>
+    <setting type="lsep" label="32032"/>
+    <setting id="model" type="text" label="32033" default=""/>
+    <setting id="prefetch" type="bool" label="32034" default="true"/>
+  </category>
   <category label="32010">
     <setting type="lsep" label="32011"/>
     <setting id="custom1" type="folder" label="32012" default=""/>

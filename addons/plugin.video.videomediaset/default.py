@@ -1531,7 +1531,25 @@ def _fetch_subtitles(content_id, tracks):
             else:
                 log('Could not copy subtitle to {}'.format(target))
         done.add(lang)
+    _announce_subtitle(files, meta)
     return files
+
+
+def _announce_subtitle(files, meta):
+    """Jelzés a 'Magyar felirat automatikusan' szolgáltatásnak: ebből fordíthat magyarra."""
+    try:
+        import json as _json
+        import time as _time
+        src = [f for f in files if not f.endswith('.hu.srt')]
+        if not src:
+            return
+        lang = os.path.basename(src[0]).rsplit('.', 2)[-2] if src[0].count('.') >= 2 else 'it'
+        xbmcgui.Window(10000).setProperty('magyarfelirat.source', _json.dumps({
+            'addon': 'plugin.video.videomediaset', 'path': src[0], 'lang': lang,
+            'series': meta.get('series') or '', 'season': meta.get('season'),
+            'episode': meta.get('episode'), 'title': meta.get('title') or '', 'ts': _time.time()}))
+    except Exception as e:
+        log('announce failed: {}'.format(e))
 
 
 def _attach_subtitles_when_playing(files, show=True):
