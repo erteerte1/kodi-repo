@@ -12,6 +12,7 @@ import hashlib
 import os
 import re
 import shutil
+import time
 import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -44,7 +45,7 @@ def make_zip(path, aid, ver):
                     continue
                 full = os.path.join(base, name)
                 rel = os.path.relpath(full, path).replace(os.sep, "/")
-                info = zipfile.ZipInfo("%s/%s" % (aid, rel), date_time=(2026, 1, 1, 0, 0, 0))
+                info = zipfile.ZipInfo("%s/%s" % (aid, rel), date_time=time.localtime(os.path.getmtime(full))[:6])
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
                 with open(full, "rb") as f:
