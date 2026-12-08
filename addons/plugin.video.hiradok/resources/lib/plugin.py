@@ -60,6 +60,18 @@ COUNTRIES = [
     ('Svájc', [
         ('official', 'SRF – Tagesschau', 'A hivatalos SRF Play TV kiegészítő', r'srfplay|\bsrf\b'),
     ]),
+    ('Franciaország', [
+        ('yt', 'France 2 – Le journal de 20h', 'France Télévisions, teljes adás (a franceinfo hivatalos YouTube-listája)',
+         ('PLg6GanYvTasUlJYuk2RWi38V0iEyeeyQ4', r'^Le journal de 20h')),
+        ('yt', 'France 2 – Le journal de 13h', 'France Télévisions, teljes adás',
+         ('PLH7TKET4wDpM', r'^Le journal de 13h')),
+        ('yt', "TV5MONDE – Le 64'", 'Nemzetközi hírek, teljes adás (TV5MONDE Info)',
+         ('PLa2Yb4CBHpO5dmXNkms1lzziQ5E74eXHd', r"^Le 64")),
+        ('yt', 'LCI – 24h Pujadas', 'A TF1-csoport hírcsatornájának esti műsora, teljes adás',
+         ('PLdzIP_iC3tqvQsAmjGuMs-YZlT2kDqhCU', r'^24h Pujadas')),
+        ('live', 'France 24 – élő adás (francia)', 'Hivatalos élő adás', 'France 24 Français'),
+        ('live', 'France 24 – live (English)', 'Official live stream', 'France 24 English'),
+    ]),
     ('Olaszország', [
         ('addon', 'Tg1, Tg2, Tg3', 'Rai – a legutóbbi kiadások', (RAI, {'mode': 'tg'})),
         ('addon', 'Tg5', 'Mediaset – a legutóbbi kiadások',
@@ -215,6 +227,9 @@ def country(i):
             else:
                 add_item(grey('%s (a hivatalos kiegészítő nincs telepítve)' % title),
                          url_for(m='missing_official'), plot, folder=False)
+        elif kind == 'live':
+            idx = [t for t, _, _ in LIVE].index(data)
+            add_item(title, url_for(m='play_live', i=idx), plot, folder=False, playable=True)
         elif kind in ('yt', 'ytc', 'pannon') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
@@ -279,6 +294,14 @@ def ytc_entries(data):
 
 
 def yt_entries(playlist_id, query=None):
+    if isinstance(playlist_id, (tuple, list)):            # (lista, címszűrő)
+        pid, pattern = playlist_id
+        out, seen = [], set()
+        for e in yt_entries(pid):
+            if re.search(pattern, e['title']) and e['title'] not in seen:
+                seen.add(e['title'])
+                out.append(e)
+        return out
     ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015',
           'media': 'http://search.yahoo.com/mrss/'}
     query = query or 'playlist_id=' + playlist_id
