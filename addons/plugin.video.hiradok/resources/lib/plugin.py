@@ -38,7 +38,13 @@ ADDON_NAMES = {ARD: 'ARD Mediathek + feliratok', ZDF: 'ZDF Mediathek + feliratok
 # (ország, [(típus, cím, leírás, adat), ...])
 COUNTRIES = [
     ('Magyarország', [
-        ('official', 'M1 Híradó – Médiaklikk', 'A hivatalos Médiaklikk-kiegészítő', r'mediaklikk|mtva'),
+        ('ytc', 'M1 Híradó – teljes adások', 'Az M1 hivatalos YouTube-csatornája: déli és esti Híradó',
+         ('UCHJ8gW2vKH5R3VohymtBCrQ', r'^Híradó,')),
+        ('yt', 'ATV Híradó', 'Az ATV hivatalos YouTube-listája (17:30, 18:45)', 'PLLbVIN5-thkpkZHQTqiwBTXC4KCv28KUt'),
+        ('yt', 'ATV Heti Világhíradó', 'Heti külpolitikai összefoglaló az ATV-n', 'PLLbVIN5-thkqM0EJmu2BkC8zbk-apGgNS'),
+        ('ytc', 'RTL Hírek – a legfrissebb riportok', 'Az RTL hivatalos hírcsatornája (egyes riportok, nem a teljes adás)',
+         ('UCHd7a3FbnCbCGrmQ4uNPXdQ', None)),
+        ('official', 'Médiaklikk', 'A hivatalos Médiaklikk-kiegészítő', r'mediaklikk|mtva'),
     ]),
     ('Németország', [
         ('addon', 'Tagesschau', 'ARD, 20:00', (ARD, {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2Vzc2NoYXU'})),
@@ -191,7 +197,7 @@ def country(i):
             else:
                 add_item(grey('%s (a hivatalos kiegészítő nincs telepítve)' % title),
                          url_for(m='missing_official'), plot, folder=False)
-        elif kind in ('yt', 'pannon') and not has_addon(YT):
+        elif kind in ('yt', 'ytc', 'pannon') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
             add_item(title, url_for(m='feed', i=i, k=k), plot)
@@ -201,7 +207,8 @@ def country(i):
 def feed(i, k):
     kind, title, plot, data = COUNTRIES[int(i)][1][int(k)]
     try:
-        entries = {'rss': rss_entries, 'yt': yt_entries, 'pannon': pannon_entries, 'stvr': stvr_entries}[kind](data)
+        entries = {'rss': rss_entries, 'yt': yt_entries, 'ytc': ytc_entries, 'pannon': pannon_entries,
+                   'stvr': stvr_entries}[kind](data)
     except Exception as e:
         xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
         xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
@@ -240,10 +247,19 @@ def rss_entries(url):
     return out
 
 
-def yt_entries(playlist_id):
+def ytc_entries(data):
+    channel_id, pattern = data
+    out = yt_entries(None, 'channel_id=' + channel_id)
+    if pattern:
+        out = [e for e in out if re.search(pattern, e['title'])]
+    return out
+
+
+def yt_entries(playlist_id, query=None):
     ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015',
           'media': 'http://search.yahoo.com/mrss/'}
-    root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?playlist_id=' + playlist_id).encode('utf-8'))
+    query = query or 'playlist_id=' + playlist_id
+    root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?' + query).encode('utf-8'))
     out = []
     for e in root_el.findall('a:entry', ns):
         vid = e.findtext('yt:videoId', '', ns)
