@@ -48,6 +48,38 @@ COUNTRIES = [
     ]),
 ]
 
+# A hivatalos ORF-, cseh és horvát kiegészítőt név alapján keressük meg (azonosítójuk eltérhet):
+# (ország, cím, leírás, keresett minta az azonosítóban/névben)
+OFFICIAL = [
+    ('Ausztria', 'ORF ON – ZIB és a többi ORF-híradó', 'A hivatalos ORF-kiegészítő (osztrák VPN kell)',
+     r'orf'),
+    ('Csehország', 'ČT – Události, ČT24', 'A hivatalos Česká televize-kiegészítő',
+     r'ivysilani|ivysílání|ceskatelevize|česká televize|ceska televize|\bct24\b|\bčt\b'),
+    ('Horvátország', 'HRT – Dnevnik', 'A hivatalos HRT-kiegészítő',
+     r'hrti|\bhrt\b'),
+]
+
+
+def installed_video_addons():
+    q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Addons.GetAddons',
+         'params': {'type': 'xbmc.addon.video', 'enabled': True, 'properties': ['name']}}
+    try:
+        r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
+        return [(a['addonid'], a.get('name', '')) for a in r.get('result', {}).get('addons', [])]
+    except Exception:
+        return []
+
+
+def find_official(pattern):
+    rx = re.compile(pattern, re.I)
+    for aid, name in installed_video_addons():
+        if aid == 'plugin.video.hiradok':
+            continue
+        if rx.search(aid) or rx.search(name):
+            return aid, name
+    return None, None
+
+
 # ---------------------------------------------------------------- élő hírcsatornák (hivatalos adások)
 LIVE = [
     ('tagesschau24', 'ARD – német hírcsatorna',
@@ -103,6 +135,13 @@ def http(url, headers=None, timeout=20):
 def root():
     for i, (country, _) in enumerate(COUNTRIES):
         add_dir('[B]%s[/B] – legutóbbi híradók' % country, url_for(m='country', i=i))
+    for i, (country, title, plot, pattern) in enumerate(OFFICIAL):
+        aid, name = find_official(pattern)
+        if aid:
+            add_dir('[B]%s[/B] – %s' % (country, title), 'plugin://%s/' % aid, '%s (%s)' % (plot, name))
+        else:
+            add_dir('[COLOR grey]%s – %s (a hivatalos kiegészítő nincs telepítve)[/COLOR]' % (country, title),
+                    url_for(m='missing_official', i=i), plot, folder=False)
     add_dir('[B]Élő hírcsatornák[/B]', url_for(m='live'), 'Hivatalos élő adások')
     end('files')
 
@@ -175,6 +214,9 @@ def run(argv):
         play_live(p['i'])
     elif m == 'missing':
         missing(p['a'])
+    elif m == 'missing_official':
+        xbmcgui.Dialog().ok('Híradók', 'Ehhez a hivatalos kiegészítőt kell telepíteni a Kodi tárolójából '
+                                       '(Bővítmények → Telepítés tárolóból → Videó-bővítmények).')
 
 
 sys_argv, HANDLE = ['plugin://plugin.video.hiradok/'], -1
