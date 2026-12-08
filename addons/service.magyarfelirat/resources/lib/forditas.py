@@ -125,7 +125,8 @@ NET_ERRORS = (urllib.error.URLError, httpclient.HTTPException, ConnectionError, 
 
 # ---------------------------------------------------------------- Gemini
 _MODEL_CACHE = {}
-_BAD_MODELS = set()
+_BAD_MODELS = {}                 # modell -> eddig ne próbáljuk (a napi keret reggel 9-kor újraindul)
+ALLOW_LITE = True                # a szolgáltatás beállítja
 LOG = lambda m: None          # a szolgáltatás beállítja
 
 
@@ -133,14 +134,14 @@ def _model_rank(name):
     """Nagyobb = jobb. A gyors, olcsó 'flash' modelleket szeretjük."""
     n = name.lower()
     if any(x in n for x in ('image', 'tts', 'audio', 'live', 'embedding', 'vision', 'learnlm', 'robotics')):
-        return -1
+        return None
     if 'flash' not in n:
-        return -1
+        return None
     ver = re.findall(r'gemini-(\d+(?:\.\d+)?)', n)
     v = float(ver[0]) if ver else 0
     score = v * 10
     if 'lite' in n:
-        score -= 3
+        score -= 1000                # a Lite csak akkor jön, ha minden sima Flash elfogyott
     if 'preview' in n or 'exp' in n:
         score -= 10                  # az előzetes modellek kerete kisebb, és eltűnhetnek
     if n.endswith('-latest'):
@@ -161,11 +162,15 @@ def ranked_models(key):
         for m in data.get('models', []):
             if 'generateContent' in m.get('supportedGenerationMethods', []):
                 n = m.get('name', '').split('/')[-1]
-                if _model_rank(n) >= 0:
+                if _model_rank(n) is not None:
                     names.append(n)
         names.sort(key=_model_rank, reverse=True)
         _MODEL_CACHE[key] = names or ['gemini-2.5-flash', 'gemini-2.5-flash-lite']
-    return [n for n in _MODEL_CACHE[key] if n not in _BAD_MODELS]
+    now = time.time()
+    for n in [m for m, until in _BAD_MODELS.items() if until < now]:
+        del _BAD_MODELS[n]
+    return [n for n in _MODEL_CACHE[key]
+            if n not in _BAD_MODELS and (ALLOW_LITE or 'lite' not in n.lower())]
 
 
 def pick_model(key, wanted=''):
@@ -276,7 +281,7 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
                     waits += 1
                     continue
                 # napi keret elfogyott / a modellnek nincs ingyenes kerete / megszűnt: következő modell
-                _BAD_MODELS.add(model_name)
+                _BAD_MODELS[model_name] = time.time() + 3 * 3600
                 LOG('Gemini: %s nem használható most (HTTP %d), másik modellt próbálok' % (model_name, e.code))
                 model_name = pick_model(key)                         # QuotaError, ha nincs több
                 waits = 0

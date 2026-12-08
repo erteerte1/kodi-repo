@@ -19,6 +19,7 @@
     <setting type="lsep" label="32026"/>
     <setting id="engine" type="enum" label="32027" lvalues="32028|32029|32030" default="0"/>
     <setting id="gemini_key" type="text" label="32031" default="" option="hidden"/>
+    <setting id="allow_lite" type="bool" label="32036" default="true"/>
     <setting type="lsep" label="32032"/>
     <setting id="model" type="text" label="32033" default=""/>
     <setting id="prefetch" type="bool" label="32034" default="true"/>

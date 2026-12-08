@@ -122,3 +122,7 @@ msgstr ""
 msgctxt "#32035"
 msgid "Letöltött feliratok (OpenSubtitles stb.), ha nem magyarok"
 msgstr ""
+
+msgctxt "#32036"
+msgid "Ha minden Flash-modell kerete elfogyott: Flash Lite (különben Google Fordító)"
+msgstr ""

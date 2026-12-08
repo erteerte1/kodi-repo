@@ -620,6 +620,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 start_at = forditas.start_index(cues, player.getTime())   # ahol épp tart a lejátszás
             except Exception:
                 start_at = 0
+        forditas.ALLOW_LITE = sbool(a, 'allow_lite', True)
         hu, engines = forditas.translate_cues(
             cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
