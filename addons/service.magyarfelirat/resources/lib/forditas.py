@@ -313,6 +313,10 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
 
 
 # ---------------------------------------------------------------- Google Fordító (kulcs nélkül)
+class GoogleTooBig(Exception):
+    """HTTP 400: a Google Fordító túl nagynak/hibásnak találta a kérést."""
+
+
 class GoogleBusy(Exception):
     """A Google Fordító ideiglenesen letiltott (HTTP 429)."""
 
@@ -331,12 +335,20 @@ def _gtx(text, src, tries=4):
                 continue
             if e.code == 429:
                 raise GoogleBusy('A Google Fordító túl sok kérést kapott, később újra próbálom.')
+            if e.code in (400, 413, 414):
+                raise GoogleTooBig('HTTP %d' % e.code)
             raise
 
 
 def _gtx_lines(batch, src, tries=4):
     joined = '\n'.join(l.replace('\n', ' ¦ ') for l in batch)
-    res = _gtx(joined, src, tries).strip('\n').split('\n')
+    try:
+        res = _gtx(joined, src, tries).strip('\n').split('\n')
+    except GoogleTooBig:
+        if len(batch) == 1:
+            raise
+        h = len(batch) // 2                      # 400-as hiba: túl nagy darab, két felében újra
+        return _gtx_lines(batch[:h], src, tries) + _gtx_lines(batch[h:], src, tries)
     if len(res) == len(batch):
         return [r.replace(' ¦ ', '\n').replace('¦', '\n').strip() for r in res]
     if len(batch) == 1:
@@ -349,7 +361,7 @@ def _gtx_lines(batch, src, tries=4):
 def google_translate(lines, src='it', tries=4):
     out, batch, size = [], [], 0
     for l in lines + [None]:
-        if l is None or (batch and size + len(l) > 3500):
+        if l is None or (batch and size + len(l) > 1800):
             if batch:
                 out.extend(_gtx_lines(batch, src, tries))
                 time.sleep(1.5)
