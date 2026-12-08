@@ -317,16 +317,16 @@ class GoogleBusy(Exception):
     """A Google Fordító ideiglenesen letiltott (HTTP 429)."""
 
 
-def _gtx(text, src):
+def _gtx(text, src, tries=4):
     data = urllib.parse.urlencode({'q': text})
     url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=%s&tl=hu&dt=t' % src
-    for attempt in range(4):
+    for attempt in range(tries):
         try:
             res = json.loads(http(url, data, {'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'},
                                   timeout=40))
             return ''.join(seg[0] for seg in res[0] if seg and seg[0])
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 3:
+            if e.code == 429 and attempt < tries - 1:
                 time.sleep(15 * (attempt + 1))
                 continue
             if e.code == 429:
@@ -334,24 +334,24 @@ def _gtx(text, src):
             raise
 
 
-def _gtx_lines(batch, src):
+def _gtx_lines(batch, src, tries=4):
     joined = '\n'.join(l.replace('\n', ' ¦ ') for l in batch)
-    res = _gtx(joined, src).strip('\n').split('\n')
+    res = _gtx(joined, src, tries).strip('\n').split('\n')
     if len(res) == len(batch):
         return [r.replace(' ¦ ', '\n').replace('¦', '\n').strip() for r in res]
     if len(batch) == 1:
         return [' '.join(res).replace(' ¦ ', '\n').replace('¦', '\n').strip()]
     h = len(batch) // 2                          # összecsúszott sorok: két felében újra
     time.sleep(1)
-    return _gtx_lines(batch[:h], src) + _gtx_lines(batch[h:], src)
+    return _gtx_lines(batch[:h], src, tries) + _gtx_lines(batch[h:], src, tries)
 
 
-def google_translate(lines, src='it'):
+def google_translate(lines, src='it', tries=4):
     out, batch, size = [], [], 0
     for l in lines + [None]:
         if l is None or (batch and size + len(l) > 3500):
             if batch:
-                out.extend(_gtx_lines(batch, src))
+                out.extend(_gtx_lines(batch, src, tries))
                 time.sleep(1.5)
             batch, size = [], 0
         if l is not None:
@@ -403,7 +403,7 @@ class Incomplete(Exception):
 
 
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
-                   progress=None, log=lambda m: None, start_at=0):
+                   progress=None, log=lambda m: None, start_at=0, google_first=False):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
     Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
     a további munkát, Incomplete kivételt dob a részeredménnyel."""
@@ -420,7 +420,14 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     for k, (a, b) in enumerate(parts):
         piece = texts[a:b]
         done = None
-        if gemini_ok:
+        if google_first and google_ok:                # pl. letöltött feliratnál: a Gemini-keret kímélése
+            try:
+                done = google_translate(piece, src, tries=1)     # ha tilt, rögtön Geminire váltunk
+                engines.add('Google Fordító')
+            except Exception as e:
+                log('Google Fordító (első választás) nem megy: %r – Geminire váltok' % e)
+                google_ok = False
+        if done is None and gemini_ok:
             try:
                 done = gemini_translate(piece, key, model, sname, show)
                 engines.add('Gemini')

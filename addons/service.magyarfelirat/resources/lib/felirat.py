@@ -624,7 +624,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         hu, engines = forditas.translate_cues(
             cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
-            start_at=start_at)
+            start_at=start_at, google_first=bool(src.get('downloaded')) and a.getSetting('dl_engine') == '1')
         text = forditas.build_srt(hu)
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
@@ -777,6 +777,7 @@ def watch_downloads(player, token, state, started):
             paths = []
             src = {'cues': cues, 'lang': d['lang'], 'series': '', 'season': None, 'episode': None,
                    'title': title, 'film': True}
+        src['downloaded'] = True
         log('letöltött felirat: %s (%s)' % (d['name'], d['lang']))
         notify('Letöltött felirat – fordítom magyarra…', 4000)
         run_translation(a, src, roots, paths, player, token, state, quiet=False)

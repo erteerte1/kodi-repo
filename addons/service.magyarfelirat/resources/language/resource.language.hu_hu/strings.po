@@ -126,3 +126,15 @@ msgstr "Letöltött feliratok (OpenSubtitles stb.), ha nem magyarok"
 msgctxt "#32036"
 msgid "Ha minden Flash-modell kerete elfogyott: Flash Lite (különben Google Fordító)"
 msgstr "Ha minden Flash-modell kerete elfogyott: Flash Lite (különben Google Fordító)"
+
+msgctxt "#32037"
+msgid "Letöltött feliratoknál kezdje ezzel"
+msgstr "Letöltött feliratoknál kezdje ezzel"
+
+msgctxt "#32038"
+msgid "Gemini (jobb minőség)"
+msgstr "Gemini (jobb minőség)"
+
+msgctxt "#32039"
+msgid "Google Fordító (kíméli a Gemini-keretet; ha nem megy: Gemini)"
+msgstr "Google Fordító (kíméli a Gemini-keretet; ha nem megy: Gemini)"

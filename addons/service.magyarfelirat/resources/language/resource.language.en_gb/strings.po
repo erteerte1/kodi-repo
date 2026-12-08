@@ -126,3 +126,15 @@ msgstr ""
 msgctxt "#32036"
 msgid "Ha minden Flash-modell kerete elfogyott: Flash Lite (különben Google Fordító)"
 msgstr ""
+
+msgctxt "#32037"
+msgid "Letöltött feliratoknál kezdje ezzel"
+msgstr ""
+
+msgctxt "#32038"
+msgid "Gemini (jobb minőség)"
+msgstr ""
+
+msgctxt "#32039"
+msgid "Google Fordító (kíméli a Gemini-keretet; ha nem megy: Gemini)"
+msgstr ""
