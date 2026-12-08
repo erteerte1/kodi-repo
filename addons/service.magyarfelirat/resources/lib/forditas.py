@@ -3,8 +3,10 @@
 
 Kodi nélkül is futtatható (tesztekhez): csak a szabványos könyvtárat használja.
 """
+import http.client as httpclient
 import json
 import re
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -88,6 +90,37 @@ def http(url, data=None, headers=None, timeout=60):
     req = urllib.request.Request(url, data=data, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+def gemini_stream(url, body, headers, timeout=90):
+    """streamGenerateContent (SSE): folyamatosan érkeznek a bájtok, így a VPN/útválasztó nem
+    bontja a kapcsolatot hosszú várakozás miatt. Visszaad: a nem-stream válaszhoz hasonló dict."""
+    h = {'User-Agent': UA, 'Content-Type': 'application/json'}
+    h.update(headers)
+    req = urllib.request.Request(url.replace(':generateContent', ':streamGenerateContent') + '?alt=sse',
+                                 data=json.dumps(body).encode('utf-8'), headers=h)
+    texts, finish, feedback = [], '', {}
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        for raw in r:
+            line = raw.decode('utf-8', 'replace').strip()
+            if not line.startswith('data:'):
+                continue
+            try:
+                chunk = json.loads(line[5:].strip())
+            except ValueError:
+                continue
+            feedback = chunk.get('promptFeedback') or feedback
+            for c in chunk.get('candidates') or []:
+                finish = c.get('finishReason') or finish
+                for part in (c.get('content') or {}).get('parts') or []:
+                    if not part.get('thought') and part.get('text'):
+                        texts.append(part['text'])
+    if not texts:
+        return {'candidates': [{'finishReason': finish}] if finish else [], 'promptFeedback': feedback}
+    return {'candidates': [{'content': {'parts': [{'text': ''.join(texts)}]}, 'finishReason': finish}]}
+
+
+NET_ERRORS = (urllib.error.URLError, httpclient.HTTPException, ConnectionError, socket.timeout, OSError)
 
 
 # ---------------------------------------------------------------- Gemini
@@ -207,17 +240,26 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
                                  'thinkingConfig': {'thinkingBudget': 0}}}
     hdr = {'x-goog-api-key': key}
     waits = 0
+    net_fail = 0
     while True:
         url = GEMINI + 'models/%s:generateContent' % model_name
         try:
-            data = json.loads(http(url, body, hdr, timeout=180))
+            if net_fail < 2:
+                data = gemini_stream(url, body, hdr)
+            else:                                            # végső próba: hagyományos kérés
+                data = json.loads(http(url, body, hdr, timeout=180))
             break
         except urllib.error.HTTPError as e:
             msg = e.read()[:6000].decode('utf-8', 'replace')
             low = msg.lower().replace('_', '').replace(' ', '')
             gc = body['generationConfig']
             if e.code == 400 and 'thinking' in msg.lower() and 'thinkingConfig' in gc:
-                del gc['thinkingConfig']                             # a modell nem ismeri
+                if 'thinkingBudget' in gc['thinkingConfig']:
+                    gc['thinkingConfig'] = {'thinkingLevel': 'minimal'}  # újabb modellek
+                elif gc['thinkingConfig'].get('thinkingLevel') == 'minimal':
+                    gc['thinkingConfig'] = {'thinkingLevel': 'low'}
+                else:
+                    del gc['thinkingConfig']                         # a modell nem ismeri
                 continue
             if e.code == 400 and 'schema' in msg.lower() and 'responseSchema' in gc:
                 del gc['responseSchema']
@@ -248,6 +290,13 @@ def gemini_translate(lines, key, model='', src='olasz', show=''):
                 time.sleep(5)
                 continue
             raise RuntimeError('Gemini HTTP %d: %s' % (e.code, msg[:200]))
+        except NET_ERRORS as e:
+            net_fail += 1
+            LOG('Gemini hálózati hiba (%d.): %r' % (net_fail, e))
+            if net_fail > 3:
+                raise RuntimeError('a Gemini-kapcsolat megszakadt (%s)' % (str(e)[:50] or type(e).__name__))
+            time.sleep(4 * net_fail)
+            continue
     cands = data.get('candidates') or []
     if not cands or not (cands[0].get('content') or {}).get('parts'):
         why = (cands[0].get('finishReason') if cands else '') or \
