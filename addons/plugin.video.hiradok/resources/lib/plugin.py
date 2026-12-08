@@ -171,7 +171,7 @@ def grey(text):
 
 def end(content='videos'):
     xbmcplugin.setContent(HANDLE, content)
-    xbmcplugin.endOfDirectory(HANDLE)
+    xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=False)      # ne mutasson régi, gyorsítótárazott menüt
 
 
 def http(url, headers=None, timeout=20):
@@ -204,13 +204,32 @@ def find_official(pattern, addons):
 # ---------------------------------------------------------------- menük
 def root():
     for i, (country, _) in enumerate(COUNTRIES):
-        add_item('[B]%s[/B]' % country, url_for(m='country', i=i))
+        add_item('[B]%s[/B]' % country, url_for(m='country', c=country))
     add_item('[B]Élő hírcsatornák[/B]', url_for(m='live'), 'Hivatalos élő adások')
     end('files')
 
 
-def country(i):
-    name, items = COUNTRIES[int(i)]
+def find_country(name):
+    for c, items in COUNTRIES:
+        if c == name:
+            return items
+    return []
+
+
+def find_item(name, title):
+    for it in find_country(name):
+        if it[1] == title:
+            return it
+    return None
+
+
+def live_index(title):
+    titles = [t for t, _, _ in LIVE]
+    return titles.index(title) if title in titles else -1
+
+
+def country(name):
+    items = find_country(name)
     addons = installed_video_addons() if any(it[0] == 'official' for it in items) else []
     for k, (kind, title, plot, data) in enumerate(items):
         if kind == 'addon':
@@ -228,17 +247,19 @@ def country(i):
                 add_item(grey('%s (a hivatalos kiegészítő nincs telepítve)' % title),
                          url_for(m='missing_official'), plot, folder=False)
         elif kind == 'live':
-            idx = [t for t, _, _ in LIVE].index(data)
-            add_item(title, url_for(m='play_live', i=idx), plot, folder=False, playable=True)
+            add_item(title, url_for(m='play_live', t=data), plot, folder=False, playable=True)
         elif kind in ('yt', 'ytc', 'pannon') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
-            add_item(title, url_for(m='feed', i=i, k=k), plot)
+            add_item(title, url_for(m='feed', c=name, t=title), plot)
     end('files')
 
 
-def feed(i, k):
-    kind, title, plot, data = COUNTRIES[int(i)][1][int(k)]
+def feed(name, ftitle):
+    it = find_item(name, ftitle)
+    if not it:
+        return end()
+    kind, title, plot, data = it
     try:
         entries = {'rss': rss_entries, 'yt': yt_entries, 'ytc': ytc_entries, 'pannon': pannon_entries,
                    'stvr': stvr_entries}[kind](data)
@@ -382,7 +403,7 @@ def stvr_play(series, vid):
 
 def live():
     for i, (title, plot, _) in enumerate(LIVE):
-        add_item(title, url_for(m='play_live', i=i), plot, folder=False, playable=True)
+        add_item(title, url_for(m='play_live', t=title), plot, folder=False, playable=True)
     end('videos')
 
 
@@ -414,7 +435,8 @@ def resolve(url, title='', hls=True):
 
 
 def play_live(i):
-    title, plot, url = LIVE[int(i)]
+    k = live_index(i) if not str(i).isdigit() else int(i)
+    title, plot, url = LIVE[k]
     try:
         resolve(m1_stream() if url == 'm1' else url, title)
     except Exception as e:
@@ -432,13 +454,16 @@ def run(argv):
     if not m:
         root()
     elif m == 'country':
-        country(p['i'])
+        country(p.get('c') or COUNTRIES[int(p.get('i', 0))][0])
     elif m == 'feed':
-        feed(p['i'], p['k'])
+        if 'c' in p:
+            feed(p['c'], p['t'])
+        else:
+            end()
     elif m == 'live':
         live()
     elif m == 'play_live':
-        play_live(p['i'])
+        play_live(p.get('t') or p.get('i'))
     elif m == 'stvr_play':
         stvr_play(p['s'], p['id'])
     elif m == 'pannon_play':
