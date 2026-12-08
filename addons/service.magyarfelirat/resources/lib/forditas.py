@@ -53,7 +53,40 @@ def parse_subs(text):
                 if body.strip():
                     cues.append((timing, body))
                 break
-    return cues
+    return normalize_cues(cues)
+
+
+def _ms(ts):
+    h, m, rest = ts.split(':')
+    sec, ms = rest.split(',')
+    return ((int(h) * 60 + int(m)) * 60 + int(sec)) * 1000 + int(ms)
+
+
+def _ts_ms(v):
+    v = max(0, int(v))
+    return '%02d:%02d:%02d,%03d' % (v // 3600000, v // 60000 % 60, v // 1000 % 60, v % 1000)
+
+
+def normalize_cues(cues):
+    """Átfedő feliratok rendbetétele (pl. a ČT 'gördülő' feliratai): időrend, az egymásra
+    lógó sorok vége a következő kezdetéig, az egymás utáni azonos szövegek összevonva."""
+    items = []
+    for t, b in cues:
+        try:
+            a, z = [x.strip() for x in t.split('-->')]
+            items.append([_ms(a), _ms(z), b.strip()])
+        except Exception:
+            return cues
+    items.sort(key=lambda x: x[0])
+    out = []
+    for it in items:
+        if out and it[2] == out[-1][2] and it[0] <= out[-1][1] + 500:
+            out[-1][1] = max(out[-1][1], it[1])          # ugyanaz a mondat még egyszer: összevonás
+            continue
+        if out and out[-1][1] > it[0]:
+            out[-1][1] = max(out[-1][0] + 300, it[0] - 1)  # ne lógjon rá a következőre
+        out.append(it)
+    return [('%s --> %s' % (_ts_ms(a), _ts_ms(z)), b) for a, z, b in out]
 
 
 def build_srt(cues):

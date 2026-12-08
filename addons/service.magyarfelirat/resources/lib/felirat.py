@@ -399,6 +399,17 @@ def apply_subtitle(player, src, token, state):
     safe = re.sub(r'[^A-Za-z0-9_-]', '_', name)[:60]
     dest = TMP_DIR + safe + '.hu' + ext.lower()        # a .hu miatt magyarként látszik
     target = xbmcvfs.translatePath(dest) if xbmcvfs.copy(src, dest) else src
+    if ext.lower() in ('.srt', '.vtt') and target != src:   # régi, átfedő feliratfájlok rendbetétele
+        try:
+            import forditas
+            with open(target, 'rb') as fh:
+                cues = forditas.parse_subs(forditas.decode(fh.read()))
+            if cues:
+                target = os.path.splitext(target)[0] + '.srt'
+                with open(target, 'w', encoding='utf-8') as fh:
+                    fh.write(forditas.build_srt(cues))
+        except Exception as e:
+            log('felirat-tisztítás hiba: %r' % e)
     player.setSubtitles(target)
     xbmc.sleep(700)
     try:
