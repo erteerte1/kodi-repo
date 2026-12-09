@@ -271,14 +271,38 @@ def parse_se(text):
     return None, None
 
 
-def episode_from_filename(fname):
+RE_FILE_SEASON = re.compile(r'(?:stagione|season|staffel|évad|evad|serie|(?<![a-z])s)\s*[ ._-]?\s*(\d{1,2})(?!\d)', re.I)
+RE_FILE_EP = re.compile(r'(?:episodio|episode|puntata|parte|folge|rész|resz|ep|(?<![a-z])e)\s*[ ._-]?\s*(\d{1,3})(?!\d)', re.I)
+RE_FILE_TAIL = re.compile(r'(?:^|[ ._-])(\d{1,2})$')
+
+
+def episode_from_filename(fname, folder=''):
+    """(évad, rész) a fájlnévből; ismeretlen évad = 0 (pl. 'Prima puntata.srt')."""
     stem = os.path.splitext(fname)[0]
     m = re.findall(r's(\d{1,2})\s*[ ._-]?\s*e(\d{1,3})', stem, re.I)
     if not m:
         m = re.findall(r'(?<!\d)(\d{1,2})x(\d{1,3})(?!\d)', stem, re.I)
     if m:
         return int(m[-1][0]), int(m[-1][1])
-    return None
+    ep = None
+    mm = RE_FILE_EP.findall(stem)
+    if mm:
+        ep = int(mm[-1])
+    if ep is None:
+        ep = it_ordinal(stem.replace('_', ' ').replace('.', ' '))
+    if ep is None:
+        t = RE_FILE_TAIL.search(stem.strip())
+        if t and not re.search(r'(19|20)\d\d$', stem.strip()):
+            ep = int(t.group(1))
+    if not ep:
+        return None
+    season = 0
+    for txt in (stem, folder):
+        sm = RE_FILE_SEASON.findall(txt or '')
+        if sm:
+            season = int(sm[-1])
+            break
+    return season, ep
 
 
 def index_episodes(series_paths):
@@ -286,15 +310,15 @@ def index_episodes(series_paths):
     idx, allfiles = {}, []
     for p in series_paths:
         dirs, files = listdir(p)
-        cand = [(p, f) for f in files]
+        cand = [(p, f, '') for f in files]
         for d in dirs:                                 # pl. Estranei/S1/...
-            cand += [(join(p, d, True), f) for f in listdir(join(p, d, True))[1]]
-        for base, f in cand:
+            cand += [(join(p, d, True), f, d) for f in listdir(join(p, d, True))[1]]
+        for base, f, sub in cand:
             if not f.lower().endswith(SUB_EXT):
                 continue
             full = join(base, f)
             allfiles.append(full)
-            se = episode_from_filename(f)
+            se = episode_from_filename(f, sub)
             if se and (se not in idx or hu_pref(full) < hu_pref(idx[se])):
                 idx[se] = full
     return idx, allfiles
@@ -406,16 +430,22 @@ def pick(idx, season, episode):
         return None
     if season is not None and (season, episode) in idx:
         return idx[(season, episode)]
-    seasons = {s for (s, _) in idx}
+    known = {s for (s, _) in idx if s}
     if season is None:
-        if len(seasons) == 1:
-            return idx.get((seasons.pop(), episode))
-        return idx.get((1, episode))
+        if len(known) == 1:
+            hit = idx.get((next(iter(known)), episode))
+            if hit:
+                return hit
+        return idx.get((1, episode)) or idx.get((0, episode))
+    # évad nélküli fájlnév ('Prima puntata.srt'): csak ha nincs más évad a mappában,
+    # vagy az 1. évadot keressük
+    if (0, episode) in idx and (season == 1 or not (known - {season})):
+        return idx[(0, episode)]
     return None
 
 
 def sort_key(path):
-    se = episode_from_filename(basename(path))
+    se = episode_from_filename(basename(path), basename(os.path.dirname(path)))
     return (0, se[0], se[1], '') if se else (1, 0, 0, basename(path).lower())
 
 
