@@ -321,8 +321,11 @@ def save(srt_text, series_dirs, roots, series_name, season, episode, title, fall
     for d in series_dirs:
         targets.append((d, basename(d)))
     folder = safe_folder(series_name)
+    fb = (fallback_root or '').rstrip('/\\').lower()
+    # előbb a pendrive(ok) Felirat mappája, a belső tárhely csak a legvégén
     for r in roots:
-        targets.append((join(r, folder, True), folder))
+        if r.rstrip('/\\').lower() != fb:
+            targets.append((join(r, folder, True), folder))
     targets.append((join(fallback_root, folder, True), folder))
     for d, fname_base in targets:
         try:
