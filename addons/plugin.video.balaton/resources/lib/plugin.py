@@ -239,9 +239,9 @@ def add_cam(cid, name, live):
                  thumb, folder=False, playable=True, cm=cm[:1])
 
 
-def play_hls(url, title, referer=IDOKEP + '/', adaptive=True):
-    # A gyorsított felvétel félmásodperces, 4K-s darabokból áll: ezt a Kodi saját lejátszója
-    # (ffmpeg) bírja, az inputstream.adaptive megakad rajta.
+def play_hls(url, title, referer=IDOKEP + '/', adaptive=False):
+    # Az Időkép-adásokat (élő és gyorsított) a Kodi saját lejátszója (ffmpeg) indítja:
+    # az inputstream.adaptive megakad rajtuk.
     ia = adaptive and has_addon('inputstream.adaptive')
     hdr = 'User-Agent=%s&Referer=%s' % (urllib.parse.quote(UA), urllib.parse.quote(referer))
     li = xbmcgui.ListItem(title, path=url if ia else url + '|' + hdr)
@@ -260,7 +260,7 @@ def cam_live(cid, name):
     if not m:
         notify('%s: most nincs élő adás, a 24 órás felvételt indítom' % name)
         return play_hls('%s/timelapse/%s/24h.m3u8' % (CAM, cid), name, adaptive=False)
-    play_hls('https:' + m.group(1), name)
+    play_hls('https:' + m.group(1), name, adaptive=False)
 
 
 def show_still(cid):
