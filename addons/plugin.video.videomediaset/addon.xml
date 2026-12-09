@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.22">
+<addon id="plugin.video.videomediaset" name="Mediaset Infinity – Piers" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.23">
   <requires>
     <import addon="xbmc.python" version="3.0.0" />
   </requires>

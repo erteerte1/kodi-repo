@@ -202,15 +202,38 @@ def add_folder(label, action, params=None, art=''):
     xbmcplugin.addDirectoryItem(HANDLE, build_url(**p), li, True)
 
 
-def add_playable(label, action, params=None, art='', plot='', duration=None):
+def _entry_episode_meta(entry):
+    """Sorozatcím, évad, rész a feed-elemből (a magyar felirat szolgáltatásnak is)."""
+    if not isinstance(entry, dict):
+        return {}
+    out = {}
+    show = _text(_first_value(entry, ('mediasetprogram$brandTitle', 'brandTitle')))
+    if show:
+        out['tvshowtitle'] = show
+    for key, names in (('season', ('tvSeasonNumber', 'mediasetprogram$seasonNumber', 'seasonNumber')),
+                       ('episode', ('tvSeasonEpisodeNumber', 'mediasetprogram$episodeNumber', 'episodeNumber'))):
+        v = _text(_first_value(entry, names))
+        if v.isdigit() and int(v) > 0:
+            out[key] = int(v)
+    if out.get('episode'):
+        out['mediatype'] = 'episode'
+    return out
+
+
+def add_playable(label, action, params=None, art='', plot='', duration=None, meta=None):
     p = {'action': action}
     if params:
         p.update(params)
+    meta = meta or {}
+    for key, short in (('tvshowtitle', 'show'), ('season', 'sn'), ('episode', 'ep')):
+        if meta.get(key):
+            p[short] = str(meta[key])
     li = xbmcgui.ListItem(label=label)
     li.setProperty('IsPlayable', 'true')
     if art:
         li.setArt({'thumb': art, 'icon': art, 'poster': art, 'fanart': art})
     info = {'title': label}
+    info.update(meta)
     if plot:
         info['plot'] = plot
     if duration:
@@ -391,7 +414,11 @@ def add_entry(entry):
     cid = extract_content_id(entry)
     if not cid:
         return False
-    add_playable(item_title(entry), 'play_v2', {'content_id': cid}, best_art(entry), item_plot(entry))
+    meta = _entry_episode_meta(entry)
+    label = item_title(entry)
+    if meta.get('season') and meta.get('episode') and not re.match(r'\d+x\d+', label):
+        label = '{}x{:02d} - {}'.format(meta['season'], meta['episode'], label)
+    add_playable(label, 'play_v2', {'content_id': cid}, best_art(entry), item_plot(entry), meta=meta)
     return True
 
 
@@ -1572,7 +1599,7 @@ def _attach_subtitles_when_playing(files, show=True):
         log('Attaching subtitles failed: {}'.format(e))
 
 
-def play_v2(content_id):
+def play_v2(content_id, show='', season='', episode=''):
     try:
         if not content_id:
             raise RuntimeError('Hiányzik a contentId.')
@@ -1580,6 +1607,19 @@ def play_v2(content_id):
         stream = p['manifest']
         li = xbmcgui.ListItem(path=stream)
         li.setProperty('IsPlayable', 'true')
+        info = {}
+        if show:
+            info['tvshowtitle'] = show
+        if season.isdigit():
+            info['season'] = int(season)
+        if episode.isdigit():
+            info['episode'] = int(episode)
+            info['mediatype'] = 'episode'
+        if info:
+            try:
+                li.setInfo('video', info)
+            except Exception:
+                pass
         low = stream.lower()
         if '.mpd' in low:
             li.setMimeType('application/dash+xml')
@@ -1765,13 +1805,17 @@ def _slug_label(url):
 def _context_label(text, pos, fallback_url):
     # The server-rendered Mediaset pages contain several useful title fields.
     ctx = text[max(0, pos-1400):pos+1800]
+    # Az idézőjelen belüli aposztróf a cím része ("Il silenzio dell'acqua").
     patterns = [
-        r'mediasetprogram\$brandTitle["\'\\:\s]+([^"\'\\]{2,100})',
-        r'brandTitle["\'\\:\s]+([^"\'\\]{2,100})',
+        r'mediasetprogram\$brandTitle\\?"\s*:\s*\\?"([^"\\]{2,100})',
+        r'brandTitle\\?"\s*:\s*\\?"([^"\\]{2,100})',
         r'"title"\s*:\s*"([^"\\]{2,100})"',
-        r'aria-label\s*=\s*["\']([^"\']{2,100})["\']',
-        r'title\s*=\s*["\']([^"\']{2,100})["\']',
-        r'alt\s*=\s*["\']([^"\']{2,100})["\']',
+        r'aria-label\s*=\s*"([^"]{2,100})"',
+        r"aria-label\s*=\s*'([^']{2,100})'",
+        r'title\s*=\s*"([^"]{2,100})"',
+        r"title\s*=\s*'([^']{2,100})'",
+        r'alt\s*=\s*"([^"]{2,100})"',
+        r"alt\s*=\s*'([^']{2,100})'",
     ]
     for pat in patterns:
         vals = re.findall(pat, ctx, re.I)
@@ -2099,7 +2143,7 @@ def _flatten_same_parent_series_episodes(title, current_url=''):
         elif sn:
             prefix = 'Évad {} - '.format(sn)
         add_playable(prefix + base_title, 'play_v2', {'content_id': cid},
-                     best_art(entry), item_plot(entry))
+                     best_art(entry), item_plot(entry), meta=_entry_episode_meta(entry))
         count += 1
 
     if count:
@@ -2904,13 +2948,93 @@ def _series_family_episode_list(web_url, title='', page_html=''):
             label = 'Évad {} - {}'.format(sn, base)
         else:
             label = base
+        rmeta = {}
+        if title:
+            rmeta['tvshowtitle'] = _series_family_title(title) or title
+        if sn:
+            rmeta['season'] = sn
+        if epn:
+            rmeta['episode'] = epn
+            rmeta['mediatype'] = 'episode'
         add_playable(label, 'play_v2', {'content_id': row['content_id']},
-                     row.get('art') or '', row.get('plot') or '')
+                     row.get('art') or '', row.get('plot') or '', meta=rmeta)
         count += 1
 
     log('SERIES_FAMILY_MANIFEST series={} title={} static={} dynamic={} total={}'.format(
         current_se, title, len(static_rows), len(dynamic_rows), count), xbmc.LOGWARNING)
     return count
+
+ALL_SERIES_V2 = ('https://feed.entertainment.tv.theplatform.eu/f/PR1GhC/'
+                 'mediaset-prod-all-series-v2')
+FULL_EPISODE_MARKS = ('puntate intere', 'episodi interi', 'puntate', 'episodi')
+
+
+def _official_seasons(series_candidates):
+    for cand in series_candidates[:4]:
+        if not re.match(r'SE\d{8,}$', cand or '', re.I):
+            continue
+        try:
+            entries = _feed_entries(ALL_SERIES_V2, {'byGuid': cand.upper(), 'range': '1-2'})
+        except Exception as exc:
+            log('series v2 lookup failed {}: {}'.format(cand, exc), xbmc.LOGWARNING)
+            continue
+        for e in entries:
+            rows = []
+            for ss in e.get('seriesTvSeasons') or []:
+                sid = _text(ss.get('id'))
+                if sid:
+                    rows.append((int(ss.get('tvSeasonNumber') or 0), sid, _text(ss.get('title'))))
+            if rows:
+                rows.sort(key=lambda r: (r[0] or 999, r[2]))
+                return rows, _text(e.get('title'))
+    return [], ''
+
+
+def _official_season_folders(series_candidates, title=''):
+    rows, show = _official_seasons(series_candidates)
+    if not rows:
+        return 0
+    show = show or title
+    if len(rows) == 1:
+        return 0          # egy évad: marad a megszokott lista
+    for sn, sid, stitle in rows:
+        add_folder('Évad {}'.format(sn) if sn else (stitle or 'Évad'), 'season_v2',
+                   {'season_id': sid, 'title': show})
+    return len(rows)
+
+
+def _is_full_episode(entry):
+    desc = _text(_first_value(entry, ('mediasetprogram$subBrandDescription', 'subBrandDescription'))).lower()
+    if desc:
+        return any(m == desc or desc.startswith(m) for m in FULL_EPISODE_MARKS)
+    return _text(entry.get('programType')).lower() == 'episode' and \
+        _text(_first_value(entry, ('tvSeasonEpisodeNumber',))).isdigit()
+
+
+def season_v2(season_id, title='', extras=False):
+    try:
+        entries = _feed_entries(PROGRAMS_V2, {'byTvSeasonId': season_id, 'range': '1-500'})
+        full = [e for e in entries if isinstance(e, dict) and _is_full_episode(e)]
+        rest = [e for e in entries if isinstance(e, dict) and not _is_full_episode(e)]
+        if extras:
+            pick = rest
+        else:
+            pick = full or rest
+        def epkey(e):
+            n = _text(_first_value(e, ('tvSeasonEpisodeNumber',)))
+            return (int(n) if n.isdigit() else 999, item_title(e).lower())
+        count = _add_episode_entries(sorted(pick, key=epkey))
+        if not extras and full and rest:
+            add_folder('Klipek és extrák', 'season_v2', {'season_id': season_id, 'title': title, 'extras': '1'})
+            count += 1
+        if not count:
+            raise RuntimeError('Ehhez az évadhoz nem érkezett lejátszható rész.')
+        end_dir('episodes')
+    except Exception as e:
+        log(traceback.format_exc(), xbmc.LOGERROR)
+        notify('Évad megnyitása: ' + str(e), 9000)
+        end_dir(ok=False)
+
 
 def web_series_open(web_url, title='', direct=False):
     try:
@@ -2948,6 +3072,13 @@ def web_series_open(web_url, title='', direct=False):
                         if candidate not in series_candidates:
                             series_candidates.append(candidate)
             log('MEDDIAG series_candidates={}'.format(series_candidates[:8]), xbmc.LOGWARNING)
+
+            # Piers.23: the official series record lists its real seasons
+            # (seriesTvSeasons). One folder per season with the full episodes,
+            # clips/extras in a separate folder inside the season.
+            if _official_season_folders(series_candidates, title):
+                end_dir('seasons')
+                return
 
             # Mediaset can hide later seasons behind separate /video/<slug>/
             # branches while keeping one SE parent.  When that happens, show
@@ -3021,15 +3152,19 @@ def web_series_open(web_url, title='', direct=False):
                 if count:
                     end_dir('episodes')
                     return
+            successful.sort(key=lambda x: 0 if (x[1] and _is_full_episode(x[1][0])) else 1)
             for idx, (sb, entries) in enumerate(successful, 1):
                 label = 'Évad / rész {}'.format(idx)
                 if entries:
                     btitle = _text(_first_value(entries[0], ('mediasetprogram$brandTitle', 'brandTitle')))
                     season = _text(_first_value(entries[0], ('tvSeasonNumber', 'mediasetprogram$seasonNumber', 'seasonNumber')))
+                    desc = _text(_first_value(entries[0], ('mediasetprogram$subBrandDescription', 'subBrandDescription')))
                     if season:
                         label = 'Évad {}'.format(season)
                     elif btitle:
                         label = btitle
+                    if desc:
+                        label = '{} – {}'.format(label, desc)
                 add_folder(label, 'episodes_subbrand', {'subbrand_id': sb, 'title': title})
             end_dir('seasons')
             return
@@ -3259,6 +3394,8 @@ def dispatch():
         return series_open(PARAMS.get('title', ''), PARAMS.get('shortid', ''), PARAMS.get('page_url', ''), PARAMS.get('content_id', ''), PARAMS.get('series_id', ''), PARAMS.get('brand_id', ''), PARAMS.get('season_id', ''), PARAMS.get('subbrand_id', ''))
     if action == 'episodes_subbrand':
         return episodes_subbrand(PARAMS.get('brand_id', ''), PARAMS.get('subbrand_id', ''), PARAMS.get('title', ''))
+    if action == 'season_v2':
+        return season_v2(PARAMS.get('season_id', ''), PARAMS.get('title', ''), PARAMS.get('extras', '') == '1')
     if action == 'episodes_search_slug':
         return episodes_search_slug(PARAMS.get('query', ''), PARAMS.get('video_slug', ''), PARAMS.get('title', ''))
     if action == 'brand_sections':
@@ -3272,7 +3409,8 @@ def dispatch():
     if action == 'search_results':            # közvetlen keresés (pl. a Híradók kiegészítőből)
         return search_results(PARAMS.get('q', ''), PARAMS.get('mode', 'all'))
     if action == 'play_v2':
-        return play_v2(PARAMS.get('content_id', ''))
+        return play_v2(PARAMS.get('content_id', ''), PARAMS.get('show', ''),
+                       PARAMS.get('sn', ''), PARAMS.get('ep', ''))
     if action == 'vod_diagnostic':
         return vod_diagnostic()
     if action == 'clear_cache':

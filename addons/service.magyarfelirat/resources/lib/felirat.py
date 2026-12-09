@@ -371,6 +371,36 @@ def get_play_info(player):
             'season': season, 'episode': episode}
 
 
+def fill_from_plugin(info, token, state):
+    """Ha a lejátszó nem tudja a sorozatot/részt, a Mediaset-kiegészítő jelzéséből pótoljuk."""
+    try:
+        import forras
+        it = fresh_item()
+        if forras.source_kind(it.get('path', '') if it else '', {}) != 'mediaset':
+            return
+        if info['episode'] is not None and info['show']:
+            return
+        min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
+        prop = forras.read_prop(min_ts)
+        for _ in range(16):                       # legfeljebb 8 mp-et várunk a jelzésre
+            if prop or state['token'] != token:
+                break
+            xbmc.sleep(500)
+            prop = forras.read_prop(min_ts)
+        if not prop:
+            return
+        if prop.get('series'):
+            info['show'] = info['show'] or prop['series']
+            if prop['series'] not in info['titles']:
+                info['titles'].insert(0, prop['series'])
+        if info['episode'] is None and prop.get('episode'):
+            info['episode'] = int(prop['episode'])
+        if info['season'] is None and prop.get('season') is not None:
+            info['season'] = int(prop['season'])
+    except Exception as e:
+        log('plugin-jelzés hiba: %s' % e)
+
+
 def pick(idx, season, episode):
     if episode is None:
         return None
@@ -427,6 +457,7 @@ def handle(player, token, state):
         return
     debug = sbool(a, 'debug')
     info = get_play_info(player)
+    fill_from_plugin(info, token, state)
     log('lejátszás: %r' % info)
     if debug:
         notify('Kiolvasva: %s | S%sE%s' % (' / '.join(info['titles'][:3]) or '?',
