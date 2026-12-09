@@ -9,7 +9,10 @@ Forrástípusok:
 Az élő hírcsatornák kizárólag a műsorszolgáltatók hivatalos adásai.
 """
 import json
+import os
 import re
+import threading
+import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -19,6 +22,7 @@ import xbmc
 import xbmcaddon
 import xbmcgui
 import xbmcplugin
+import xbmcvfs
 
 ADDON = xbmcaddon.Addon()
 ICON = ADDON.getAddonInfo('icon')
@@ -47,14 +51,19 @@ COUNTRIES = [
         ('official', 'Médiaklikk', 'A hivatalos Médiaklikk-kiegészítő', r'mediaklikk|mtva'),
     ]),
     ('Magyar közélet', [
-        ('livescan', 'Most élő és hamarosan', 'Az Országgyűlés és Magyar Péter éppen futó és meghirdetett közvetítései',
-         ['UCz4RJ6wkXoc3iG3cTxl5sOQ', 'UCDHjSN4vbfmzb8Cdfsob9Gg']),
+        ('livescan', 'Most élő és hamarosan', 'Az Országgyűlés, a kormány és Magyar Péter éppen futó és meghirdetett közvetítései',
+         ['UCz4RJ6wkXoc3iG3cTxl5sOQ', 'UCHBJUOq1BvR7ptPJ_MAMvbg', 'UCDHjSN4vbfmzb8Cdfsob9Gg']),
         ('yts', 'Országgyűlés – minden közvetítés', 'Az OrszággyűlésÉLŐ hivatalos csatornája: élő, közelgő és '
          'visszanézhető közvetítések', ('UCz4RJ6wkXoc3iG3cTxl5sOQ', None)),
         ('yts', 'Országgyűlés – bizottsági ülések és meghallgatások', 'Bizottságok, vizsgálóbizottságok, '
          'miniszteri és jelölti meghallgatások', ('UCz4RJ6wkXoc3iG3cTxl5sOQ', r'(?i)bizotts|meghallgat|vizsgál')),
         ('yts', 'Országgyűlés – plenáris ülések', 'Az Országgyűlés ülésnapjai',
          ('UCz4RJ6wkXoc3iG3cTxl5sOQ', r'(?i)^(?!.*(bizotts|meghallgat|vizsgál)).*(ülés|napirend|plenáris|interpelláci|azonnali kérdés)')),
+        ('yts', 'A kormány döntései (kormányinfó)', 'A kormány heti tájékoztatói és sajtótájékoztatói a '
+         '„Magyarország Kormánya” hivatalos csatornán (élőben is)',
+         ('UCHBJUOq1BvR7ptPJ_MAMvbg', r'(?i)kormány döntései|kormányinfó|tájékoztató|sajtótájékoztató')),
+        ('ytx', 'Magyarország Kormánya – minden videó', 'A kormány hivatalos YouTube-csatornája',
+         ('UCHBJUOq1BvR7ptPJ_MAMvbg', None)),
         ('ytx', 'Magyar Péter – bejelentkezések', 'Magyar Péter hivatalos YouTube-csatornája (élő adások is)',
          ('UCDHjSN4vbfmzb8Cdfsob9Gg', None)),
     ]),
@@ -177,8 +186,11 @@ def has_addon(aid):
     return xbmc.getCondVisibility('System.HasAddon(%s)' % aid)
 
 
-def add_item(label, url, plot='', icon=None, folder=True, playable=False, date=None, duration=None):
+def add_item(label, url, plot='', icon=None, folder=True, playable=False, date=None, duration=None,
+             watched=None, cm=None):
     li = xbmcgui.ListItem(label)
+    if cm:
+        li.addContextMenuItems(cm)
     li.setArt({'icon': icon or ICON, 'thumb': icon or ICON})
     tag = li.getVideoInfoTag()
     tag.setPlot(plot)
@@ -187,6 +199,11 @@ def add_item(label, url, plot='', icon=None, folder=True, playable=False, date=N
     if date:
         try:
             tag.setFirstAired(date)
+        except Exception:
+            pass
+    if watched is not None:
+        try:
+            tag.setPlaycount(1 if watched else 0)
         except Exception:
             pass
     if playable:
@@ -230,6 +247,98 @@ def find_official(pattern, addons):
     return None, None
 
 
+# ---------------------------------------------------------------- megnézett / új részek
+STATE_FILE = 'special://profile/addon_data/plugin.video.hiradok/state.json'
+YT_KINDS = ('yt', 'ytc', 'yts', 'ytx')
+_STATE = None
+
+
+def state():
+    global _STATE
+    if _STATE is None:
+        try:
+            with open(xbmcvfs.translatePath(STATE_FILE), encoding='utf-8') as f:
+                _STATE = json.load(f)
+        except Exception:
+            _STATE = {}
+        _STATE.setdefault('watched', {})
+        _STATE.setdefault('seen', {})
+    return _STATE
+
+
+def save_state():
+    st = state()
+    if len(st['watched']) > 4000:                     # a legrégebbieket elengedjük
+        keep = sorted(st['watched'].items(), key=lambda kv: kv[1])[-3000:]
+        st['watched'] = dict(keep)
+    path = xbmcvfs.translatePath(STATE_FILE)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(st, f)
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] state: %r' % e, xbmc.LOGWARNING)
+
+
+def now_iso():
+    return time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())
+
+
+def rss_for(kind, data):
+    """A mappa YouTube-RSS-e az „új” számláláshoz: [(ts, videó)]."""
+    pattern = None
+    if kind == 'yt':
+        pid = data
+        if isinstance(data, (tuple, list)):
+            pid, pattern = data
+        rows = yt_entries(pid)
+    else:
+        cid, pattern = data
+        rows = yt_entries(None, 'channel_id=' + cid)
+    if pattern:
+        rows = [r for r in rows if re.search(pattern, r['title'])]
+    return rows
+
+
+def new_counts(name, items):
+    st = state()
+    jobs = [(it[1], it[0], it[3]) for it in items if it[0] in YT_KINDS and st['seen'].get(name + '|' + it[1])]
+    out = {}
+
+    def work(title, kind, data):
+        try:
+            since = st['seen'][name + '|' + title]
+            out[title] = sum(1 for r in rss_for(kind, data)
+                             if r.get('ts', '') > since and r.get('vid') not in st['watched'])
+        except Exception as e:
+            xbmc.log('[plugin.video.hiradok] új részek %s: %r' % (title, e), xbmc.LOGWARNING)
+    threads = [threading.Thread(target=work, args=j) for j in jobs]
+    for t in threads:
+        t.daemon = True
+        t.start()
+    for t in threads:
+        t.join(12)
+    return out
+
+
+def play_yt(vid):
+    st = state()
+    st['watched'][vid] = int(time.time())
+    save_state()
+    li = xbmcgui.ListItem(path='plugin://%s/play/?video_id=%s' % (YT, vid))
+    xbmcplugin.setResolvedUrl(HANDLE, True, li)
+
+
+def set_watched(vid, on):
+    st = state()
+    if on:
+        st['watched'][vid] = int(time.time())
+    else:
+        st['watched'].pop(vid, None)
+    save_state()
+    xbmc.executebuiltin('Container.Refresh')
+
+
 # ---------------------------------------------------------------- menük
 def root():
     for i, (country, _) in enumerate(COUNTRIES):
@@ -260,6 +369,7 @@ def live_index(title):
 def country(name):
     items = find_country(name)
     addons = installed_video_addons() if any(it[0] == 'official' for it in items) else []
+    counts = new_counts(name, items) if has_addon(YT) else {}
     for k, (kind, title, plot, data) in enumerate(items):
         if kind == 'addon':
             aid, params = data
@@ -280,7 +390,10 @@ def country(name):
         elif kind in ('yt', 'ytc', 'pannon', 'yts', 'ytx', 'livescan') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
-            add_item(title, url_for(m='feed', c=name, t=title), plot)
+            label = title
+            if counts.get(title):
+                label = '%s  [COLOR yellow](%d új)[/COLOR]' % (title, counts[title])
+            add_item(label, url_for(m='feed', c=name, t=title), plot)
     end('files')
 
 
@@ -298,9 +411,28 @@ def feed(name, ftitle):
         xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
                                       xbmcgui.NOTIFICATION_ERROR, 6000)
         return end()
+    st = state()
+    key = name + '|' + ftitle
+    since = st['seen'].get(key)
+    if kind in YT_KINDS:
+        st['seen'][key] = now_iso()
+        save_state()
     for e in entries:
-        add_item(e['title'], e['url'], e.get('plot') or plot, e.get('thumb'), folder=False,
-                 playable=not e.get('upcoming'), date=e.get('date'), duration=e.get('duration'))
+        label, url, watched, cm = e['title'], e['url'], None, None
+        vid = e.get('vid')
+        if vid and not e.get('upcoming'):
+            watched = vid in st['watched']
+            url = url_for(m='play_yt', v=vid)
+            if watched:
+                label = grey(label)
+                cm = [('Megjelölés nem nézettként', 'RunPlugin(%s)' % url_for(m='watched', v=vid, on='0'))]
+            else:
+                cm = [('Megjelölés megnézettként', 'RunPlugin(%s)' % url_for(m='watched', v=vid, on='1'))]
+                if since and e.get('ts', '') > since:
+                    label = '[COLOR yellow]ÚJ[/COLOR]  ' + label
+        add_item(label, url, e.get('plot') or plot, e.get('thumb'), folder=False,
+                 playable=not e.get('upcoming'), date=e.get('date'), duration=e.get('duration'),
+                 watched=watched, cm=cm)
     if not entries:
         add_item(grey('Most nincs itt semmi'), url_for(m='noop'), plot, folder=False)
     end('episodes')
@@ -370,6 +502,7 @@ def yt_entries(playlist_id, query=None):
             continue                                   # még el nem kezdődött, meghirdetett adás
         thumb = e.find('media:group/media:thumbnail', ns)
         out.append({'title': e.findtext('a:title', '', ns), 'date': (e.findtext('a:published', '', ns) or '')[:10],
+                    'vid': vid, 'ts': e.findtext('a:published', '', ns) or '',
                     'thumb': thumb.get('url') if thumb is not None else None,
                     'url': 'plugin://%s/play/?video_id=%s' % (YT, vid)})
     return out
@@ -425,7 +558,7 @@ def _stream_entry(vid, title, state, length='', who=''):
     elif state == 'upcoming':
         pre = '[COLOR orange]Közelgő[/COLOR]  '
     label = pre + ('%s: ' % who if who else '') + title
-    e = {'title': label, 'thumb': 'https://i.ytimg.com/vi/%s/hqdefault.jpg' % vid,
+    e = {'title': label, 'vid': vid, 'thumb': 'https://i.ytimg.com/vi/%s/hqdefault.jpg' % vid,
          'duration': _dur(length) if length else None}
     if state == 'upcoming':
         e['upcoming'] = True
@@ -623,6 +756,10 @@ def run(argv):
         pannon_play(p['u'])
     elif m == 'play_url':
         resolve(p['u'], hls=False)
+    elif m == 'play_yt':
+        play_yt(p['v'])
+    elif m == 'watched':
+        set_watched(p['v'], p.get('on') == '1')
     elif m == 'upcoming':
         xbmcgui.Dialog().ok('Híradók', '%s\n\nEz a közvetítés még nem kezdődött el. Amikor elindul, a „Most élő” '
                                        'listában és itt is „● ÉLŐ” jelzéssel jelenik meg.' % p.get('t', ''))
