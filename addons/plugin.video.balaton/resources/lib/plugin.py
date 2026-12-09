@@ -522,19 +522,8 @@ def balaton_now():
 
 
 # ---------------------------------------------------------------- Balatonszárszó
-def szarszo():
-    page = http(SZARSZO + '/', timeout=15)
-    seen = set()
-    for href, title in re.findall(r'<a[^>]+href="([^"]*component/content/article/[^"]+)"[^>]*>(.*?)</a>', page, re.S):
-        title = strip_html(title).replace('\n', ' ').strip()
-        if len(title) < 4 or href in seen:
-            continue
-        seen.add(href)
-        add_item(title, url_for(m='article', u=urllib.parse.urljoin(SZARSZO + '/', html.unescape(href)), t=title))
-    end('files')
-
-
-def article(url, title):
+def article_content(url):
+    """(szöveg, [kép-URL]) egy szárszói bejegyzésből."""
     page = http(url, timeout=15)
     i = page.find('itemprop="articleBody"')
     chunk = page[i:] if i >= 0 else page
@@ -545,13 +534,104 @@ def article(url, title):
     imgs = []
     for src in re.findall(r'<img[^>]+src="([^"]+)"', chunk):
         if re.search(r'(?i)\.(jpe?g|png)$', src.split('?')[0]) and not re.search(r'(?i)logo|icon|banner|kozadat', src):
-            full = urllib.parse.urljoin(SZARSZO + '/', src)
+            full = urllib.parse.urljoin(SZARSZO + '/', html.unescape(src)).replace(' ', '%20')
             if full not in imgs:
                 imgs.append(full)
+    return text, imgs
+
+
+def szarszo_articles():
+    page = http(SZARSZO + '/', timeout=15)
+    out, seen = [], set()
+    for href, title in re.findall(r'<a[^>]+href="([^"]*component/content/article/[^"]+)"[^>]*>(.*?)</a>', page, re.S):
+        title = strip_html(title).replace('\n', ' ').strip()
+        if len(title) < 4 or href in seen:
+            continue
+        seen.add(href)
+        out.append((urllib.parse.urljoin(SZARSZO + '/', html.unescape(href)), title))
+    return out
+
+
+SLIDES = 'special://temp/balaton_plakatok/'
+
+
+def fetch_slides(urls):
+    """A képeket egy ideiglenes mappába tölti (sorszámozva), hogy a Kodi képnézője lapozni tudjon köztük."""
+    folder = xbmcvfs.translatePath(SLIDES)
+    os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):
+        try:
+            os.remove(os.path.join(folder, f))
+        except Exception:
+            pass
+    prog = xbmcgui.DialogProgress()
+    prog.create('Balaton', 'Plakátok letöltése…')
+    files = []
+    try:
+        for n, u in enumerate(urls, 1):
+            if prog.iscanceled():
+                break
+            prog.update(int(100 * n / max(1, len(urls))), 'Plakátok letöltése: %d / %d' % (n, len(urls)))
+            ext = os.path.splitext(u.split('?')[0])[1].lower() or '.jpg'
+            path = os.path.join(folder, '%03d%s' % (n, ext))
+            try:
+                req = urllib.request.Request(u, headers={'User-Agent': UA})
+                with urllib.request.urlopen(req, timeout=20) as r, open(path, 'wb') as f:
+                    f.write(r.read())
+                files.append(path)
+            except Exception as e:
+                log('kép %s: %r' % (u, e), xbmc.LOGWARNING)
+    finally:
+        prog.close()
+    return folder, files
+
+
+def show_slides(urls, auto):
+    if not urls:
+        notify('Nincs plakát')
+        return
+    folder, files = fetch_slides(urls)
+    if not files:
+        notify('A plakátokat nem sikerült letölteni', err=True)
+        return
+    if auto:
+        xbmc.executebuiltin('SlideShow(%s)' % folder)          # magától lapoz; OK/szóköz: megállítás
+    else:
+        xbmc.executebuiltin('ShowPicture(%s)' % files[0])     # jobb–bal nyíllal lapozható
+
+
+def all_poster_urls():
+    arts = szarszo_articles()
+    res = parallel(lambda a: article_content(a[0])[1], arts, 25)
+    urls = []
+    for a in arts:
+        for u in res.get(a, []):
+            if u not in urls:
+                urls.append(u)
+    return urls
+
+
+def szarszo():
+    add_item('[B]Összes plakát – diavetítés[/B]', url_for(m='slides', a='1'),
+             'Minden bejegyzés plakátja egymás után, magától lapozva', folder=False)
+    add_item('[B]Összes plakát – lapozás jobb–bal nyíllal[/B]', url_for(m='slides', a='0'),
+             'Minden bejegyzés plakátja, a nyilakkal lapozható', folder=False)
+    for url, title in szarszo_articles():
+        add_item(title, url_for(m='article', u=url, t=title))
+    end('files')
+
+
+def article(url, title):
+    text, imgs = article_content(url)
+    if imgs:
+        add_item('[B]Plakátok – diavetítés[/B] (%d)' % len(imgs), url_for(m='slides', u=url, a='1'),
+                 'Egymás után, magától lapozva', folder=False)
+        add_item('[B]Plakátok – lapozás jobb–bal nyíllal[/B]', url_for(m='slides', u=url, a='0'),
+                 'A nyilakkal lapozható', folder=False)
     if text.strip():
         add_item('Szöveg', url_for(m='text', t=title, x=text[:3500]), text[:300], folder=False)
     for i, src in enumerate(imgs[:20], 1):
-        add_item('Kép %d (plakát, hirdetmény)' % i, url_for(m='pic', u=src), '', src, folder=False)
+        add_item('Kép %d' % i, url_for(m='pic', u=src), '', src, folder=False)
     if not text.strip() and not imgs:
         add_item(grey('Ehhez a bejegyzéshez nincs szöveg vagy kép'), url_for(m='noop'), folder=False)
     end('files')
@@ -584,6 +664,9 @@ def run(argv):
             szarszo()
         elif m == 'article':
             article(p['u'], p.get('t', ''))
+        elif m == 'slides':
+            urls = article_content(p['u'])[1] if p.get('u') else all_poster_urls()
+            show_slides(urls, p.get('a') == '1')
         elif m == 'text':
             xbmcgui.Dialog().textviewer(p.get('t', ''), p.get('x', ''))
         elif m == 'pic':
@@ -603,7 +686,7 @@ def run(argv):
         notify('Hiba: %s' % str(e)[:80], 6000, err=True)
         if m in ('cam_live', 'timelapse', 'play_yt'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('now', 'text', 'pic', 'still', 'watched'):
+        elif m not in ('now', 'text', 'pic', 'still', 'watched', 'slides'):
             end()
 
 
