@@ -154,3 +154,7 @@ msgstr ""
 msgctxt "#32043"
 msgid "STVR: translation engine"
 msgstr ""
+
+msgctxt "#32044"
+msgid "Manage machine translations (list, delete)"
+msgstr ""

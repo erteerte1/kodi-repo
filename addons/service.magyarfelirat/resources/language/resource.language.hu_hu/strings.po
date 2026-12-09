@@ -154,3 +154,7 @@ msgstr "STVR (szlovák közmédia)"
 msgctxt "#32043"
 msgid "STVR: translation engine"
 msgstr "STVR-nél kezdje ezzel"
+
+msgctxt "#32044"
+msgid "Manage machine translations (list, delete)"
+msgstr "Gépi fordítások kezelése (lista, törlés)"

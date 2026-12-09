@@ -103,14 +103,23 @@ def fallback_root():
     return xbmcvfs.translatePath('special://profile/addon_data/%s/Felirat/' % ADDON_ID)
 
 
+def short_path(path):
+    """Az értesítéshez: a mentett fájl helye röviden (pl. Felirat/I bastardi…/….gepi.srt)."""
+    p = path.replace('\\', '/')
+    if 'addon_data' in p:
+        return 'Kodi belső mappa: ' + '/'.join(p.split('/')[-2:])
+    i = p.lower().rfind('/felirat/')
+    if i >= 0:
+        return ('belső tárhely: ' if p.startswith('/storage/emulated/') else '') + p[i + 1:]
+    return '/'.join(p.split('/')[-3:])
+
+
 def find_subtitle_roots(folder_name, auto_scan, custom):
     """A 'Felirat' mappák listája: saját mappák + a meghajtókon talált példányok."""
     # a beállított név mellett a Felirat/Feliratok alakot is mindig elfogadjuk
     targets = {norm(folder_name or 'Felirat'), 'felirat', 'feliratok'}
     found = [c for c in custom if c]
     fb = fallback_root()
-    if xbmcvfs.exists(fb):
-        found.append(fb)
     if auto_scan:
         for root in candidate_roots():
             dirs, _ = listdir(root)
@@ -123,6 +132,8 @@ def find_subtitle_roots(folder_name, auto_scan, custom):
                     for dd in listdir(sub)[0]:
                         if norm(dd) in targets:
                             found.append(join(sub, dd, True))
+    if xbmcvfs.exists(fb):
+        found.append(fb)                              # a gépi mentések helye a lista végén
     seen, out = set(), []
     for f in found:
         if f not in seen:
@@ -328,11 +339,24 @@ def index_episodes(series_paths):
     return idx, allfiles
 
 
+def _mtime(path):
+    try:
+        return xbmcvfs.Stat(path).st_mtime()
+    except Exception:
+        return 0
+
+
 def hu_pref(path):
-    """Kisebb = jobb: a HUN / magyar / .hu jelű fájl előnyt kap."""
+    """Kisebb = jobb. Előbb a saját (nem gépi) felirat, a belső tárhelyen / Kodi-mappában lévő gépi
+    mentés a legvégén; aztán a HUN / magyar jelű; azonos szinten a frissebb fájl."""
     n = basename(path).lower()
+    import forras
+    fb = fallback_root().rstrip('/\\').lower()
+    auto = 1 if forras.is_auto(path) else 0
+    if path.lower().startswith(fb):
+        auto = 2 if auto else 1
     hu = re.search(r'hun|magyar|(?<![a-z])hu(?![a-z])', os.path.splitext(n)[0])
-    return (0 if hu else 1, len(n))
+    return (auto, 0 if hu else 1, -_mtime(path), len(n))
 
 
 # ---------------------------------------------------------------- lejátszott műsor
@@ -717,7 +741,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if not saved:
             notify('A magyar feliratot nem tudtam elmenteni', 6000)
         elif not quiet:
-            notify('Magyar felirat kész (%s)' % ' + '.join(sorted(engines)), 5000)
+            notify('Magyar felirat kész (%s) – %s' % (' + '.join(sorted(engines)), short_path(saved)), 7000)
         return saved
     except forditas.Incomplete as e:
         COOLDOWN['until'] = time.time() + 1800

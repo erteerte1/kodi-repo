@@ -11,6 +11,7 @@
   </category>
   <category label="32020">
     <setting id="translate" type="bool" label="32021" default="true"/>
+    <setting label="32044" type="action" action="RunScript(service.magyarfelirat)"/>
     <setting type="lsep" label="32022"/>
     <setting id="tr_raiplay" type="bool" label="32023" default="true"/>
     <setting id="tr_mediaset" type="bool" label="32024" default="true"/>

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Honnan van idegen nyelvű felirat a lejátszott részhez, és hova mentsük a magyart."""
 import json
+import os
 import re
 import time
 import urllib.parse
@@ -223,12 +224,19 @@ def safe_folder(name):
     return re.sub(r'[\\/:*?"<>|]', '', name or '').strip().rstrip('.') or 'Ismeretlen sorozat'
 
 
+AUTO_MARK = '.gepi'      # a gépi fordítások jele a fájlnévben: SorozatS1E05.gepi.srt
+
+
 def file_name(folder_name, season, episode, title=''):
     if episode:
-        return '%sS%dE%02d.srt' % (compact(folder_name), season or 1, episode)
-    if title:                                       # film: Felirat/Filmek/<Cím>.srt
-        return safe_folder(title)[:80] + '.srt'
-    return '%s.srt' % compact(folder_name)
+        return '%sS%dE%02d%s.srt' % (compact(folder_name), season or 1, episode, AUTO_MARK)
+    if title:                                       # film: Felirat/Filmek/<Cím>.gepi.srt
+        return safe_folder(title)[:80] + AUTO_MARK + '.srt'
+    return '%s%s.srt' % (compact(folder_name), AUTO_MARK)
+
+
+def is_auto(path):
+    return AUTO_MARK + '.' in os.path.basename(path).lower()
 
 
 # ---------------------------------------------------------------- letöltött feliratok (OpenSubtitles stb.)
