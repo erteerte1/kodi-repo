@@ -2,6 +2,7 @@
 """Magyar felirat automatikusan – a keresés és betöltés logikája."""
 import json
 import os
+import difflib
 import re
 import threading
 import time
@@ -158,6 +159,9 @@ def match_series(series, titles):
                 score = max(score, 200 + len(n))      # hosszabb egyezés erősebb
             elif len(t) >= 4 and t in n:
                 score = max(score, 100 + len(t))
+            elif len(n) >= 8 and len(t) >= 8 and \
+                    difflib.SequenceMatcher(None, n, t).ratio() >= 0.9:
+                score = max(score, 90)                # elírás: 'dell'aqua' ~ 'dell'acqua'
         if score > best_score:
             best, best_score = list(paths), score
         elif score and score == best_score:
