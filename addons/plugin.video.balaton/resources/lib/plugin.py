@@ -47,6 +47,7 @@ TAGS = [('Budapest', None), ('Balaton', 'balaton'), ('Velencei-tó', 'velencei-t
 
 # (név, YouTube-csatorna, leírás)
 BALATON_CH = [
+    ('Szárszó TV', 'UCecJ1aZw-pZUK8IWMNNMlNQ', 'Balatonszárszó helyi televíziója'),
     ('Füred TV', 'UC1V3CsdsELl3uZtqmNzMvnA', 'Balatonfüred televíziója, napi híradó'),
     ('Keszthelyi Televízió', 'UCXXG_vJRlnTqbyUlJ0_Fwog', 'Keszthely és a nyugati medence hírei'),
     ('Hévízi Televízió', 'UCsRChL2NAD-LhB2cjsgVjwg', 'Hévíz és környéke'),
