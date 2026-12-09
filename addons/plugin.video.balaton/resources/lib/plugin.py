@@ -239,8 +239,10 @@ def add_cam(cid, name, live):
                  thumb, folder=False, playable=True, cm=cm[:1])
 
 
-def play_hls(url, title, referer=IDOKEP + '/'):
-    ia = has_addon('inputstream.adaptive')
+def play_hls(url, title, referer=IDOKEP + '/', adaptive=True):
+    # A gyorsított felvétel félmásodperces, 4K-s darabokból áll: ezt a Kodi saját lejátszója
+    # (ffmpeg) bírja, az inputstream.adaptive megakad rajta.
+    ia = adaptive and has_addon('inputstream.adaptive')
     hdr = 'User-Agent=%s&Referer=%s' % (urllib.parse.quote(UA), urllib.parse.quote(referer))
     li = xbmcgui.ListItem(title, path=url if ia else url + '|' + hdr)
     li.setMimeType('application/vnd.apple.mpegurl')
@@ -257,7 +259,7 @@ def cam_live(cid, name):
     m = re.search(r'(//cam\.idokep\.hu/live/[^\'"\s]+\.m3u8)', page)
     if not m:
         notify('%s: most nincs élő adás, a 24 órás felvételt indítom' % name)
-        return play_hls('%s/timelapse/%s/24h.m3u8' % (CAM, cid), name)
+        return play_hls('%s/timelapse/%s/24h.m3u8' % (CAM, cid), name, adaptive=False)
     play_hls('https:' + m.group(1), name)
 
 
@@ -589,7 +591,7 @@ def run(argv):
         elif m == 'cam_live':
             cam_live(p['c'], p.get('n', ''))
         elif m == 'timelapse':
-            play_hls('%s/timelapse/%s/24h.m3u8' % (CAM, p['c']), p.get('n', ''))
+            play_hls('%s/timelapse/%s/24h.m3u8' % (CAM, p['c']), p.get('n', ''), adaptive=False)
         elif m == 'still':
             show_still(p['c'])
         elif m == 'play_yt':
