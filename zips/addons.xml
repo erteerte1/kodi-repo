@@ -57,6 +57,29 @@
   </extension>
 </addon>
 
+<addon id="plugin.video.balaton" name="Balaton" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="plugin.video.youtube" optional="true"/>
+    <import addon="inputstream.adaptive" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Balatoni webkamerák, csatornák, a tó adatai, Balatonszárszó; élő webkamerák országszerte</summary>
+    <description lang="hu_HU">Az Időkép balatoni webkamerái Szárszótól kifelé haladva (élő adás vagy 24 órás gyorsított felvétel), YouTube-os élő kamerák, balatoni helyi tévék és intézmények csatornái, vízállás, vízhőmérséklet és tavi viharjelzés, Balatonszárszó hírei, valamint az Időkép összes élő webkamerája tájegységenként.</description>
+    <summary lang="en_GB">Lake Balaton webcams and channels; live webcams across Hungary</summary>
+    <description lang="en_GB">Időkép webcams, YouTube live cams, local channels, lake data.</description>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <license>MIT</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
+
 <addon id="plugin.video.cath" name="Cath" version="1.0.0" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
