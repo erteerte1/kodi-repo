@@ -21,18 +21,22 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if prop:
         addon = prop.get('addon', '')
         if 'videomediaset' in addon:
             return 'mediaset'
+        if 'plugin.video.stvr' in addon:
+            return 'stvr'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
         return 'raiplay'
     if 'ivysilani' in p.lower() or 'ceskatelevize' in p.lower():
         return 'ivysilani'
+    if 'plugin.video.stvr' in p:
+        return 'stvr'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
@@ -172,7 +176,7 @@ def get_source(it, prop, since=0):
             if cues:
                 return {'cues': cues, 'lang': prop.get('lang', 'it'), 'series': prop.get('series', ''),
                         'season': _int(prop.get('season')), 'episode': _int(prop.get('episode')),
-                        'title': prop.get('title', '')}
+                        'title': prop.get('title', ''), 'kind': prop.get('kind', '')}
         except Exception as e:
             log('jelzett felirat nem olvasható: %r' % e)
     if 'ivysilani' in (it.get('path', '') + xbmc.getInfoLabel('Player.Filenameandpath')).lower():

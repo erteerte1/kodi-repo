@@ -16,6 +16,8 @@
     <setting id="tr_mediaset" type="bool" label="32024" default="true"/>
     <setting id="tr_ivysilani" type="bool" label="32040" default="true"/>
     <setting id="iv_engine" type="enum" label="32041" lvalues="32038|32039" default="1" visible="eq(-1,true)"/>
+    <setting id="tr_stvr" type="bool" label="32042" default="true"/>
+    <setting id="stvr_engine" type="enum" label="32043" lvalues="32038|32039" default="1" visible="eq(-1,true)"/>
     <setting id="tr_other" type="bool" label="32025" default="false"/>
     <setting id="tr_downloaded" type="bool" label="32035" default="true"/>
     <setting id="dl_engine" type="enum" label="32037" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>

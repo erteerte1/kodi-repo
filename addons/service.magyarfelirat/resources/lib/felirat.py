@@ -617,7 +617,8 @@ def translation_enabled(a, kind):
             'mediaset': sbool(a, 'tr_mediaset', True),
             'other': sbool(a, 'tr_other', False),
             'downloaded': sbool(a, 'tr_downloaded', True),
-            'ivysilani': sbool(a, 'tr_ivysilani', True)}.get(kind, False)
+            'ivysilani': sbool(a, 'tr_ivysilani', True),
+            'stvr': sbool(a, 'tr_stvr', True)}.get(kind, False)
 
 
 APPLY_LOCK = threading.Lock()
@@ -643,6 +644,8 @@ def google_first(a, src):
         return a.getSetting('dl_engine') == '1'
     if src.get('kind') == 'ivysilani':
         return (a.getSetting('iv_engine') or '1') == '1'
+    if src.get('kind') == 'stvr':
+        return (a.getSetting('stvr_engine') or '1') == '1'
     return False
 
 
@@ -745,8 +748,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
     prop = forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
-    if kind == 'mediaset' and not prop:
-        # a Mediaset a lejátszás indulása után tölti le a feliratot: várunk a jelzésére
+    if kind in ('mediaset', 'stvr') and not prop:
+        # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(40):
             xbmc.sleep(500)
             if state['token'] != token:
@@ -760,6 +763,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     if not src:
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
         return False
+    src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']
     src['episode'] = src.get('episode') or info['episode']
     if not src.get('series'):

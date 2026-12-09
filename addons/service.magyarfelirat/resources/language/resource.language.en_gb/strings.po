@@ -146,3 +146,11 @@ msgstr ""
 msgctxt "#32041"
 msgid "iVysílánínál kezdje ezzel"
 msgstr ""
+
+msgctxt "#32042"
+msgid "Translate STVR (Slovak public TV)"
+msgstr ""
+
+msgctxt "#32043"
+msgid "STVR: translation engine"
+msgstr ""
