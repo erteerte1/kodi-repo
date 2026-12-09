@@ -48,6 +48,9 @@ TAGS = [('Budapest', None), ('Balaton', 'balaton'), ('Velencei-tó', 'velencei-t
 # (név, YouTube-csatorna, leírás)
 BALATON_CH = [
     ('Szárszó TV', 'UCecJ1aZw-pZUK8IWMNNMlNQ', 'Balatonszárszó helyi televíziója'),
+    ('Földvárinfó', 'UChI2Q75HipqCcDceWuc__vg', 'Balatonföldvár város tájékoztató csatornája'),
+    ('Balatonföldvár – testületi ülések', 'UCM9PuAupo_c0I3YdMXPomUw',
+     'Balatonföldvár Város Önkormányzata: a képviselő-testület üléseinek felvételei'),
     ('Füred TV', 'UC1V3CsdsELl3uZtqmNzMvnA', 'Balatonfüred televíziója, napi híradó'),
     ('Keszthelyi Televízió', 'UCXXG_vJRlnTqbyUlJ0_Fwog', 'Keszthely és a nyugati medence hírei'),
     ('Hévízi Televízió', 'UCsRChL2NAD-LhB2cjsgVjwg', 'Hévíz és környéke'),
@@ -361,9 +364,15 @@ def root():
     end('files')
 
 
+# a Balaton-címke mellé: közeli, nem parti kamerák
+EXTRA_CAMS = [('koroshegy', 'Kőröshegy, Völgyhíd')]
+
+
 def balaton_cams():
     try:
         cams = idokep_tag('balaton')
+        have = {c for c, _ in cams}
+        cams += [c for c in EXTRA_CAMS if c[0] not in have]
         live = live_ids()
     except Exception as e:
         notify('Időkép: %s' % str(e)[:60], err=True)
