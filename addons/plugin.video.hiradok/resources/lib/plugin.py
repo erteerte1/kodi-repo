@@ -46,6 +46,35 @@ COUNTRIES = [
          ('UCHd7a3FbnCbCGrmQ4uNPXdQ', None)),
         ('official', 'Médiaklikk', 'A hivatalos Médiaklikk-kiegészítő', r'mediaklikk|mtva'),
     ]),
+    ('Magyar közélet', [
+        ('livescan', 'Most élő és hamarosan', 'Az Országgyűlés és Magyar Péter éppen futó és meghirdetett közvetítései',
+         ['UCz4RJ6wkXoc3iG3cTxl5sOQ', 'UCDHjSN4vbfmzb8Cdfsob9Gg']),
+        ('yts', 'Országgyűlés – minden közvetítés', 'Az OrszággyűlésÉLŐ hivatalos csatornája: élő, közelgő és '
+         'visszanézhető közvetítések', ('UCz4RJ6wkXoc3iG3cTxl5sOQ', None)),
+        ('yts', 'Országgyűlés – bizottsági ülések és meghallgatások', 'Bizottságok, vizsgálóbizottságok, '
+         'miniszteri és jelölti meghallgatások', ('UCz4RJ6wkXoc3iG3cTxl5sOQ', r'(?i)bizotts|meghallgat|vizsgál')),
+        ('yts', 'Országgyűlés – plenáris ülések', 'Az Országgyűlés ülésnapjai',
+         ('UCz4RJ6wkXoc3iG3cTxl5sOQ', r'(?i)^(?!.*(bizotts|meghallgat|vizsgál)).*(ülés|napirend|plenáris|interpelláci|azonnali kérdés)')),
+        ('ytx', 'Magyar Péter – bejelentkezések', 'Magyar Péter hivatalos YouTube-csatornája (élő adások is)',
+         ('UCDHjSN4vbfmzb8Cdfsob9Gg', None)),
+    ]),
+    ('Kedvenc YouTube-műsorok', [
+        ('livescan', 'Most élő és hamarosan', 'Melyik műsor megy éppen élőben, és mi van meghirdetve',
+         ['UC8BRuUwMn6_ObKHR0XwqgcA', 'UCCrgn-XvnJzfITNrxnOSn_A', 'UClUvV6aoYe77KkV1hS92YiA',
+          'UCIITmFAHQ4S1FMDWqhZyQKg', 'UCAEkL4yohbPpCm-HnAQ2PDQ', 'UC_fAjvoGnqySaNM6DRfFiCA',
+          'UCM-1sd-cXSuCsfWp8QMY_OQ', 'UC2LCz1KRAx0JaosGy-7RcKg', 'UCGoLa-QhHmTxLEdjv_8dxrg',
+          'UCEFpEvuosfPGlV1VyUF6QOA']),
+        ('ytx', 'Magyarország Kedvenc Reggeli Műsora', 'Magyarország Kedvenc Műsora', ('UC8BRuUwMn6_ObKHR0XwqgcA', None)),
+        ('ytx', 'Dömsödi Gábor – és Dömsödi', 'Dömsödi Gábor csatornája', ('UCCrgn-XvnJzfITNrxnOSn_A', None)),
+        ('ytx', 'Juhász Péter – Juhi', 'Juhász Péter | Juhi', ('UClUvV6aoYe77KkV1hS92YiA', None)),
+        ('ytx', 'Fókuszcsoport', 'Fókuszcsoport', ('UCIITmFAHQ4S1FMDWqhZyQKg', None)),
+        ('ytx', 'Vitézy Dávid', 'Vitézy Dávid csatornája', ('UCAEkL4yohbPpCm-HnAQ2PDQ', None)),
+        ('ytx', 'Pottyondy Edina', 'Pottyondy Edina heti műsora', ('UC_fAjvoGnqySaNM6DRfFiCA', None)),
+        ('ytx', 'Telex', 'A Telex.hu videói', ('UCM-1sd-cXSuCsfWp8QMY_OQ', None)),
+        ('ytx', 'HVG', 'HVG Videó', ('UC2LCz1KRAx0JaosGy-7RcKg', None)),
+        ('ytx', '444', 'A 444.hu videói', ('UCGoLa-QhHmTxLEdjv_8dxrg', None)),
+        ('ytx', 'Partizán', 'Partizán – interjúk, dokumentumfilmek', ('UCEFpEvuosfPGlV1VyUF6QOA', None)),
+    ]),
     ('Németország', [
         ('addon', 'Tagesschau', 'ARD, 20:00', (ARD, {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2Vzc2NoYXU'})),
         ('addon', 'tagesthemen', 'ARD, késő esti hírmagazin',
@@ -248,7 +277,7 @@ def country(name):
                          url_for(m='missing_official'), plot, folder=False)
         elif kind == 'live':
             add_item(title, url_for(m='play_live', t=data), plot, folder=False, playable=True)
-        elif kind in ('yt', 'ytc', 'pannon') and not has_addon(YT):
+        elif kind in ('yt', 'ytc', 'pannon', 'yts', 'ytx', 'livescan') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
             add_item(title, url_for(m='feed', c=name, t=title), plot)
@@ -262,15 +291,18 @@ def feed(name, ftitle):
     kind, title, plot, data = it
     try:
         entries = {'rss': rss_entries, 'yt': yt_entries, 'ytc': ytc_entries, 'pannon': pannon_entries,
-                   'stvr': stvr_entries}[kind](data)
+                   'stvr': stvr_entries, 'yts': yts_entries, 'ytx': ytx_entries,
+                   'livescan': livescan_entries}[kind](data)
     except Exception as e:
         xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
         xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
                                       xbmcgui.NOTIFICATION_ERROR, 6000)
         return end()
     for e in entries:
-        add_item(e['title'], e['url'], e.get('plot') or plot, e.get('thumb'), folder=False, playable=True,
-                 date=e.get('date'), duration=e.get('duration'))
+        add_item(e['title'], e['url'], e.get('plot') or plot, e.get('thumb'), folder=False,
+                 playable=not e.get('upcoming'), date=e.get('date'), duration=e.get('duration'))
+    if not entries:
+        add_item(grey('Most nincs itt semmi'), url_for(m='noop'), plot, folder=False)
     end('episodes')
 
 
@@ -330,11 +362,132 @@ def yt_entries(playlist_id, query=None):
     out = []
     for e in root_el.findall('a:entry', ns):
         vid = e.findtext('yt:videoId', '', ns)
+        link = e.find('a:link', ns)
+        if link is not None and '/shorts/' in (link.get('href') or ''):
+            continue                                   # rövid (álló) Shorts-videók nélkül
+        stats = e.find('media:group/media:community/media:statistics', ns)
+        if stats is not None and stats.get('views') == '0':
+            continue                                   # még el nem kezdődött, meghirdetett adás
         thumb = e.find('media:group/media:thumbnail', ns)
         out.append({'title': e.findtext('a:title', '', ns), 'date': (e.findtext('a:published', '', ns) or '')[:10],
                     'thumb': thumb.get('url') if thumb is not None else None,
                     'url': 'plugin://%s/play/?video_id=%s' % (YT, vid)})
     return out
+
+
+# ---------------------------------------------------------------- YouTube élő / közvetítések lap
+YT_HEADERS = {'Cookie': 'SOCS=CAI; CONSENT=YES+cb', 'Accept-Language': 'hu-HU,hu;q=0.9'}
+
+
+def yt_streams(channel_id):
+    """A csatorna „Élő” lapja: [(videó, cím, állapot, hossz)], állapot: live / upcoming / past."""
+    page = http('https://www.youtube.com/channel/%s/streams' % channel_id, YT_HEADERS, timeout=15)
+    m = re.search(r'var ytInitialData = (\{.*?\});</script>', page, re.S)
+    if not m:
+        return []
+    data = json.loads(m.group(1))
+    out, seen = [], set()
+
+    def walk(o):
+        if isinstance(o, dict):
+            lv = o.get('lockupViewModel')
+            if isinstance(lv, dict) and lv.get('contentId'):
+                vid = lv['contentId']
+                if vid not in seen:
+                    seen.add(vid)
+                    raw = json.dumps(lv, ensure_ascii=False)
+                    title = (((lv.get('metadata') or {}).get('lockupMetadataViewModel') or {})
+                             .get('title') or {}).get('content', '')
+                    style = re.search(r'"badgeStyle": "([A-Z_]+)"', raw)
+                    text = re.search(r'"thumbnailBadgeViewModel": \{"text": "([^"]+)"', raw)
+                    text = text.group(1) if text else ''
+                    if style and style.group(1).endswith('_LIVE'):
+                        state = 'live'
+                    elif text and not re.match(r'^\d+(:\d+)+$', text):
+                        state = 'upcoming'
+                    else:
+                        state = 'past'
+                    out.append((vid, title, state, text if state == 'past' else ''))
+                return
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(data)
+    return out
+
+
+def _stream_entry(vid, title, state, length='', who=''):
+    pre = ''
+    if state == 'live':
+        pre = '[COLOR red]● ÉLŐ[/COLOR]  '
+    elif state == 'upcoming':
+        pre = '[COLOR orange]Közelgő[/COLOR]  '
+    label = pre + ('%s: ' % who if who else '') + title
+    e = {'title': label, 'thumb': 'https://i.ytimg.com/vi/%s/hqdefault.jpg' % vid,
+         'duration': _dur(length) if length else None}
+    if state == 'upcoming':
+        e['upcoming'] = True
+        e['url'] = url_for(m='upcoming', t=title)
+    else:
+        e['url'] = 'plugin://%s/play/?video_id=%s' % (YT, vid)
+    return e
+
+
+def yts_entries(data):
+    """Élő, közelgő és visszanézhető közvetítések (pl. Országgyűlés), címszűrővel."""
+    channel_id, pattern = data
+    rows = yt_streams(channel_id)
+    if pattern:
+        rows = [r for r in rows if re.search(pattern, r[1])]
+    order = {'live': 0, 'upcoming': 1, 'past': 2}
+    rows.sort(key=lambda r: order[r[2]])
+    return [_stream_entry(*r) for r in rows]
+
+
+def ytx_entries(data):
+    """A csatorna friss videói, felül az éppen futó vagy meghirdetett élő adással."""
+    channel_id, pattern = data
+    top = []
+    try:
+        rows = [r for r in yt_streams(channel_id) if r[2] in ('live', 'upcoming')]
+        rows.sort(key=lambda r: r[2] != 'live')
+        top = [_stream_entry(*r) for r in rows]
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] streams %s: %r' % (channel_id, e), xbmc.LOGWARNING)
+    return top + ytc_entries((channel_id, pattern))
+
+
+def livescan_entries(channel_ids):
+    """Több csatorna élő és meghirdetett adásai egyszerre."""
+    import threading
+    found = {}
+
+    def work(cid):
+        try:
+            found[cid] = yt_streams(cid)
+        except Exception as e:
+            xbmc.log('[plugin.video.hiradok] livescan %s: %r' % (cid, e), xbmc.LOGWARNING)
+    threads = [threading.Thread(target=work, args=(c,)) for c in channel_ids]
+    for t in threads:
+        t.daemon = True
+        t.start()
+    for t in threads:
+        t.join(20)
+    names = {}
+    for _, items in COUNTRIES:
+        for kind, title, _, d in items:
+            if kind in ('ytx', 'yts') and isinstance(d, tuple):
+                names.setdefault(d[0], title.split(' – ')[0])
+    live, up = [], []
+    for cid in channel_ids:
+        for r in found.get(cid, []):
+            if r[2] == 'live':
+                live.append(_stream_entry(*r, who=names.get(cid, '')))
+            elif r[2] == 'upcoming':
+                up.append(_stream_entry(*r, who=names.get(cid, '')))
+    return live + up
 
 
 PANNON = 'https://pannonrtv.com'
@@ -470,6 +623,11 @@ def run(argv):
         pannon_play(p['u'])
     elif m == 'play_url':
         resolve(p['u'], hls=False)
+    elif m == 'upcoming':
+        xbmcgui.Dialog().ok('Híradók', '%s\n\nEz a közvetítés még nem kezdődött el. Amikor elindul, a „Most élő” '
+                                       'listában és itt is „● ÉLŐ” jelzéssel jelenik meg.' % p.get('t', ''))
+    elif m == 'noop':
+        pass
     elif m == 'missing':
         missing(p['a'])
     elif m == 'missing_official':
