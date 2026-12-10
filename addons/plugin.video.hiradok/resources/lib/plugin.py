@@ -40,6 +40,12 @@ ADDON_NAMES = {ARD: 'ARD Mediathek + feliratok', ZDF: 'ZDF Mediathek + feliratok
                RAI: 'Rai Play', MEDIASET: 'Mediaset Infinity – Piers', YT: 'YouTube'}
 
 # (ország, [(típus, cím, leírás, adat), ...])
+FAV_IDS = ['UC8BRuUwMn6_ObKHR0XwqgcA', 'UCCrgn-XvnJzfITNrxnOSn_A', 'UClUvV6aoYe77KkV1hS92YiA',
+           'UCIITmFAHQ4S1FMDWqhZyQKg', 'UCAEkL4yohbPpCm-HnAQ2PDQ', 'UC_fAjvoGnqySaNM6DRfFiCA',
+           'UCW_zf7VdaFoeZqVTlYht4oA', 'UCIJvnG0gzEvKCULljVnkJPQ',
+           'UCM-1sd-cXSuCsfWp8QMY_OQ', 'UC2LCz1KRAx0JaosGy-7RcKg', 'UCGoLa-QhHmTxLEdjv_8dxrg',
+           'UCEFpEvuosfPGlV1VyUF6QOA']
+
 COUNTRIES = [
     ('Magyarország', [
         ('ytc', 'M1 Híradó – teljes adások', 'Az M1 hivatalos YouTube-csatornája: déli és esti Híradó',
@@ -68,17 +74,18 @@ COUNTRIES = [
          ('UCDHjSN4vbfmzb8Cdfsob9Gg', None)),
     ]),
     ('Kedvenc YouTube-műsorok', [
-        ('livescan', 'Most élő és hamarosan', 'Melyik műsor megy éppen élőben, és mi van meghirdetve',
-         ['UC8BRuUwMn6_ObKHR0XwqgcA', 'UCCrgn-XvnJzfITNrxnOSn_A', 'UClUvV6aoYe77KkV1hS92YiA',
-          'UCIITmFAHQ4S1FMDWqhZyQKg', 'UCAEkL4yohbPpCm-HnAQ2PDQ', 'UC_fAjvoGnqySaNM6DRfFiCA',
-          'UCM-1sd-cXSuCsfWp8QMY_OQ', 'UC2LCz1KRAx0JaosGy-7RcKg', 'UCGoLa-QhHmTxLEdjv_8dxrg',
-          'UCEFpEvuosfPGlV1VyUF6QOA']),
+        ('ytall', 'Mind egyben – élő, hamarosan és friss videók',
+         'Az összes kedvenc csatorna egy listában: felül ami most élőben megy és ami meg van hirdetve, alatta a friss videók időrendben',
+         FAV_IDS),
+        ('livescan', 'Most élő és hamarosan', 'Melyik műsor megy éppen élőben, és mi van meghirdetve', FAV_IDS),
         ('ytx', 'Magyarország Kedvenc Reggeli Műsora', 'Magyarország Kedvenc Műsora', ('UC8BRuUwMn6_ObKHR0XwqgcA', None)),
         ('ytx', 'Dömsödi Gábor – és Dömsödi', 'Dömsödi Gábor csatornája', ('UCCrgn-XvnJzfITNrxnOSn_A', None)),
         ('ytx', 'Juhász Péter – Juhi', 'Juhász Péter | Juhi', ('UClUvV6aoYe77KkV1hS92YiA', None)),
         ('ytx', 'Fókuszcsoport', 'Fókuszcsoport', ('UCIITmFAHQ4S1FMDWqhZyQKg', None)),
         ('ytx', 'Vitézy Dávid', 'Vitézy Dávid csatornája', ('UCAEkL4yohbPpCm-HnAQ2PDQ', None)),
         ('ytx', 'Pottyondy Edina', 'Pottyondy Edina heti műsora', ('UC_fAjvoGnqySaNM6DRfFiCA', None)),
+        ('ytx', 'Kontroll', 'Kontroll – interjúk, riportok, meghallgatások', ('UCW_zf7VdaFoeZqVTlYht4oA', None)),
+        ('ytx', 'Népszabadság', 'Az újraindult Népszabadság videói', ('UCIJvnG0gzEvKCULljVnkJPQ', None)),
         ('ytx', 'Telex', 'A Telex.hu videói', ('UCM-1sd-cXSuCsfWp8QMY_OQ', None)),
         ('ytx', 'HVG', 'HVG Videó', ('UC2LCz1KRAx0JaosGy-7RcKg', None)),
         ('ytx', '444', 'A 444.hu videói', ('UCGoLa-QhHmTxLEdjv_8dxrg', None)),
@@ -249,7 +256,7 @@ def find_official(pattern, addons):
 
 # ---------------------------------------------------------------- megnézett / új részek
 STATE_FILE = 'special://profile/addon_data/plugin.video.hiradok/state.json'
-YT_KINDS = ('yt', 'ytc', 'yts', 'ytx')
+YT_KINDS = ('yt', 'ytc', 'yts', 'ytx', 'ytall')
 _STATE = None
 
 
@@ -292,6 +299,8 @@ def rss_for(kind, data):
         if isinstance(data, (tuple, list)):
             pid, pattern = data
         rows = yt_entries(pid)
+    elif kind == 'ytall':
+        return _all_uploads(data)
     else:
         cid, pattern = data
         rows = yt_entries(None, 'channel_id=' + cid)
@@ -387,7 +396,7 @@ def country(name):
                          url_for(m='missing_official'), plot, folder=False)
         elif kind == 'live':
             add_item(title, url_for(m='play_live', t=data), plot, folder=False, playable=True)
-        elif kind in ('yt', 'ytc', 'pannon', 'yts', 'ytx', 'livescan') and not has_addon(YT):
+        elif kind in ('yt', 'ytc', 'pannon', 'yts', 'ytx', 'livescan', 'ytall') and not has_addon(YT):
             add_item(grey('%s (nincs telepítve: YouTube)' % title), url_for(m='missing', a=YT), plot, folder=False)
         else:
             label = title
@@ -405,7 +414,7 @@ def feed(name, ftitle):
     try:
         entries = {'rss': rss_entries, 'yt': yt_entries, 'ytc': ytc_entries, 'pannon': pannon_entries,
                    'stvr': stvr_entries, 'yts': yts_entries, 'ytx': ytx_entries,
-                   'livescan': livescan_entries}[kind](data)
+                   'livescan': livescan_entries, 'ytall': ytall_entries}[kind](data)
     except Exception as e:
         xbmc.log('[plugin.video.hiradok] %s: %r' % (title, e), xbmc.LOGERROR)
         xbmcgui.Dialog().notification('Híradók', '%s: nem sikerült betölteni (%s)' % (title, str(e)[:60]),
@@ -592,6 +601,62 @@ def ytx_entries(data):
     return top + ytc_entries((channel_id, pattern))
 
 
+def _channel_names():
+    names = {}
+    for _, items in COUNTRIES:
+        for kind, title, _, d in items:
+            if kind in ('ytx', 'yts') and isinstance(d, tuple):
+                names.setdefault(d[0], title.split(' – ')[0])
+    return names
+
+
+def _all_uploads(channel_ids):
+    """Az összes csatorna friss videói (RSS) egy listában, a legújabb elöl, a csatorna nevével."""
+    import threading
+    found = {}
+
+    def work(cid):
+        try:
+            found[cid] = yt_entries(None, 'channel_id=' + cid)
+        except Exception as e:
+            xbmc.log('[plugin.video.hiradok] mind egyben %s: %r' % (cid, e), xbmc.LOGWARNING)
+    threads = [threading.Thread(target=work, args=(c,)) for c in channel_ids]
+    for t in threads:
+        t.daemon = True
+        t.start()
+    for t in threads:
+        t.join(15)
+    names = _channel_names()
+    out = []
+    for cid in channel_ids:
+        for e in found.get(cid, []):
+            e = dict(e)
+            e['who'] = names.get(cid, '')
+            out.append(e)
+    out.sort(key=lambda e: e.get('ts', ''), reverse=True)
+    return out
+
+
+def ytall_entries(channel_ids):
+    """Élő és meghirdetett adások felül, alattuk minden csatorna friss videói időrendben."""
+    import threading
+    res = {}
+    t = threading.Thread(target=lambda: res.setdefault('live', livescan_entries(channel_ids)))
+    t.daemon = True
+    t.start()
+    uploads = _all_uploads(channel_ids)
+    t.join(25)
+    top = res.get('live', [])
+    shown = {e.get('vid') for e in top}
+    for e in uploads:
+        if e.get('vid') in shown:
+            continue
+        if e.get('who'):
+            e['title'] = '[COLOR lightblue]%s[/COLOR]  %s' % (e['who'], e['title'])
+        top.append(e)
+    return top
+
+
 def livescan_entries(channel_ids):
     """Több csatorna élő és meghirdetett adásai egyszerre."""
     import threading
@@ -608,11 +673,7 @@ def livescan_entries(channel_ids):
         t.start()
     for t in threads:
         t.join(20)
-    names = {}
-    for _, items in COUNTRIES:
-        for kind, title, _, d in items:
-            if kind in ('ytx', 'yts') and isinstance(d, tuple):
-                names.setdefault(d[0], title.split(' – ')[0])
+    names = _channel_names()
     live, up = [], []
     for cid in channel_ids:
         for r in found.get(cid, []):

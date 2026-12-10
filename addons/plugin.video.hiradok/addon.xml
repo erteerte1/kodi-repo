@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.hiradok" name="Híradók" version="1.9.0" provider-name="Tamas">
+<addon id="plugin.video.hiradok" name="Híradók" version="1.10.0" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -11,7 +11,7 @@
     <description lang="hu_HU">Országonként: M1, Tagesschau, tagesthemen, heute, ARTE Journal, Tg1/Tg2/Tg3, Tg5 a meglévő kiegészítőkön keresztül, valamint élő hírcsatornák hivatalos forrásból (tagesschau24, DW, France 24, Euronews, ORF 2, M1).</description>
     <summary lang="en_GB">European news programmes in one place</summary>
     <description lang="en_GB">Latest news broadcasts and live news channels from official sources.</description>
-    <news>1.9.0: A kormány döntései (kormányinfó) és a kormány csatornája; új részek száma a mappák mellett, ÚJ jelzés; megnézett adások szürkével és pipával (helyi menüben átállítható). 1.8.0: Magyar közélet (Országgyűlés élő és visszanézhető közvetítései, bizottsági ülések, Magyar Péter) és Kedvenc YouTube-műsorok mappa; Most élő és hamarosan lista; Shorts-videók nélkül.</news>
+    <news>1.10.0: Kontroll és Népszabadság a kedvenc YouTube-műsorok között; „Mind egyben” mappa: minden kedvenc csatorna élő, meghirdetett és friss videója egy listában. 1.9.0: A kormány döntései (kormányinfó) és a kormány csatornája; új részek száma a mappák mellett, ÚJ jelzés; megnézett adások szürkével és pipával (helyi menüben átállítható). 1.8.0: Magyar közélet (Országgyűlés élő és visszanézhető közvetítései, bizottsági ülések, Magyar Péter) és Kedvenc YouTube-műsorok mappa; Most élő és hamarosan lista; Shorts-videók nélkül.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>
