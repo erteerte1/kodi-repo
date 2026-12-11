@@ -673,7 +673,16 @@ def translation_enabled(a, kind):
             'ivysilani': sbool(a, 'tr_ivysilani', True),
             'stvr': sbool(a, 'tr_stvr', True),
             'tf1': sbool(a, 'tr_tf1', True),
-            'srgssr': sbool(a, 'tr_srgssr', True)}.get(kind, False)
+            'srgssr': sbool(a, 'tr_srgssr', True) and srg_enabled(a)}.get(kind, False)
+
+
+def srg_enabled(a):
+    """A svájci csatornák külön kapcsolhatók: RTS (francia), RSI (olasz), SRF (német)."""
+    import forras
+    it = fresh_item()
+    bu = forras.srg_bu((it.get('path', '') if it else '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or ''))
+    default = {'rts': True, 'rsi': True, 'srf': False}.get(bu, False)
+    return sbool(a, 'tr_srg_%s' % bu, default) if bu else False
 
 
 APPLY_LOCK = threading.Lock()

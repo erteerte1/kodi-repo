@@ -174,3 +174,15 @@ msgstr ""
 msgctxt "#32048"
 msgid "Swiss public media: start with"
 msgstr ""
+
+msgctxt "#32049"
+msgid "   RTS Play (French)"
+msgstr ""
+
+msgctxt "#32050"
+msgid "   RSI Play (Italian)"
+msgstr ""
+
+msgctxt "#32051"
+msgid "   SRF Play (German)"
+msgstr ""

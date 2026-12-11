@@ -174,3 +174,15 @@ msgstr "Svájci közmédia (RTS Play, RSI Play, SRF Play)"
 msgctxt "#32048"
 msgid "Swiss public media: start with"
 msgstr "Svájci közmédiánál kezdje ezzel"
+
+msgctxt "#32049"
+msgid "   RTS Play (French)"
+msgstr "   RTS Play (francia)"
+
+msgctxt "#32050"
+msgid "   RSI Play (Italian)"
+msgstr "   RSI Play (olasz)"
+
+msgctxt "#32051"
+msgid "   SRF Play (German)"
+msgstr "   SRF Play (német)"
