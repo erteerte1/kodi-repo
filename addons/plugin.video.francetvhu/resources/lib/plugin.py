@@ -69,10 +69,12 @@ def profile_path(name):
     return os.path.join(folder, name)
 
 
-def request(url, params=None, data=None, headers=None, timeout=25, raw=False):
+def request(url, params=None, data=None, headers=None, timeout=25, raw=False, site_headers=True):
     if params:
         url += ('&' if '?' in url else '?') + urllib.parse.urlencode(params)
-    h = {'User-Agent': UA, 'Origin': 'https://www.france.tv', 'Referer': 'https://www.france.tv/'}
+    h = {'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Accept-Encoding': 'gzip'}
+    if site_headers:
+        h.update({'Origin': 'https://www.france.tv', 'Referer': 'https://www.france.tv/'})
     h.update(headers or {})
     if isinstance(data, (dict, list)):
         data = json.dumps(data).encode('utf-8')
@@ -81,8 +83,17 @@ def request(url, params=None, data=None, headers=None, timeout=25, raw=False):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             body = r.read()
+            if r.headers.get('Content-Encoding', '').lower() == 'gzip':
+                import gzip
+                body = gzip.decompress(body)
     except urllib.error.HTTPError as e:
         body = e.read()
+        if e.headers.get('Content-Encoding', '').lower() == 'gzip':
+            import gzip
+            try:
+                body = gzip.decompress(body)
+            except Exception:
+                pass
         if raw:
             raise
         try:
@@ -97,8 +108,28 @@ def request(url, params=None, data=None, headers=None, timeout=25, raw=False):
 
 
 def api(path, **params):
+    """A katalógus-API. Az alkalmazások nem küldenek Origin/Referer fejlécet, mi sem; ha mégis hibát ad,
+    egyszer a weboldal fejléceivel is megpróbáljuk. Az utolsó választ a hibakeresőnek elmentjük."""
     params.setdefault('platform', 'apps')
-    return request(API + path, params)
+    try:
+        d = request(API + path, params, site_headers=False, timeout=60)
+    except Exception as e:
+        d = {'_http': 'kapcsolódási hiba: %r' % e}
+    if not isinstance(d, dict) or d.get('_http'):
+        try:
+            d2 = request(API + path, params, site_headers=True, timeout=60)
+        except Exception as e:
+            d2 = {'_http': 'kapcsolódási hiba: %r' % e}
+        if isinstance(d2, dict) and not d2.get('_http'):
+            d = d2
+    try:
+        with open(profile_path('utolso_katalogus.txt'), 'w', encoding='utf-8') as f:
+            f.write('%s %s\n%s' % (path, json.dumps(params), json.dumps(d, ensure_ascii=False)[:20000]))
+    except Exception:
+        pass
+    if isinstance(d, dict) and d.get('_http'):
+        raise RuntimeError('a france.tv katalógusa hibát adott (HTTP %s)' % d['_http'])
+    return d
 
 
 def images(it):
@@ -229,6 +260,16 @@ def add_video(it):
 
 
 def add_entry(it):
+    try:
+        return _add_entry(it)
+    except Exception as e:
+        log('elem kihagyva: %r' % e, xbmc.LOGWARNING)
+        return False
+
+
+def _add_entry(it):
+    if not isinstance(it, dict):
+        return False
     if it.get('type') in VIDEO_TYPES and it.get('si_id'):
         add_video(it)
         return True
@@ -256,7 +297,8 @@ def page(path, coll=None, pg=0):
     for c in colls:
         if c.get('type') == 'live':
             for it in c.get('items') or []:
-                ch = it.get('channel') or it.get('partner') or {}
+                ch = it.get('channel') if isinstance(it.get('channel'), dict) else None
+                ch = ch or (it.get('partner') if isinstance(it.get('partner'), dict) else None) or {}
                 sid = ch.get('si_id') or it.get('si_id')
                 if not sid:
                     continue
@@ -280,6 +322,8 @@ def page(path, coll=None, pg=0):
         if not label:
             continue
         add_item(label, url_for(m='page', p=path, c=i), '%d elem' % len(c['items']))
+    if not any(c.get('items') for c in colls):
+        add_item(grey('A france.tv üres választ adott – nézd meg a hibakeresőt'), url_for(m='debug'), folder=False)
     it = d.get('item') or {}
     tax = it.get('program_path') or it.get('url_complete')
     if tax and path.startswith(('/apps/program/', '/apps/sub-categories/', '/apps/categories/', '/apps/channels/')):
@@ -527,7 +571,8 @@ def play(vid, show, title, season, episode, is_live=False):
 
 def show_debug():
     txt = ''
-    for name, head in (('utolso_felirat.txt', 'FELIRAT'), ('utolso_lejatszas.json', 'LEJÁTSZÁS')):
+    for name, head in (('utolso_hiba.txt', 'HIBA'), ('utolso_katalogus.txt', 'KATALÓGUS'), ('utolso_felirat.txt', 'FELIRAT'),
+                       ('utolso_lejatszas.json', 'LEJÁTSZÁS')):
         try:
             with open(profile_path(name), encoding='utf-8') as f:
                 txt += '== %s ==\n%s\n\n' % (head, f.read())
@@ -573,6 +618,15 @@ def run(argv):
         if m == 'play':
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
         elif m not in ('hist_del', 'hist_clear', 'noop', 'debug'):
+            import traceback
+            tb = traceback.format_exc()
+            log(tb, xbmc.LOGERROR)
+            try:
+                with open(profile_path('utolso_hiba.txt'), 'w', encoding='utf-8') as f:
+                    f.write(tb)
+            except Exception:
+                pass
+            add_item('[COLOR red]Hiba: %s[/COLOR]' % str(e)[:120], url_for(m='debug'), tb[-1500:], folder=False)
             end()
 
 

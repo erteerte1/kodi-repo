@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.francetvhu" name="france.tv (francia közmédia)" version="1.0.1" provider-name="Tamas">
+<addon id="plugin.video.francetvhu" name="france.tv (francia közmédia)" version="1.0.2" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
@@ -12,7 +12,7 @@
     <description lang="hu_HU">france.tv: csatornák, kategóriák (sorozatok, dokumentumfilmek, filmek, hírek, kultúra…), műsorok évadokkal, „Összes videó”, élő adások, keresés előzményekkel. Francia VPN kell. Ha a műsorhoz van francia felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. Az API-k leírása a Catch-up TV &amp; More (GPL) france.tv moduljából származik.</description>
     <summary lang="en_GB">france.tv live and replay with French subtitles</summary>
     <description lang="en_GB">France Télévisions catalogue and live channels; French subtitles are passed to the Hungarian translator service. Requires a French IP.</description>
-    <news>1.0.1: a csatornák és kategóriák mappáiban legfelül az élő adás is. 1.0.0: első kiadás.</news>
+    <news>1.0.2: tömörített letöltés és hosszabb várakozás a nagy katalógusoldalaknál (VPN-en lassú lehet); ha a mappa üres marad, a hibakereső megmutatja a france.tv válaszát. 1.0.1: a csatornák és kategóriák mappáiban legfelül az élő adás is. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
     <assets>
