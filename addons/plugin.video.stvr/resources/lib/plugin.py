@@ -205,6 +205,12 @@ def root():
     add_item('[B]Kategóriák[/B]', url_for(m='cats'), 'Filmek, sorozatok, dokumentumfilmek, sport…')
     add_item('[B]Betűrendben[/B]', url_for(m='letters'), 'Az archívum összes műsora A–Z')
     add_item('[B]Keresés[/B]', url_for(m='search'), 'Műsor keresése név szerint, a korábbi keresésekkel')
+    busy = xbmcgui.Window(10000).getProperty('stvr.download.busy')
+    if busy:
+        add_item('[COLOR orange]Letöltés folyamatban: %s – leállítás[/COLOR]' % busy, url_for(m='download_stop'),
+                 'A letöltés a háttérben fut; ide kattintva leállítható', folder=False)
+    add_item(grey('Letöltési beállítások (mappa, minőség)'), url_for(m='settings'),
+             'Adás letöltése: egy rész helyi menüjében (hosszan nyomott OK / menügomb) „Letöltés”', folder=False)
     add_item(grey('Műsorlista frissítése'), url_for(m='refresh'),
              'A letöltött műsorlistákat naponta magától is frissíti', folder=False)
     end('files')
@@ -362,8 +368,11 @@ def series(sid, name, page=1):
         sub = (p.get('subtitle') or '').strip()
         label = '%s  %s' % (grey(air[:10].replace('-', '.') + '.'), title + (' – ' + sub if sub else ''))
         plot = re.sub(r'<[^>]+>', '', p.get('synopsis') or p.get('description') or '')
+        dl = url_for(m='download', s=sid, id=p.get('ID'), n=title, t=sub, d=air[:10])
         add_item(label, url_for(m='play', s=sid, id=p.get('ID'), n=title, t=sub, d=air[:10]),
-                 html.unescape(plot), p.get('image'), folder=False, playable=True, date=air[:10])
+                 html.unescape(plot), p.get('image'), folder=False, playable=True, date=air[:10],
+                 cm=[('Letöltés', 'RunPlugin(%s)' % dl),
+                     ('Letöltés leállítása', 'RunPlugin(%s)' % url_for(m='download_stop'))])
     total = int((data.get('paging') or {}).get('results') or 0)
     if page * PAGE < total:
         add_item('[B]Régebbi adások »[/B]  ' + grey('%d / %d' % (page * PAGE, total)),
@@ -499,6 +508,14 @@ def run(argv):
             if xbmcgui.Dialog().yesno('STVR', 'Törlöd az összes korábbi keresést?'):
                 hist_save([])
                 xbmc.executebuiltin('Container.Refresh')
+        elif m == 'download':
+            import letoltes
+            letoltes.download(player_json(p['s'], p['id']), p.get('n', ''), p.get('t', ''), p.get('d', ''), p['id'])
+        elif m == 'download_stop':
+            import letoltes
+            letoltes.stop()
+        elif m == 'settings':
+            ADDON.openSettings()
         elif m == 'refresh':
             clear_cache()
             notify('A műsorlista a következő megnyitáskor frissül')
@@ -513,7 +530,7 @@ def run(argv):
         notify('Hiba: %s' % str(e)[:90], 7000, err=True)
         if m in ('play', 'play_live'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('refresh', 'hist_del', 'hist_clear'):
+        elif m not in ('refresh', 'hist_del', 'hist_clear', 'download', 'download_stop', 'settings'):
             end()
 
 

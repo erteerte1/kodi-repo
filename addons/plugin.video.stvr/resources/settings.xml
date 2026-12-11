@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Letöltés">
+    <setting id="download_folder" type="folder" label="Letöltési mappa (pl. a pendrive)" default="" source="files" option="writeable"/>
+    <setting id="download_quality" type="enum" label="Minőség" values="Legjobb|Közepes|Legkisebb (kevesebb hely)" default="0"/>
+  </category>
+</settings>

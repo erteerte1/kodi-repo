@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.stvr" name="STVR – szlovák közmédia" version="1.1.0" provider-name="Tamas">
+<addon id="plugin.video.stvr" name="STVR – szlovák közmédia" version="1.2.0" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" optional="true"/>
@@ -12,7 +12,7 @@
     <description lang="hu_HU">Az STVR (Slovenská televízia a rozhlas) archívuma kategóriánként és betűrendben, keresés, élő adások (Jednotka, Dvojka, :24, Šport, Trojka, NR SR), magyar nyelvű adások. Ha egy műsorhoz van szlovák felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja.</description>
     <summary lang="en_GB">Slovak public broadcaster STVR: archive and live channels with subtitles</summary>
     <description lang="en_GB">STVR archive and live TV. Slovak subtitles are loaded and can be translated to Hungarian by the Magyar felirat service.</description>
-    <news>1.1.0: keresési előzmények (újrafuttatás egy kattintással, szerkesztés, törlés). 1.0.0: első kiadás.</news>
+    <news>1.2.0: adások letöltése (helyi menü / Letöltés) a választott mappába, szlovák felirattal .srt-ként és a meglévő magyar fordítással; minőségválasztás; leállítható. 1.1.0: keresési előzmények (újrafuttatás egy kattintással, szerkesztés, törlés). 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>
