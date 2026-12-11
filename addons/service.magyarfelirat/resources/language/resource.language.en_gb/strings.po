@@ -194,3 +194,11 @@ msgstr ""
 msgctxt "#32053"
 msgid "TVP VOD: start with"
 msgstr ""
+
+msgctxt "#32054"
+msgid "Player.pl (Polish TVN)"
+msgstr ""
+
+msgctxt "#32055"
+msgid "Player.pl: start with"
+msgstr ""

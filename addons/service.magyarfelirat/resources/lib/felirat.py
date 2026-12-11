@@ -674,7 +674,8 @@ def translation_enabled(a, kind):
             'stvr': sbool(a, 'tr_stvr', True),
             'tf1': sbool(a, 'tr_tf1', True),
             'srgssr': sbool(a, 'tr_srgssr', True) and srg_enabled(a),
-            'tvp': sbool(a, 'tr_tvp', True)}.get(kind, False)
+            'tvp': sbool(a, 'tr_tvp', True),
+            'playerpl': sbool(a, 'tr_playerpl', True)}.get(kind, False)
 
 
 def srg_enabled(a):
@@ -717,6 +718,8 @@ def google_first(a, src):
         return (a.getSetting('srgssr_engine') or '0') == '1'
     if src.get('kind') == 'tvp':
         return (a.getSetting('tvp_engine') or '0') == '1'
+    if src.get('kind') == 'playerpl':
+        return (a.getSetting('playerpl_engine') or '0') == '1'
     return False
 
 
@@ -822,7 +825,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
     prop = forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
-    if kind in ('mediaset', 'stvr', 'tf1', 'tvp') and not prop:
+    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl') and not prop:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(300 if kind == 'tf1' else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)

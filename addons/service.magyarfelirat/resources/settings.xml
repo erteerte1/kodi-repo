@@ -28,6 +28,8 @@
     <setting id="tr_srg_srf" type="bool" label="32051" default="false" visible="eq(-4,true)"/>
     <setting id="tr_tvp" type="bool" label="32052" default="true"/>
     <setting id="tvp_engine" type="enum" label="32053" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="tr_playerpl" type="bool" label="32054" default="true"/>
+    <setting id="playerpl_engine" type="enum" label="32055" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
     <setting id="tr_other" type="bool" label="32025" default="false"/>
     <setting id="tr_downloaded" type="bool" label="32035" default="true"/>
     <setting id="dl_engine" type="enum" label="32037" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
