@@ -67,8 +67,10 @@ def grey(t):
     return '[COLOR grey]%s[/COLOR]' % t
 
 
-def add_item(label, url, plot='', icon=None, folder=True, playable=False, date=None, duration=None):
+def add_item(label, url, plot='', icon=None, folder=True, playable=False, date=None, duration=None, cm=None):
     li = xbmcgui.ListItem(label)
+    if cm:
+        li.addContextMenuItems(cm)
     li.setArt({'icon': icon or ICON, 'thumb': icon or ICON, 'fanart': icon or ''})
     tag = li.getVideoInfoTag()
     tag.setTitle(re.sub(r'\[/?[A-Z]+[^\]]*\]', '', label))
@@ -202,7 +204,7 @@ def root():
     add_item('[B]Magyar nyelvű adások[/B]', url_for(m='hungarian'), 'Hírek, Csak hogy tudd')
     add_item('[B]Kategóriák[/B]', url_for(m='cats'), 'Filmek, sorozatok, dokumentumfilmek, sport…')
     add_item('[B]Betűrendben[/B]', url_for(m='letters'), 'Az archívum összes műsora A–Z')
-    add_item('[B]Keresés[/B]', url_for(m='search'), 'Műsor keresése név szerint')
+    add_item('[B]Keresés[/B]', url_for(m='search'), 'Műsor keresése név szerint, a korábbi keresésekkel')
     add_item(grey('Műsorlista frissítése'), url_for(m='refresh'),
              'A letöltött műsorlistákat naponta magától is frissíti', folder=False)
     end('files')
@@ -267,10 +269,61 @@ def letter_list(letter):
     end('tvshows')
 
 
-def search():
-    q = xbmcgui.Dialog().input('Műsor keresése (a szlovák cím eleje vagy egy szava)')
-    if not q:
-        return end()
+HIST_MAX = 40
+
+
+def hist_path():
+    return xbmcvfs.translatePath('special://profile/addon_data/plugin.video.stvr/keresesek.json')
+
+
+def hist_load():
+    try:
+        with open(hist_path(), encoding='utf-8') as f:
+            return [h for h in json.load(f) if isinstance(h, str)]
+    except Exception:
+        return []
+
+
+def hist_save(items):
+    try:
+        path = hist_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(items[:HIST_MAX], f, ensure_ascii=False)
+    except Exception as e:
+        log('előzmények: %r' % e, xbmc.LOGWARNING)
+
+
+def hist_add(q):
+    items = [h for h in hist_load() if norm(h) != norm(q)]
+    hist_save([q] + items)
+
+
+def hist_remove(q):
+    hist_save([h for h in hist_load() if h != q])
+
+
+def search_menu():
+    add_item('[B]Új keresés…[/B]', url_for(m='search_new'), 'Műsor keresése a szlovák cím elejére vagy egy szavára')
+    hist = hist_load()
+    for q in hist:
+        add_item(q, url_for(m='search_q', q=q), 'Korábbi keresés – a helyi menüben törölhető', cm=[
+            ('Szerkesztés és új keresés', 'Container.Update(%s)' % url_for(m='search_new', q=q)),
+            ('Törlés az előzményekből', 'RunPlugin(%s)' % url_for(m='hist_del', q=q)),
+            ('Összes előzmény törlése', 'RunPlugin(%s)' % url_for(m='hist_clear'))])
+    if hist:
+        add_item(grey('Előzmények törlése'), url_for(m='hist_clear'), 'Az összes korábbi keresés törlése',
+                 folder=False)
+    end('files')
+
+
+def search(q=None, default=''):
+    if q is None:
+        q = xbmcgui.Dialog().input('Műsor keresése (a szlovák cím eleje vagy egy szava)', default)
+        q = (q or '').strip()
+        if not q:
+            return end()
+    hist_add(q)
     nq = norm(q).strip()
     first = nq[0] if nq[0].isalpha() else '9'
     # a cím első betűje szerinti lista, plusz amit a doboz korábban már letöltött
@@ -434,7 +487,18 @@ def run(argv):
         elif m == 'letter':
             letter_list(p['l'])
         elif m == 'search':
-            search()
+            search_menu()
+        elif m == 'search_new':
+            search(default=p.get('q', ''))
+        elif m == 'search_q':
+            search(p['q'])
+        elif m == 'hist_del':
+            hist_remove(p['q'])
+            xbmc.executebuiltin('Container.Refresh')
+        elif m == 'hist_clear':
+            if xbmcgui.Dialog().yesno('STVR', 'Törlöd az összes korábbi keresést?'):
+                hist_save([])
+                xbmc.executebuiltin('Container.Refresh')
         elif m == 'refresh':
             clear_cache()
             notify('A műsorlista a következő megnyitáskor frissül')
@@ -449,7 +513,7 @@ def run(argv):
         notify('Hiba: %s' % str(e)[:90], 7000, err=True)
         if m in ('play', 'play_live'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('refresh',):
+        elif m not in ('refresh', 'hist_del', 'hist_clear'):
             end()
 
 
