@@ -252,9 +252,22 @@ def page(path, coll=None, pg=0):
         if nxt:
             add_item('[B]Továbbiak »[/B]', url_for(m='page', p=path, c=coll, pg=nxt))
         return end('episodes')
+    # az oldal élő adása(i) legfelül
+    for c in colls:
+        if c.get('type') == 'live':
+            for it in c.get('items') or []:
+                ch = it.get('channel') or it.get('partner') or {}
+                sid = ch.get('si_id') or it.get('si_id')
+                if not sid:
+                    continue
+                prog = (it.get('program') or {}).get('label') or ''
+                now = ' – '.join(x for x in (prog, it.get('title') or '') if x)
+                add_item('[COLOR red]● ÉLŐ[/COLOR]  %s  [COLOR orange]%s[/COLOR]' % (ch.get('label', ''), now),
+                         url_for(m='play', v=sid, live=1, n=ch.get('label', ''), t=now), now, images(it),
+                         folder=False, playable=True)
     # egyetlen „videók” gyűjtemény: rögtön a tartalmát mutatjuk
     useful = [i for i, c in enumerate(colls) if c.get('items') and c.get('type') not in ('live',)]
-    if len(useful) == 1:
+    if len(useful) == 1 and not any(c.get('type') == 'live' for c in colls):
         return page(path, useful[0], pg)
     for i, c in enumerate(colls):
         if not c.get('items') or c.get('type') == 'live':
