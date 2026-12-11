@@ -166,3 +166,11 @@ msgstr "TF1+ (francia)"
 msgctxt "#32046"
 msgid "TF1+: start with"
 msgstr "TF1+-nál kezdje ezzel"
+
+msgctxt "#32047"
+msgid "Swiss public media (RTS Play, RSI Play, SRF Play)"
+msgstr "Svájci közmédia (RTS Play, RSI Play, SRF Play)"
+
+msgctxt "#32048"
+msgid "Swiss public media: start with"
+msgstr "Svájci közmédiánál kezdje ezzel"

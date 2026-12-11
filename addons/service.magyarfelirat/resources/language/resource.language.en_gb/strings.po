@@ -166,3 +166,11 @@ msgstr ""
 msgctxt "#32046"
 msgid "TF1+: start with"
 msgstr ""
+
+msgctxt "#32047"
+msgid "Swiss public media (RTS Play, RSI Play, SRF Play)"
+msgstr ""
+
+msgctxt "#32048"
+msgid "Swiss public media: start with"
+msgstr ""

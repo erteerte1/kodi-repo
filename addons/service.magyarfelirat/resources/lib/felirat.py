@@ -672,7 +672,8 @@ def translation_enabled(a, kind):
             'downloaded': sbool(a, 'tr_downloaded', True),
             'ivysilani': sbool(a, 'tr_ivysilani', True),
             'stvr': sbool(a, 'tr_stvr', True),
-            'tf1': sbool(a, 'tr_tf1', True)}.get(kind, False)
+            'tf1': sbool(a, 'tr_tf1', True),
+            'srgssr': sbool(a, 'tr_srgssr', True)}.get(kind, False)
 
 
 APPLY_LOCK = threading.Lock()
@@ -702,6 +703,8 @@ def google_first(a, src):
         return (a.getSetting('stvr_engine') or '1') == '1'
     if src.get('kind') == 'tf1':
         return (a.getSetting('tf1_engine') or '0') == '1'
+    if src.get('kind') == 'srgssr':
+        return (a.getSetting('srgssr_engine') or '0') == '1'
     return False
 
 

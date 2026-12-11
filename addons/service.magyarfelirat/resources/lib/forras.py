@@ -22,7 +22,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if prop:
         addon = prop.get('addon', '')
@@ -36,6 +36,8 @@ def source_kind(it_path, prop):
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
         return 'raiplay'
+    if srg_bu(p):
+        return 'srgssr'
     if 'ivysilani' in p.lower() or 'ceskatelevize' in p.lower():
         return 'ivysilani'
     if 'plugin.video.stvr' in p:
@@ -179,6 +181,137 @@ def ivysilani_source(it_path, since):
     return {'cues': cues, 'lang': lang, 'series': '', 'season': None, 'episode': None, 'title': '', 'kind': 'ivysilani'}
 
 
+# ---------------------------------------------------------------- SRG SSR (RTS Play, RSI Play, SRF Play)
+SRG_ADDONS = {'plugin.video.rtsplaytv': 'rts', 'plugin.video.rsiplaytv': 'rsi', 'plugin.video.srfplaytv': 'srf',
+              'plugin.video.swiplaytv': 'swi', 'plugin.video.rtrplaytv': 'rtr'}
+SRG_LANG = {'rts': 'fr', 'rsi': 'it', 'srf': 'de', 'swi': 'en', 'rtr': 'rm'}
+SRG_IL = 'https://il.srgssr.ch/integrationlayer/2.0/mediaComposition/byUrn/%s.json'
+
+
+def srg_bu(text):
+    for aid, bu in SRG_ADDONS.items():
+        if aid in (text or ''):
+            return bu
+    m = re.search(r'\b(rts|rsi|srf|swi|rtr)-vod[\w-]*\.akamaized\.net/ww/', text or '')   # a lejátszott címből
+    return m.group(1) if m else None
+
+
+def srg_urn(it_path, playing):
+    bu = srg_bu(it_path) or srg_bu(playing) or 'rts'
+    params = plugin_params(it_path)
+    name = params.get('name') or params.get('urn') or ''
+    if name.startswith('urn:'):
+        return name
+    if re.match(r'^[0-9a-f-]{6,}$', name):
+        return 'urn:%s:video:%s' % (bu, name)
+    m = re.search(r'/ww/([0-9a-f-]{6,})(?:/|\.mp4)', playing or '')     # a lejátszott címből
+    if m:
+        return 'urn:%s:video:%s' % (bu, m.group(1))
+    return None
+
+
+def _vtt_segments_from_hls(master_url, want_lang):
+    """HLS-mesterlista feliratsávja (darabolt WebVTT) -> egy összefűzött felirat-szöveg."""
+    import threading
+    master = forditas.decode(forditas.http(master_url, timeout=30))
+    subs = []
+    for line in master.splitlines():
+        if line.startswith('#EXT-X-MEDIA') and 'TYPE=SUBTITLES' in line:
+            uri = re.search(r'URI="([^"]+)"', line)
+            lang = re.search(r'LANGUAGE="([^"]+)"', line)
+            if uri:
+                subs.append(((lang.group(1) if lang else '').lower(), urllib.parse.urljoin(master_url, uri.group(1))))
+    if not subs:
+        return None, None
+    subs.sort(key=lambda x: not x[0].startswith(want_lang))
+    lang, pl_url = subs[0]
+    pl = forditas.decode(forditas.http(pl_url, timeout=30))
+    segs = [urllib.parse.urljoin(pl_url, l.strip()) for l in pl.splitlines() if l.strip() and not l.startswith('#')]
+    res = [''] * len(segs)
+    idx = {'i': 0}
+    lock = threading.Lock()
+
+    def work():
+        while True:
+            with lock:
+                i = idx['i']
+                idx['i'] += 1
+            if i >= len(segs):
+                return
+            try:
+                res[i] = forditas.decode(forditas.http(segs[i], timeout=30))
+            except Exception:
+                res[i] = ''
+    threads = [threading.Thread(target=work) for _ in range(8)]
+    for t in threads:
+        t.daemon = True
+        t.start()
+    for t in threads:
+        t.join(240)
+    seen, blocks = set(), []
+    for text in res:
+        # az X-TIMESTAMP-MAP eltolást nem alkalmazzuk: a lejátszó idővonala ugyanattól a ponttól indul
+        for block in re.split(r'\r?\n\r?\n', text.replace('\r\n', '\n')):
+            if '-->' not in block:
+                continue
+            key = re.sub(r'\s+', ' ', block.strip())
+            if key in seen:                         # a darabhatáron ismétlődő sor
+                continue
+            seen.add(key)
+            blocks.append(block.strip())
+    return lang, 'WEBVTT\n\n' + '\n\n'.join(blocks) + '\n'
+
+
+def srgssr_source(it_path):
+    playing = xbmc.getInfoLabel('Player.Filenameandpath') or ''
+    urn = srg_urn(it_path, playing)
+    if not urn:
+        log('SRG: nem találom a műsor azonosítóját (%s)' % it_path)
+        return None
+    bu = urn.split(':')[1]
+    want = SRG_LANG.get(bu, 'fr')
+    data = json.loads(forditas.http(SRG_IL % urn, timeout=30))
+    chapters = data.get('chapterList') or []
+    ch = next((c for c in chapters if c.get('urn') == urn), chapters[0] if chapters else {})
+    ep = data.get('episode') or {}
+    info = {'series': (data.get('show') or {}).get('title') or '',
+            'season': _int(ep.get('seasonNumber')), 'episode': _int(ep.get('number')),
+            'title': ch.get('title') or ep.get('title') or '', 'lang': want, 'kind': 'srgssr'}
+    if (info['series'] or '').lower() in ('film', 'films', 'filme', 'cinéma', 'cinema'):
+        info['series'] = ''                       # filmeknél a „műsor” csak a gyűjtőnév
+        info['episode'] = None
+    text = None
+    subs = [x for x in ch.get('subtitleList') or [] if (x.get('format') or '').upper() in ('VTT', 'SRT', 'TTML')]
+    subs.sort(key=lambda x: (not str(x.get('locale', '')).startswith(want), (x.get('format') or '') != 'VTT'))
+    for x in subs:
+        try:
+            text = forditas.decode(forditas.http(x['url'], timeout=30))
+            info['lang'] = str(x.get('locale') or want)[:2]
+            break
+        except Exception as e:
+            log('SRG felirat letöltési hiba: %r' % e)
+    if not text:
+        for r in ch.get('resourceList') or []:
+            if (r.get('protocol') or r.get('streaming')) == 'HLS' and not r.get('drmList'):
+                try:
+                    lang, text = _vtt_segments_from_hls(r['url'], want)
+                except Exception as e:
+                    log('SRG HLS-felirat hiba: %r' % e)
+                    text = None
+                if text:
+                    info['lang'] = (lang or want)[:2]
+                    break
+    if not text:
+        log('SRG: ehhez a műsorhoz nincs felirat (%s)' % urn)
+        return None
+    cues = forditas.parse_subs(text)
+    if not cues:
+        log('SRG: a felirat nem értelmezhető (%s)' % urn)
+        return None
+    info['cues'] = cues
+    return info
+
+
 def get_source(it, prop, since=0):
     """Az aktuális részhez tartozó idegen nyelvű felirat: dict(cues, lang, series, season, episode)."""
     if prop and prop.get('path'):
@@ -198,6 +331,12 @@ def get_source(it, prop, since=0):
             return ivysilani_source(it.get('path', ''), since)
         except Exception as e:
             log('iVysílání felirat hiba: %r' % e)
+            return None
+    if srg_bu(it.get('path', '') + ' ' + xbmc.getInfoLabel('Player.Filenameandpath')):
+        try:
+            return srgssr_source(it.get('path', ''))
+        except Exception as e:
+            log('SRG adatok hiba: %r' % e)
             return None
     params = plugin_params(it.get('path', ''))
     if 'plugin.video.raitv' in it.get('path', '') and params.get('path_id'):
