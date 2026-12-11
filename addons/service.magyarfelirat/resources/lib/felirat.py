@@ -671,7 +671,8 @@ def translation_enabled(a, kind):
             'other': sbool(a, 'tr_other', False),
             'downloaded': sbool(a, 'tr_downloaded', True),
             'ivysilani': sbool(a, 'tr_ivysilani', True),
-            'stvr': sbool(a, 'tr_stvr', True)}.get(kind, False)
+            'stvr': sbool(a, 'tr_stvr', True),
+            'tf1': sbool(a, 'tr_tf1', True)}.get(kind, False)
 
 
 APPLY_LOCK = threading.Lock()
@@ -699,6 +700,8 @@ def google_first(a, src):
         return (a.getSetting('iv_engine') or '1') == '1'
     if src.get('kind') == 'stvr':
         return (a.getSetting('stvr_engine') or '1') == '1'
+    if src.get('kind') == 'tf1':
+        return (a.getSetting('tf1_engine') or '0') == '1'
     return False
 
 
@@ -801,7 +804,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
     prop = forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
-    if kind in ('mediaset', 'stvr') and not prop:
+    if kind in ('mediaset', 'stvr', 'tf1') and not prop:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(40):
             xbmc.sleep(500)

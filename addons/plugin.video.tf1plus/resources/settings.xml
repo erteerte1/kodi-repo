@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="TF1+ fiók">
+    <setting id="email" type="text" label="E-mail-cím" default=""/>
+    <setting id="password" type="text" label="Jelszó" option="hidden" default=""/>
+    <setting type="lsep" label="Francia IP-cím (VPN) kell a lejátszáshoz."/>
+  </category>
+</settings>

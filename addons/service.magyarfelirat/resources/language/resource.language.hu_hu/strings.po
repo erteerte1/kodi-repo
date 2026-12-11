@@ -158,3 +158,11 @@ msgstr "STVR-nél kezdje ezzel"
 msgctxt "#32044"
 msgid "Manage machine translations (list, delete)"
 msgstr "Gépi fordítások kezelése (lista, törlés)"
+
+msgctxt "#32045"
+msgid "TF1+ (French)"
+msgstr "TF1+ (francia)"
+
+msgctxt "#32046"
+msgid "TF1+: start with"
+msgstr "TF1+-nál kezdje ezzel"

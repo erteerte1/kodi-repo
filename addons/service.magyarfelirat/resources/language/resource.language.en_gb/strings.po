@@ -158,3 +158,11 @@ msgstr ""
 msgctxt "#32044"
 msgid "Manage machine translations (list, delete)"
 msgstr ""
+
+msgctxt "#32045"
+msgid "TF1+ (French)"
+msgstr ""
+
+msgctxt "#32046"
+msgid "TF1+: start with"
+msgstr ""

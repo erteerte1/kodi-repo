@@ -22,7 +22,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if prop:
         addon = prop.get('addon', '')
@@ -30,6 +30,8 @@ def source_kind(it_path, prop):
             return 'mediaset'
         if 'plugin.video.stvr' in addon:
             return 'stvr'
+        if 'plugin.video.tf1plus' in addon:
+            return 'tf1'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -38,6 +40,8 @@ def source_kind(it_path, prop):
         return 'ivysilani'
     if 'plugin.video.stvr' in p:
         return 'stvr'
+    if 'plugin.video.tf1plus' in p:
+        return 'tf1'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
