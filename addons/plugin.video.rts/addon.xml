@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.rts" name="RTS – szerb közmédia" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="plugin.video.youtube" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">A szerb közmédia (RTS) híradója, közéleti és saját gyártású műsorai, sorozatai</summary>
+    <description lang="hu_HU">Dnevnik 2 (RTS 1, 19:30) teljes adásai az rts.rs archívumából; az RTS hivatalos YouTube-csatornái (RTS Sajt: Oko, Četvrtkom u 9 és 10, Takovska 10, Svet. Uživo, Reč na reč, Info; RTS TV serije; RTS Trezor; RTS Zabava; RTS Muzika) műsoronként, a most élő és meghirdetett adásokkal. A címek latin betűsek.</description>
+    <summary lang="en_GB">Radio Television of Serbia: Dnevnik archive and official RTS YouTube channels</summary>
+    <description lang="en_GB">RTS Dnevnik 2 archive (MP4 from rts.rs) and the official RTS YouTube channels by playlist, with live and upcoming streams.</description>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <license>MIT</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
