@@ -102,7 +102,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.hiradok" name="Híradók" version="1.10.0" provider-name="Tamas">
+<addon id="plugin.video.hiradok" name="Híradók" version="1.10.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -114,7 +114,7 @@
     <description lang="hu_HU">Országonként: M1, Tagesschau, tagesthemen, heute, ARTE Journal, Tg1/Tg2/Tg3, Tg5 a meglévő kiegészítőkön keresztül, valamint élő hírcsatornák hivatalos forrásból (tagesschau24, DW, France 24, Euronews, ORF 2, M1).</description>
     <summary lang="en_GB">European news programmes in one place</summary>
     <description lang="en_GB">Latest news broadcasts and live news channels from official sources.</description>
-    <news>1.10.0: Kontroll és Népszabadság a kedvenc YouTube-műsorok között; „Mind egyben” mappa: minden kedvenc csatorna élő, meghirdetett és friss videója egy listában. 1.9.0: A kormány döntései (kormányinfó) és a kormány csatornája; új részek száma a mappák mellett, ÚJ jelzés; megnézett adások szürkével és pipával (helyi menüben átállítható). 1.8.0: Magyar közélet (Országgyűlés élő és visszanézhető közvetítései, bizottsági ülések, Magyar Péter) és Kedvenc YouTube-műsorok mappa; Most élő és hamarosan lista; Shorts-videók nélkül.</news>
+    <news>1.10.1: pontosabb élő / meghirdetett / visszanézhető felismerés a YouTube-csatornáknál. 1.10.0: Kontroll és Népszabadság a kedvenc YouTube-műsorok között; „Mind egyben” mappa: minden kedvenc csatorna élő, meghirdetett és friss videója egy listában. 1.9.0: A kormány döntései (kormányinfó) és a kormány csatornája; új részek száma a mappák mellett, ÚJ jelzés; megnézett adások szürkével és pipával (helyi menüben átállítható). 1.8.0: Magyar közélet (Országgyűlés élő és visszanézhető közvetítései, bizottsági ülések, Magyar Péter) és Kedvenc YouTube-műsorok mappa; Most élő és hamarosan lista; Shorts-videók nélkül.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>
@@ -135,7 +135,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.rts" name="RTS – szerb közmédia" version="1.0.0" provider-name="Tamas">
+<addon id="plugin.video.rts" name="RTS – szerb közmédia" version="1.0.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="plugin.video.youtube" optional="true"/>
@@ -148,7 +148,7 @@
     <description lang="hu_HU">Dnevnik 2 (RTS 1, 19:30) teljes adásai az rts.rs archívumából; az RTS hivatalos YouTube-csatornái (RTS Sajt: Oko, Četvrtkom u 9 és 10, Takovska 10, Svet. Uživo, Reč na reč, Info; RTS TV serije; RTS Trezor; RTS Zabava; RTS Muzika) műsoronként, a most élő és meghirdetett adásokkal. A címek latin betűsek.</description>
     <summary lang="en_GB">Radio Television of Serbia: Dnevnik archive and official RTS YouTube channels</summary>
     <description lang="en_GB">RTS Dnevnik 2 archive (MP4 from rts.rs) and the official RTS YouTube channels by playlist, with live and upcoming streams.</description>
-    <news>1.0.0: első kiadás.</news>
+    <news>1.0.1: a visszanézhető videók nem jelennek meg tévesen „Közelgő”-ként; minden videó elindítható. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>

@@ -144,16 +144,22 @@ def _title(lv):
     return (((lv.get('metadata') or {}).get('lockupMetadataViewModel') or {}).get('title') or {}).get('content', '')
 
 
+UPCOMING_RX = re.compile(r'upcoming|scheduled|premiere|premijer|zakazan|ütemez|planifi|geplant', re.I)
+
+
 def _video_state(lv):
+    """live / upcoming / past. Ha a jelvényen időtartam van (pl. 1:05:00), biztosan visszanézhető."""
     raw = json.dumps(lv, ensure_ascii=False)
     style = re.search(r'"badgeStyle": "([A-Z_]+)"', raw)
-    text = re.search(r'"thumbnailBadgeViewModel": \{"text": "([^"]+)"', raw)
+    text = re.search(r'"thumbnailBadgeViewModel": \{[^{}]*?"text": "([^"]+)"', raw)
     text = text.group(1) if text else ''
+    if re.search(r'\d+:\d\d', text):
+        return 'past', re.search(r'\d+(?::\d\d)+', text).group(0)
     if style and style.group(1).endswith('_LIVE'):
         return 'live', ''
-    if text and not re.match(r'^\d+(:\d+)+$', text):
+    if text and UPCOMING_RX.search(raw):
         return 'upcoming', ''
-    return 'past', text
+    return 'past', ''
 
 
 def channel_playlists(cid):
@@ -193,11 +199,8 @@ def add_video(v, who=''):
         pre = '[COLOR orange]Közelgő[/COLOR]  '
     label = pre + ('[COLOR lightblue]%s[/COLOR]  ' % who if who else '') + html.unescape(v['title'])
     thumb = 'https://i.ytimg.com/vi/%s/hqdefault.jpg' % v['vid']
-    if v['state'] == 'upcoming':
-        add_item(label, url_for(m='upcoming'), v['title'], thumb, folder=False)
-    else:
-        add_item(label, 'plugin://%s/play/?video_id=%s' % (YT, v['vid']), v['title'], thumb,
-                 folder=False, playable=True, duration=dur(v['length']))
+    add_item(label, 'plugin://%s/play/?video_id=%s' % (YT, v['vid']), v['title'], thumb,
+             folder=False, playable=True, duration=dur(v['length']))
 
 
 def need_yt():

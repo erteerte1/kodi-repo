@@ -541,11 +541,15 @@ def yt_streams(channel_id):
                     title = (((lv.get('metadata') or {}).get('lockupMetadataViewModel') or {})
                              .get('title') or {}).get('content', '')
                     style = re.search(r'"badgeStyle": "([A-Z_]+)"', raw)
-                    text = re.search(r'"thumbnailBadgeViewModel": \{"text": "([^"]+)"', raw)
+                    text = re.search(r'"thumbnailBadgeViewModel": \{[^{}]*?"text": "([^"]+)"', raw)
                     text = text.group(1) if text else ''
-                    if style and style.group(1).endswith('_LIVE'):
+                    if re.search(r'\d+:\d\d', text):
+                        state = 'past'
+                        text = re.search(r'\d+(?::\d\d)+', text).group(0)
+                    elif style and style.group(1).endswith('_LIVE'):
                         state = 'live'
-                    elif text and not re.match(r'^\d+(:\d+)+$', text):
+                    elif text and re.search(r'upcoming|scheduled|premiere|premijer|zakazan|ütemez|planifi|geplant',
+                                            raw, re.I):
                         state = 'upcoming'
                     else:
                         state = 'past'
