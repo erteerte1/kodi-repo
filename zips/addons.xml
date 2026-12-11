@@ -157,7 +157,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.stvr" name="STVR – szlovák közmédia" version="1.3.0" provider-name="Tamas">
+<addon id="plugin.video.stvr" name="STVR – szlovák közmédia" version="1.3.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" optional="true"/>
@@ -170,7 +170,7 @@
     <description lang="hu_HU">Az STVR (Slovenská televízia a rozhlas) archívuma kategóriánként és betűrendben, keresés, élő adások (Jednotka, Dvojka, :24, Šport, Trojka, NR SR), magyar nyelvű adások. Ha egy műsorhoz van szlovák felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja.</description>
     <summary lang="en_GB">Slovak public broadcaster STVR: archive and live channels with subtitles</summary>
     <description lang="en_GB">STVR archive and live TV. Slovak subtitles are loaded and can be translated to Hungarian by the Magyar felirat service.</description>
-    <news>1.3.0: Gyerekműsorok (Pre deti) a főmenüben és a kategóriák között; Európai alkotások (Európska tvorba) kategóriánként és betűrendben. 1.2.0: adások letöltése (helyi menü / Letöltés) a választott mappába, szlovák felirattal .srt-ként és a meglévő magyar fordítással; minőségválasztás; leállítható. 1.1.0: keresési előzmények (újrafuttatás egy kattintással, szerkesztés, törlés). 1.0.0: első kiadás.</news>
+    <news>1.3.1: lejátszáskor törli az előző műsor feliratjelzését, és megadja a fordítónak, melyik adáshoz tartozik a felirat. 1.3.0: Gyerekműsorok (Pre deti) a főmenüben és a kategóriák között; Európai alkotások (Európska tvorba) kategóriánként és betűrendben. 1.2.0: adások letöltése (helyi menü / Letöltés) a választott mappába, szlovák felirattal .srt-ként és a meglévő magyar fordítással; minőségválasztás; leállítható. 1.1.0: keresési előzmények (újrafuttatás egy kattintással, szerkesztés, törlés). 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>
@@ -179,7 +179,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.tf1plus" name="TF1+ (francia)" version="1.0.1" provider-name="Tamas">
+<addon id="plugin.video.tf1plus" name="TF1+ (francia)" version="1.0.2" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
@@ -192,7 +192,7 @@
     <description lang="hu_HU">A TF1+ archívuma csatornánként és kategóriánként, évadokkal, kereséssel (előzményekkel), élő adások. TF1+ fiók (e-mail + jelszó) és francia VPN kell. Ha a műsorhoz van francia felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. Az API-k leírása a Catch-up TV &amp; More (GPL) TF1+ moduljából származik.</description>
     <summary lang="en_GB">TF1+ live and replay with French subtitles</summary>
     <description lang="en_GB">TF1+ (TF1, TMC, TFX, TF1 Séries Films, LCI) live and replay. Requires a TF1+ account and a French IP.</description>
-    <news>1.0.1: a felirat a DASH-manifest feliratsávjából is (WebVTT / TTML, darabolt is); a bélyegkép-sáv (storyboard) nem számít feliratnak; a hibakereső a feliratkeresést is mutatja. 1.0.0: első kiadás.</news>
+    <news>1.0.2: lejátszáskor törli az előző műsor feliratjelzését, és megadja a fordítónak, melyik adáshoz tartozik a felirat (nem kerülhet más film felirata egy sorozatra). 1.0.1: a felirat a DASH-manifest feliratsávjából is (WebVTT / TTML, darabolt is); a bélyegkép-sáv (storyboard) nem számít feliratnak; a hibakereső a feliratkeresést is mutatja. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
     <assets>
@@ -261,7 +261,7 @@
     </extension>
 </addon>
 
-<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.6.2" provider-name="Tamas">
+<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.6.3" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -276,7 +276,7 @@
     <description lang="en_GB">Looks for Felirat/ShowName/ShowNameS1E01 on attached drives when an episode starts playing in any add-on, and activates it.</description>
     <platform>all</platform>
     <license>MIT</license>
-    <news>1.6.2: ha ugyanaz a videó jelzi újra az indulást (TF1+ és más DASH-adások, reklámblokk), nem kezdi elölről, így a kész fordítást be is tölti. 1.6.1: a TF1+ feliratára tovább vár (a lejátszás indulása után is jöhet). 1.6.0: a TF1+ kiegészítő francia feliratainak fordítása (saját kapcsoló és motorválasztás, alapból Gemini). 1.5.1: nem tölt be oda nem illő feliratot: a filmfeliratot és a sorozatmappát csak a műsor valódi címe alapján keresi (mappa- és fájlnevek csak pontos egyezéssel számítanak); a Balaton-kiegészítő webkameráinál és az Időkép-felvételeknél nem keres feliratot. 1.5.0: a gépi fordítások neve .gepi.srt végű, és mindig a saját (pendrive-ra tett) felirat az első; azonos szinten a frissebb fájl nyer; „Gépi fordítások kezelése” a beállításokban (lista és törlés); a kész értesítés kiírja, hova mentett. 1.4.1: a lefordított feliratot elsősorban a pendrive Felirat mappájába menti, a belső tárhelyre csak akkor, ha a pendrive nem írható. 1.4.0: STVR (szlovák közmédia) feliratainak magyar fordítása, saját kapcsolóval és motorválasztással (alapból Google Fordító). 1.3.8: kis elírású sorozatmappa-nevet is megtalál (pl. dell'aqua / dell'acqua). 1.3.7: évad- és részszám nélküli fájlnevek is (Prima puntata.srt, Episodio 1, ep 4, Stagione 2 almappa). 1.3.6: Mediaset-részeknél a kiegészítő jelzéséből veszi a sorozatcímet és a részszámot, ha a lejátszó nem tudja. 1.3.5: félbeszakadt Gemini-válaszok megmentése és pótlása; a modellenként bevált beállítások megjegyzése. 1.3.4: Gemini 400-as hiba (érvénytelen paraméter) kezelése, érthető üzenet, ha az ország nem támogatott. 1.3.3: visszaállítva az 1.3.1-es feliratkezelés (az 1.3.2 átfedés-javítása visszavonva). 1.3.1: Google Fordító 400-as hibájánál kisebb darabokban próbálja újra. 1.3.0: iVysílání (cseh televízió) feliratainak fordítása, alapból Google Fordítóval. 1.2.2: letöltött feliratoknál választható, hogy a Google Fordítóval kezdjen. 1.2.1: előbb minden sima Flash-modell, csak utána Flash Lite (kikapcsolható); a kimerült modellek 3 óra múlva újra próbálhatók. 1.2.0: a letöltött (OpenSubtitles .org/.com) nem magyar feliratokat is lefordítja; filmfeliratok a Felirat/Filmek mappába. 1.1.5: a lejátszás helyétől kezd fordítani, minden darab után frissül a felirat. 1.1.4: folyamatos (stream) Gemini-kapcsolat, újrapróbálás megszakadt kapcsolatnál. 1.1.3: sorszámozott, sémával kényszerített Gemini-válasz, pontosabb hibaüzenet. 1.1.2: rugalmasabb Gemini-kulcskeresés, értesítés, ha nincs kulcs. 1.1.1: 429-es hibák kezelése (modellváltás, várakozás, részleges felirat). 1.1.0: automatikus fordítás magyarra (Gemini / Google Fordító), mentés a Felirat mappába, a következő RaiPlay-rész előfordítása.</news>
+    <news>1.6.3: nem tölti be egy korábban nézett műsor (pl. másik TF1+-film) feliratát: a kiegészítő jelzését csak az éppen játszott adáshoz fogadja el. 1.6.2: ha ugyanaz a videó jelzi újra az indulást (TF1+ és más DASH-adások, reklámblokk), nem kezdi elölről, így a kész fordítást be is tölti. 1.6.1: a TF1+ feliratára tovább vár (a lejátszás indulása után is jöhet). 1.6.0: a TF1+ kiegészítő francia feliratainak fordítása (saját kapcsoló és motorválasztás, alapból Gemini). 1.5.1: nem tölt be oda nem illő feliratot: a filmfeliratot és a sorozatmappát csak a műsor valódi címe alapján keresi (mappa- és fájlnevek csak pontos egyezéssel számítanak); a Balaton-kiegészítő webkameráinál és az Időkép-felvételeknél nem keres feliratot. 1.5.0: a gépi fordítások neve .gepi.srt végű, és mindig a saját (pendrive-ra tett) felirat az első; azonos szinten a frissebb fájl nyer; „Gépi fordítások kezelése” a beállításokban (lista és törlés); a kész értesítés kiírja, hova mentett. 1.4.1: a lefordított feliratot elsősorban a pendrive Felirat mappájába menti, a belső tárhelyre csak akkor, ha a pendrive nem írható. 1.4.0: STVR (szlovák közmédia) feliratainak magyar fordítása, saját kapcsolóval és motorválasztással (alapból Google Fordító). 1.3.8: kis elírású sorozatmappa-nevet is megtalál (pl. dell'aqua / dell'acqua). 1.3.7: évad- és részszám nélküli fájlnevek is (Prima puntata.srt, Episodio 1, ep 4, Stagione 2 almappa). 1.3.6: Mediaset-részeknél a kiegészítő jelzéséből veszi a sorozatcímet és a részszámot, ha a lejátszó nem tudja. 1.3.5: félbeszakadt Gemini-válaszok megmentése és pótlása; a modellenként bevált beállítások megjegyzése. 1.3.4: Gemini 400-as hiba (érvénytelen paraméter) kezelése, érthető üzenet, ha az ország nem támogatott. 1.3.3: visszaállítva az 1.3.1-es feliratkezelés (az 1.3.2 átfedés-javítása visszavonva). 1.3.1: Google Fordító 400-as hibájánál kisebb darabokban próbálja újra. 1.3.0: iVysílání (cseh televízió) feliratainak fordítása, alapból Google Fordítóval. 1.2.2: letöltött feliratoknál választható, hogy a Google Fordítóval kezdjen. 1.2.1: előbb minden sima Flash-modell, csak utána Flash Lite (kikapcsolható); a kimerült modellek 3 óra múlva újra próbálhatók. 1.2.0: a letöltött (OpenSubtitles .org/.com) nem magyar feliratokat is lefordítja; filmfeliratok a Felirat/Filmek mappába. 1.1.5: a lejátszás helyétől kezd fordítani, minden darab után frissül a felirat. 1.1.4: folyamatos (stream) Gemini-kapcsolat, újrapróbálás megszakadt kapcsolatnál. 1.1.3: sorszámozott, sémával kényszerített Gemini-válasz, pontosabb hibaüzenet. 1.1.2: rugalmasabb Gemini-kulcskeresés, értesítés, ha nincs kulcs. 1.1.1: 429-es hibák kezelése (modellváltás, várakozás, részleges felirat). 1.1.0: automatikus fordítás magyarra (Gemini / Google Fordító), mentés a Felirat mappába, a következő RaiPlay-rész előfordítása.</news>
     <assets>
       <icon>icon.png</icon>
     </assets>

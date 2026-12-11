@@ -492,10 +492,13 @@ def fetch_subtitles(d, vid):
     return out
 
 
+STREAM = {'url': ''}
+
+
 def announce(path, lang, show, title, season, episode):
     xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
         'addon': ADDON_ID, 'kind': 'tf1', 'path': path, 'lang': lang, 'series': show or title,
-        'season': season, 'episode': episode, 'title': title, 'ts': time.time()}))
+        'season': season, 'episode': episode, 'title': title, 'stream': STREAM['url'], 'ts': time.time()}))
 
 
 def resolve(d, title, subs=None, live=False):
@@ -530,8 +533,10 @@ def resolve(d, title, subs=None, live=False):
 def play(vid, show, title, season, episode):
     if not has_addon('inputstream.adaptive'):
         raise RuntimeError('telepítsd az InputStream Adaptive kiegészítőt')
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')     # az előző műsor jelzése ne maradjon
     d = mediainfo(vid)
     d['_vid'] = vid
+    STREAM['url'] = d['delivery']['url']
     subs = fetch_subtitles(d, vid)
     se = (int(season) if season else None, int(episode) if episode else None)
     if subs:
@@ -593,6 +598,7 @@ def subs_from_manifest(d, vid, show, title, se):
 def play_live(ch):
     if not has_addon('inputstream.adaptive'):
         raise RuntimeError('telepítsd az InputStream Adaptive kiegészítőt')
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')
     vid = 'L_%s' % ch.upper()
     d = mediainfo(vid, live=True)
     d['_vid'] = vid

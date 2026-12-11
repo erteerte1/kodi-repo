@@ -59,6 +59,15 @@ def read_prop(min_ts=0):
     ts = d.get('ts', 0)
     if time.time() - ts > 300 or ts < min_ts:       # régi jelzés: nem ehhez a részhez tartozik
         return {}
+    stream = (d.get('stream') or '').split('|')[0]
+    if stream:                                      # a kiegészítő megadta, melyik adáshoz szól
+        try:
+            playing = xbmc.Player().getPlayingFile().split('|')[0]
+        except Exception:
+            playing = ''
+        if playing and playing.split('?')[0] != stream.split('?')[0]:
+            log('a jelzés egy másik adáshoz tartozik, nem használom: %s' % d.get('title', ''))
+            return {}
     return d
 
 

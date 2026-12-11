@@ -472,7 +472,10 @@ def announce(path, lang, series_name, title):
     """Jelzés a „Magyar felirat automatikusan” szolgáltatásnak: ebből fordíthat magyarra."""
     xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
         'addon': ADDON_ID, 'kind': 'stvr', 'path': path, 'lang': lang, 'series': series_name,
-        'season': None, 'episode': None, 'title': title, 'ts': time.time()}))
+        'season': None, 'episode': None, 'title': title, 'stream': STREAM['url'], 'ts': time.time()}))
+
+
+STREAM = {'url': ''}
 
 
 def resolve(src, title, subs=None, plot=''):
@@ -495,11 +498,13 @@ def resolve(src, title, subs=None, plot=''):
 
 
 def play(sid, vid, name, sub, day):
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')     # az előző műsor jelzése ne maradjon
     clip = player_json(sid, vid)
     src = ((clip.get('sources') or [{}])[0]).get('src')
     if not src:
         raise RuntimeError('ehhez a részhez nincs lejátszható forrás (lehet, hogy csak Szlovákiából nézhető)')
     title = name + (' – ' + sub if sub else '')
+    STREAM['url'] = src
     subs = fetch_subtitles(clip, vid)
     if subs:
         # dátummal, hogy a magyar fordítás a Felirat mappában külön fájlba kerüljön
