@@ -186,3 +186,11 @@ msgstr ""
 msgctxt "#32051"
 msgid "   SRF Play (German)"
 msgstr ""
+
+msgctxt "#32052"
+msgid "TVP VOD (Polish)"
+msgstr ""
+
+msgctxt "#32053"
+msgid "TVP VOD: start with"
+msgstr ""
