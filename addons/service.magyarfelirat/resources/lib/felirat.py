@@ -806,7 +806,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     kind = forras.source_kind(it.get('path', ''), prop)
     if kind in ('mediaset', 'stvr', 'tf1') and not prop:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
-        for _ in range(40):
+        for _ in range(300 if kind == 'tf1' else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)
             if state['token'] != token:
                 return True

@@ -474,8 +474,12 @@ def fetch_subtitles(d, vid):
         except Exception:
             pass
     for i, (url, lang) in enumerate(find_subtitles(d)[:3]):
+        if 'storyboard' in url.lower():               # bélyegkép-sáv (lsb.vtt), nem felirat
+            continue
         try:
             raw = request(url, raw=True).decode('utf-8', 'replace')
+            if '#xywh=' in raw[:3000]:
+                continue
             srt = to_srt(raw)
             if not srt.strip():
                 continue
@@ -529,12 +533,61 @@ def play(vid, show, title, season, episode):
     d = mediainfo(vid)
     d['_vid'] = vid
     subs = fetch_subtitles(d, vid)
+    se = (int(season) if season else None, int(episode) if episode else None)
     if subs:
-        announce(subs[0][0], subs[0][1], show, title, int(season) if season else None,
-                 int(episode) if episode else None)
-    else:
-        log('ehhez a videóhoz nem találtam feliratot (utolso_mediainfo.json)')
+        announce(subs[0][0], subs[0][1], show, title, *se)
     resolve(d, title, subs)
+    if not subs:
+        subs_from_manifest(d, vid, show, title, se)
+
+
+def subs_from_manifest(d, vid, show, title, se):
+    """A felirat a DASH-manifestben van (külön sávként): kinyerjük, betöltjük és jelezzük a fordítónak."""
+    import mpdsub
+    report = []
+    try:
+        url = d['delivery']['url']
+        mpd = request(url, raw=True).decode('utf-8', 'replace')
+        tracks = mpdsub.text_tracks(mpd, url)
+        report.append('Manifest: %s' % url.split('?')[0])
+        report += ['Feliratsáv: %s %s %s, %d darab' % (t['lang'], t['codec'], t['label'].strip(), len(t['urls']))
+                   for t in tracks]
+        if not tracks:
+            report.append('A manifestben nincs feliratsáv.')
+            report.append(re.sub(r'\s+', ' ', mpd)[:3000])
+            return
+        fetch = lambda u: request(u, raw=True, timeout=30)
+        srt = ''
+        for t in tracks[:2]:
+            srt = mpdsub.extract(t, fetch)
+            if srt.strip():
+                lang = t['lang'][:2]
+                break
+        if not srt.strip():
+            report.append('A sávból nem jött ki szöveg.')
+            return
+        folder = xbmcvfs.translatePath(SUB_DIR)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, '%s.%s.srt' % (re.sub(r'\W', '', vid), lang))
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(srt)
+        report.append('Kész: %s (%d felirat)' % (path, srt.count('-->')))
+        announce(path, lang, show, title, *se)
+        player = xbmc.Player()
+        for _ in range(60):
+            if player.isPlayingVideo():
+                player.setSubtitles(path)
+                break
+            xbmc.sleep(500)
+    except Exception as e:
+        report.append('Hiba: %r' % e)
+        log('manifest-felirat: %r' % e, xbmc.LOGWARNING)
+    finally:
+        try:
+            with open(profile_path('utolso_felirat.txt'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(report))
+        except Exception:
+            pass
 
 
 def play_live(ch):
@@ -547,11 +600,17 @@ def play_live(ch):
 
 
 def show_debug():
+    txt = ''
+    try:
+        with open(profile_path('utolso_felirat.txt'), encoding='utf-8') as f:
+            txt = '== FELIRAT ==\n' + f.read() + '\n\n'
+    except Exception:
+        pass
     try:
         with open(profile_path('utolso_mediainfo.json'), encoding='utf-8') as f:
-            txt = f.read()
+            txt += '== MEDIAINFO ==\n' + f.read()
     except Exception:
-        txt = 'Még nem indítottál videót.'
+        txt = txt or 'Még nem indítottál videót.'
     xbmcgui.Dialog().textviewer('TF1+ – az utolsó lejátszás adatai', txt[:60000])
 
 

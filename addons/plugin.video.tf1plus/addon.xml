@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.tf1plus" name="TF1+ (francia)" version="1.0.0" provider-name="Tamas">
+<addon id="plugin.video.tf1plus" name="TF1+ (francia)" version="1.0.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
@@ -12,7 +12,7 @@
     <description lang="hu_HU">A TF1+ archívuma csatornánként és kategóriánként, évadokkal, kereséssel (előzményekkel), élő adások. TF1+ fiók (e-mail + jelszó) és francia VPN kell. Ha a műsorhoz van francia felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. Az API-k leírása a Catch-up TV &amp; More (GPL) TF1+ moduljából származik.</description>
     <summary lang="en_GB">TF1+ live and replay with French subtitles</summary>
     <description lang="en_GB">TF1+ (TF1, TMC, TFX, TF1 Séries Films, LCI) live and replay. Requires a TF1+ account and a French IP.</description>
-    <news>1.0.0: első kiadás.</news>
+    <news>1.0.1: a felirat a DASH-manifest feliratsávjából is (WebVTT / TTML, darabolt is); a bélyegkép-sáv (storyboard) nem számít feliratnak; a hibakereső a feliratkeresést is mutatja. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
     <assets>
