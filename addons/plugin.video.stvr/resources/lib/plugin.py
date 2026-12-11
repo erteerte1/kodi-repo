@@ -146,13 +146,20 @@ def store(key, items):
 
 
 def cat_letter(job):
-    """Egy kategória egy betűje: [{id, name, img, cat}]."""
-    cat, letter = job
-    key = '%s_%s' % (SLUG[cat], letter)
+    """Egy kategória egy betűje: [{id, name, img, cat}]. job = (kategória, betű[, tartalomszűrő]);
+    betű None = a szűrt lista első oldala; tartalomszűrő: 'kids' (Pre deti) vagy 'eu' (Európska tvorba)."""
+    cat, letter = job[0], job[1]
+    content = job[2] if len(job) > 2 else ''
+    key = '%s_%s%s' % (SLUG[cat], letter or 'osszes', '_' + content if content else '')
     items = cached(key)
     if items is not None:
         return items
-    page = http('%s/televizia/archiv/%s?l=%s' % (BASE, SLUG[cat], letter))
+    q = []
+    if letter:
+        q.append('l=%s' % letter)
+    if content:
+        q.append('content=%s' % content)
+    page = http('%s/televizia/archiv/%s?%s' % (BASE, SLUG[cat], '&'.join(q)))
     items, seen = [], set()
     for sid, name, img in _ITEM_RX.findall(page):
         if sid not in seen:
@@ -202,7 +209,8 @@ def add_series(it, show_cat=False):
 def root():
     add_item('[B]Élő adás[/B]', url_for(m='live'), 'Jednotka, Dvojka, :24, Šport, Trojka, NR SR')
     add_item('[B]Magyar nyelvű adások[/B]', url_for(m='hungarian'), 'Hírek, Csak hogy tudd')
-    add_item('[B]Kategóriák[/B]', url_for(m='cats'), 'Filmek, sorozatok, dokumentumfilmek, sport…')
+    add_item('[B]Gyerekműsorok[/B]', url_for(m='kids'), 'Mesék, gyereksorozatok, gyerekfilmek (Pre deti)')
+    add_item('[B]Kategóriák[/B]', url_for(m='cats'), 'Filmek, sorozatok, gyerekműsorok, európai alkotások, sport…')
     add_item('[B]Betűrendben[/B]', url_for(m='letters'), 'Az archívum összes műsora A–Z')
     add_item('[B]Keresés[/B]', url_for(m='search'), 'Műsor keresése név szerint, a korábbi keresésekkel')
     busy = xbmcgui.Window(10000).getProperty('stvr.download.busy')
@@ -237,21 +245,59 @@ def hungarian():
     end('files')
 
 
-def cats_menu():
+CONTENT_HU = {'kids': 'gyerekműsorok', 'eu': 'európai alkotások'}
+KIDS_CATS = ['Seriály', 'Filmy', 'Vzdelávanie', 'Dokument', 'Publicistika', 'Zábava', 'Hudba', 'Umenie',
+             'Náboženstvo', 'Šport', 'Spravodajstvo']
+
+
+def cats_menu(content=''):
+    if not content:
+        add_item('[B]Gyerekműsorok (Pre deti)[/B]', url_for(m='kids'), 'Mesék, gyereksorozatok, gyerekfilmek, ismeretterjesztés')
+        add_item('[B]Európai alkotások (Európska tvorba)[/B]', url_for(m='cats', x='eu'),
+                 'Az európai gyártású műsorok kategóriánként')
     for cat in CATEGORIES:
-        add_item(CAT_HU[cat], url_for(m='cat', c=cat), cat)
+        add_item(CAT_HU[cat], url_for(m='cat', c=cat, x=content), cat)
     end('files')
 
 
-def cat_menu(cat):
-    add_item('[B]Mind (A–Z)[/B]', url_for(m='cat_all', c=cat), 'A kategória összes műsora (első alkalommal lassabb)')
+def cat_menu(cat, content=''):
+    add_item('[B]Mind (A–Z)[/B]', url_for(m='cat_all', c=cat, x=content),
+             'A kategória összes műsora (első alkalommal lassabb)')
     for l in LETTERS:
-        add_item('0–9' if l == '9' else l.upper(), url_for(m='cat_letter', c=cat, l=l))
+        add_item('0–9' if l == '9' else l.upper(), url_for(m='cat_letter', c=cat, l=l, x=content))
     end('files')
 
 
-def cat_list(cat, letter=None):
-    jobs = [(cat, letter)] if letter else [(cat, l) for l in LETTERS]
+def kids_list():
+    """Az összes gyerekműsor: kategóriánként a szűrt lista, a teli (20-as) oldalaknál betűnként is."""
+    first = collect_raw([(c, None, 'kids') for c in KIDS_CATS])
+    full = [c for c in KIDS_CATS if len(first.get((c, None, 'kids')) or []) >= 20]
+    more = collect_raw([(c, l, 'kids') for c in full for l in LETTERS]) if full else {}
+    out, seen = [], set()
+    for res in (first, more):
+        for its in res.values():
+            for it in its or []:
+                if it['id'] not in seen:
+                    seen.add(it['id'])
+                    out.append(it)
+    for it in sorted(out, key=lambda i: norm(i['name'])):
+        add_series(it, show_cat=True)
+    if not out:
+        add_item(grey('Most nem találok gyerekműsort'), url_for(m='noop'), folder=False)
+    end('tvshows')
+
+
+def collect_raw(jobs):
+    prog = xbmcgui.DialogProgressBG()
+    prog.create('STVR', 'Műsorlista betöltése…')
+    try:
+        return parallel(cat_letter, jobs)
+    finally:
+        prog.close()
+
+
+def cat_list(cat, letter=None, content=''):
+    jobs = [(cat, letter, content)] if letter else [(cat, l, content) for l in LETTERS]
     items = collect(jobs)
     for it in items:
         add_series(it)
@@ -484,13 +530,15 @@ def run(argv):
         elif m == 'hungarian':
             hungarian()
         elif m == 'cats':
-            cats_menu()
+            cats_menu(p.get('x', ''))
+        elif m == 'kids':
+            kids_list()
         elif m == 'cat':
-            cat_menu(p['c'])
+            cat_menu(p['c'], p.get('x', ''))
         elif m == 'cat_all':
-            cat_list(p['c'])
+            cat_list(p['c'], None, p.get('x', ''))
         elif m == 'cat_letter':
-            cat_list(p['c'], p['l'])
+            cat_list(p['c'], p['l'], p.get('x', ''))
         elif m == 'letters':
             letters_menu()
         elif m == 'letter':
