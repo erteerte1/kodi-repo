@@ -763,6 +763,9 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
+        if player is not None and (state['token'] != token or not player.isPlayingVideo()):
+            log('a fordítás kész, de közben másik lejátszás indult, ezért nem töltöm be (token %s/%s)'
+                % (token, state['token']))
         if player is not None and state['token'] == token and player.isPlayingVideo():
             final = saved
             if not final:
@@ -943,6 +946,16 @@ class Player(xbmc.Player):
         self.state = {'token': 0}
 
     def onAVStarted(self):
+        try:
+            playing = self.getPlayingFile()
+        except Exception:
+            playing = ''
+        if playing and playing == self.state.get('file'):
+            # ugyanaz a videó jelezte újra az indulást (DASH-időszakváltás, reklámblokk, sávváltás):
+            # nem új lejátszás, a futó fordítás és a betöltött felirat maradjon érvényes
+            log('ugyanaz a videó indult újra, nem kezdem elölről')
+            return
+        self.state['file'] = playing
         self.state['token'] += 1
         tok = self.state['token']
         if not self.isPlayingVideo():
@@ -968,9 +981,11 @@ class Player(xbmc.Player):
 
     def onPlayBackStopped(self):
         self.state['token'] += 1
+        self.state['file'] = None
 
     def onPlayBackEnded(self):
         self.state['token'] += 1
+        self.state['file'] = None
 
 
 def run():
