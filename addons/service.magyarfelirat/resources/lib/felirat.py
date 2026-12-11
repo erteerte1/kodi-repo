@@ -154,8 +154,21 @@ def all_series_dirs(sub_roots):
     return series
 
 
-def match_series(series, titles):
-    """A lejátszott műsor címei alapján a legjobban illő sorozatmappá(k)."""
+def match_series(series, titles, strong=None):
+    """A lejátszott műsor címei alapján a legjobban illő sorozatmappá(k). A gyenge címek
+    (mappanév, fájlnév, menüpontok) csak pontos egyezéssel számítanak, részegyezéssel nem."""
+    if strong is not None:
+        nstrong = {norm(t) for t in strong if norm(t)}
+        exact_only = {norm(t) for t in titles if norm(t)} - nstrong
+        best, best_score = [], 0
+        for name, paths in series.items():
+            n = norm(name)
+            if len(n) >= 2 and n in exact_only:
+                if 300 > best_score:
+                    best, best_score = list(paths), 300
+                elif best_score == 300:
+                    best += paths
+        return match_series(series, list(nstrong)) or best
     ntitles = [norm(t) for t in titles if norm(t)]
     best, best_score = [], 0
     for name, paths in series.items():
@@ -166,9 +179,9 @@ def match_series(series, titles):
         for t in ntitles:
             if t == n:
                 score = max(score, 300)
-            elif len(n) >= 3 and n in t:
+            elif len(n) >= 5 and n in t and len(n) >= 0.4 * len(t):
                 score = max(score, 200 + len(n))      # hosszabb egyezés erősebb
-            elif len(t) >= 4 and t in n:
+            elif len(t) >= 5 and t in n and len(t) >= 0.5 * len(n):
                 score = max(score, 100 + len(t))
             elif len(n) >= 8 and len(t) >= 8 and \
                     difflib.SequenceMatcher(None, n, t).ratio() >= 0.9:
@@ -419,7 +432,8 @@ def get_play_info(player):
             if m:
                 season = int(m.group(1))
                 break
-    return {'show': show, 'title': title, 'titles': titles,
+    strong = [t for t in [show, title, orig, lab('Player.Title'), it.get('show', '')] if t]
+    return {'show': show, 'title': title, 'titles': titles, 'strong': strong,
             'season': season, 'episode': episode}
 
 
@@ -445,6 +459,7 @@ def fill_from_plugin(info, token, state):
             info['show'] = info['show'] or prop['series']
             if prop['series'] not in info['titles']:
                 info['titles'].insert(0, prop['series'])
+            info.setdefault('strong', []).insert(0, prop['series'])
         if info['episode'] is None and prop.get('episode'):
             info['episode'] = int(prop['episode'])
         if info['season'] is None and prop.get('season') is not None:
@@ -504,6 +519,17 @@ def apply_subtitle(player, src, token, state):
         player.showSubtitles(True)
 
 
+NO_SUB_ADDONS = ('plugin.video.balaton',)
+
+
+def skip_source():
+    it = fresh_item()
+    p = ' '.join([xbmc.getInfoLabel('Player.Filenameandpath') or '', it.get('path', '') or '',
+                  it.get('container', '') or ''])
+    p = p.lower()
+    return any(a in p for a in NO_SUB_ADDONS) or 'idokep.hu' in p
+
+
 def handle(player, token, state):
     a = addon()
     try:
@@ -514,6 +540,9 @@ def handle(player, token, state):
     if state['token'] != token or not player.isPlayingVideo():
         return
     debug = sbool(a, 'debug')
+    if skip_source():
+        log('kihagyva (webkamera / felirat nélküli forrás)')
+        return
     info = get_play_info(player)
     fill_from_plugin(info, token, state)
     log('lejátszás: %r' % info)
@@ -530,12 +559,12 @@ def handle(player, token, state):
         if debug:
             notify('Nem találok „%s” mappát egyik meghajtón sem' % (a.getSetting('folder_name') or 'Felirat'), 6000)
     series = all_series_dirs(roots) if roots else {}
-    paths = match_series(series, info['titles'])
+    paths = match_series(series, info['titles'], info.get('strong'))
     se_txt = 'S%sE%s' % (info['season'] if info['season'] is not None else '?',
                          info['episode'] if info['episode'] is not None else '?')
 
     if info['episode'] is None and roots:
-        film = find_film_subtitle(roots, info['titles'])
+        film = find_film_subtitle(roots, info['titles'], info.get('strong'))
         if film:
             log('film felirat: %s' % film)
             apply_subtitle(player, film, token, state)
@@ -829,16 +858,31 @@ def prefetch_next(a, it, roots):
         notify('A következő rész magyar felirata is elkészült', 4000)
 
 
-def find_film_subtitle(roots, titles):
-    wanted = [norm(t) for t in titles if len(norm(t)) >= 3]
+def _film_stem(f):
+    stem = os.path.splitext(f)[0]
+    stem = re.sub(r'\.gepi$', '', stem, flags=re.I)
+    return norm(stem)
+
+
+def find_film_subtitle(roots, titles, strong=None):
+    """Filmfelirat a Felirat/Filmek mappából: pontos címegyezés, vagy a fő címek (nem mappa- és
+    fájlnevek) hosszú, majdnem teljes részegyezése."""
+    exact = {norm(t) for t in titles if len(norm(t)) >= 3}
+    main = [norm(t) for t in (strong if strong is not None else titles) if len(norm(t)) >= 8]
     for r in roots:
         d = join(r, FILM_DIR, True)
         for f in listdir(d)[1]:
             if not f.lower().endswith(SUB_EXT):
                 continue
-            stem = norm(os.path.splitext(f)[0])
-            if stem and any(stem == w or (len(stem) >= 6 and (stem in w or w in stem)) for w in wanted):
+            stem = _film_stem(f)
+            if not stem:
+                continue
+            if stem in exact:
                 return join(d, f)
+            for w in main:
+                short, long_ = sorted((stem, w), key=len)
+                if len(short) >= 8 and short in long_ and len(short) >= 0.75 * len(long_):
+                    return join(d, f)
     return None
 
 
@@ -876,7 +920,7 @@ def watch_downloads(player, token, state, started):
         title = info['title'] or xbmc.getInfoLabel('Player.Title') or os.path.splitext(d['name'])[0]
         if info['episode']:
             series = all_series_dirs(roots) if roots else {}
-            paths = match_series(series, info['titles'])
+            paths = match_series(series, info['titles'], info.get('strong'))
             src = {'cues': cues, 'lang': d['lang'], 'series': info['show'] or (info['titles'] or [title])[0],
                    'season': info['season'], 'episode': info['episode'], 'title': title}
         else:
