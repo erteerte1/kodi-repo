@@ -202,3 +202,11 @@ msgstr "Player.pl (lengyel TVN)"
 msgctxt "#32055"
 msgid "Player.pl: start with"
 msgstr "Player.pl-nél kezdje ezzel"
+
+msgctxt "#32056"
+msgid "france.tv (French public TV)"
+msgstr "france.tv (francia közmédia)"
+
+msgctxt "#32057"
+msgid "france.tv: start with"
+msgstr "france.tv-nél kezdje ezzel"

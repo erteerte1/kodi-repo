@@ -202,3 +202,11 @@ msgstr ""
 msgctxt "#32055"
 msgid "Player.pl: start with"
 msgstr ""
+
+msgctxt "#32056"
+msgid "france.tv (French public TV)"
+msgstr ""
+
+msgctxt "#32057"
+msgid "france.tv: start with"
+msgstr ""

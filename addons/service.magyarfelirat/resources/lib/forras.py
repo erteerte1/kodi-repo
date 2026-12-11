@@ -22,7 +22,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if prop:
         addon = prop.get('addon', '')
@@ -36,6 +36,8 @@ def source_kind(it_path, prop):
             return 'tvp'
         if 'plugin.video.playerplhu' in addon:
             return 'playerpl'
+        if 'plugin.video.francetvhu' in addon:
+            return 'francetv'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -52,6 +54,8 @@ def source_kind(it_path, prop):
         return 'tvp'
     if 'plugin.video.playerplhu' in p:
         return 'playerpl'
+    if 'plugin.video.francetvhu' in p:
+        return 'francetv'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
