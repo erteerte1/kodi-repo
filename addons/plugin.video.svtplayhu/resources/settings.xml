@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Lejátszás">
+    <setting id="quality" type="enum" label="Képformátum" values="AVC (H.264) – minden dobozon megy|HEVC (H.265) – jobb kép, ha a doboz bírja" default="0"/>
+    <setting id="subs" type="bool" label="Svéd felirat betöltése (a magyar fordításhoz kell)" default="true"/>
+    <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.svtplayhu/?m=debug)"/>
+  </category>
+</settings>

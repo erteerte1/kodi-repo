@@ -218,3 +218,11 @@ msgstr ""
 msgctxt "#32059"
 msgid "DR TV: start with"
 msgstr ""
+
+msgctxt "#32060"
+msgid "SVT Play (Swedish public TV)"
+msgstr ""
+
+msgctxt "#32061"
+msgid "SVT Play: start with"
+msgstr ""
