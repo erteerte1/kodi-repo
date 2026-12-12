@@ -172,7 +172,13 @@ NS = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/sche
 def channel_videos(key):
     """A csatorna legutóbbi (legfeljebb 15) videója a hivatalos RSS-ből."""
     name, cid, _ = CH[key]
-    root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?channel_id=' + cid).encode('utf-8'))
+    try:
+        root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?channel_id=' + cid).encode('utf-8'))
+    except Exception as e:
+        import ytpage                                  # a YouTube RSS időnként nem válaszol (503)
+        xbmc.log('[plugin.video.cath] RSS nem elérhető (%r), a weboldalból olvasom' % e, xbmc.LOGWARNING)
+        return [{'id': v['vid'], 'title': v['title'], 'channel': name, 'key': key, 'date': v['date'], 'ts': v['ts'],
+                 'thumb': v['thumb'], 'plot': ''} for v in ytpage.videos(http, channel_id=cid)]
     out, seen = [], set()
     for e in root_el.findall('a:entry', NS):
         vid = e.findtext('yt:videoId', '', NS)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.cath" name="Cath" version="1.0.0" provider-name="Tamas">
+<addon id="plugin.video.cath" name="Cath" version="1.0.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="plugin.video.youtube" optional="true"/>
@@ -12,7 +12,7 @@
     <description lang="hu_HU">XIV. Leó pápa Angelusa, általános kihallgatásai, miséi és útjai a Vatican News német, angol és olasz csatornáiról, az EWTN-ről és a K-TV-ről; „Most élő és hamarosan” lista; az EWTN Magyarország élő adása; magyar templomok és kegyhelyek miseközvetítései; Magyar Katolikus Rádió, Mária Rádió, Vatikáni Rádió. Csak hivatalos források.</description>
     <summary lang="en_GB">Catholic portals in one place: the Pope, live broadcasts, Holy Masses, radio</summary>
     <description lang="en_GB">Official sources only: Vatican News, EWTN, K-TV, DOMRADIO, TV2000, Hungarian churches, Catholic radio.</description>
-    <news>1.0.0: első kiadás.</news>
+    <news>1.0.1: ha a YouTube RSS nem válaszol (503), a csatorna weboldaláról tölti be a videókat. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>

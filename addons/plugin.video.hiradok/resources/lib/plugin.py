@@ -499,7 +499,12 @@ def yt_entries(playlist_id, query=None):
     ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015',
           'media': 'http://search.yahoo.com/mrss/'}
     query = query or 'playlist_id=' + playlist_id
-    root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?' + query).encode('utf-8'))
+    try:
+        root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?' + query).encode('utf-8'))
+    except Exception as e:
+        # a YouTube RSS-szolgáltatása időnként leáll (HTTP 503/404): ilyenkor a csatorna- vagy listaoldalból
+        xbmc.log('[plugin.video.hiradok] RSS nem elérhető (%r), a weboldalból olvasom' % e, xbmc.LOGWARNING)
+        return page_entries(query)
     out = []
     for e in root_el.findall('a:entry', ns):
         vid = e.findtext('yt:videoId', '', ns)
@@ -513,6 +518,72 @@ def yt_entries(playlist_id, query=None):
         out.append({'title': e.findtext('a:title', '', ns), 'date': (e.findtext('a:published', '', ns) or '')[:10],
                     'vid': vid, 'ts': e.findtext('a:published', '', ns) or '',
                     'thumb': thumb.get('url') if thumb is not None else None,
+                    'url': 'plugin://%s/play/?video_id=%s' % (YT, vid)})
+    return out
+
+
+REL_RX = [(re.compile(r'(\d+)\s*(?:second|másodperc)', re.I), 1),
+          (re.compile(r'(\d+)\s*(?:minute|perc)', re.I), 60),
+          (re.compile(r'(\d+)\s*(?:hour|órá|óra)', re.I), 3600),
+          (re.compile(r'(\d+)\s*(?:day|nap)', re.I), 86400),
+          (re.compile(r'(\d+)\s*(?:week|hét|het)', re.I), 7 * 86400),
+          (re.compile(r'(\d+)\s*(?:month|hónap)', re.I), 30 * 86400),
+          (re.compile(r'(\d+)\s*(?:year|év)', re.I), 365 * 86400)]
+
+
+def _rel_ts(text):
+    """„3 hours ago”, „20 órával ezelőtt”, „2 napja” -> közelítő ISO-időpont (a rendezéshez és az ÚJ jelzéshez)."""
+    for rx, mult in REL_RX:
+        m = rx.search(text or '')
+        if m:
+            return time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime(time.time() - int(m.group(1)) * mult))
+    return ''
+
+
+def page_entries(query):
+    """Pótlás az RSS helyett: a csatorna „Videók” lapja vagy a lejátszási lista oldala (ytInitialData)."""
+    if query.startswith('channel_id='):
+        path = '/channel/%s/videos' % query.split('=', 1)[1]
+    else:
+        path = '/playlist?list=%s' % query.split('=', 1)[1]
+    page = http('https://www.youtube.com' + path, YT_HEADERS, timeout=20)
+    m = re.search(r'var ytInitialData = (\{.*?\});</script>', page, re.S)
+    if not m:
+        raise RuntimeError('a YouTube most nem elérhető')
+    data = json.loads(m.group(1))
+    lockups = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            lv = o.get('lockupViewModel')
+            if isinstance(lv, dict) and lv.get('contentId'):
+                lockups.append(lv)
+                return
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(data)
+    out, seen = [], set()
+    for lv in lockups:
+        vid = lv['contentId']
+        if len(vid) != 11 or vid in seen:
+            continue
+        seen.add(vid)
+        raw = json.dumps(lv, ensure_ascii=False)
+        if '/shorts/' in raw:
+            continue
+        title = (((lv.get('metadata') or {}).get('lockupMetadataViewModel') or {}).get('title') or {}).get('content', '')
+        parts = re.findall(r'"metadataParts": \[(.*?)\]', raw)
+        meta = ' | '.join(' | '.join(re.findall(r'"content": "([^"]+)"', p)) for p in parts)
+        badge = re.search(r'"thumbnailBadgeViewModel": \{[^{}]*?"text": "([^"]+)"', raw)
+        badge = badge.group(1) if badge else ''
+        if not re.search(r'\d+:\d\d', badge):
+            continue                                   # élő vagy meghirdetett: azokat a közvetítések lap adja
+        ts = _rel_ts(meta)
+        out.append({'title': title, 'date': ts[:10], 'vid': vid, 'ts': ts, 'duration': _dur(badge),
+                    'thumb': 'https://i.ytimg.com/vi/%s/hqdefault.jpg' % vid,
                     'url': 'plugin://%s/play/?video_id=%s' % (YT, vid)})
     return out
 

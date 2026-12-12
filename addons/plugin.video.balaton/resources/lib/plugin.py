@@ -277,7 +277,12 @@ NS = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/sche
 
 
 def yt_feed(cid):
-    root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?channel_id=' + cid).encode('utf-8'))
+    try:
+        root_el = ET.fromstring(http('https://www.youtube.com/feeds/videos.xml?channel_id=' + cid).encode('utf-8'))
+    except Exception as e:
+        import ytpage                                  # a YouTube RSS időnként nem válaszol (503)
+        xbmc.log('[plugin.video.balaton] RSS nem elérhető (%r), a weboldalból olvasom' % e, xbmc.LOGWARNING)
+        return [dict(v, plot='') for v in ytpage.videos(http, channel_id=cid)]
     out = []
     for e in root_el.findall('a:entry', NS):
         link = e.find('a:link', NS)
