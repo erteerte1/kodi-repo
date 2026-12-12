@@ -93,6 +93,7 @@ def clean(text):
 # de a kapcsolat nem böngészőé (SSL: UNEXPECTED_EOF). Ezért több fejléc-változatot is kipróbálunk,
 # és az elsőként beváltat megjegyezzük.
 HEADER_SETS = [
+    None,                                                    # requests modul (mint a régi kiegészítő)
     {'User-Agent': 'python-requests/2.31.0', 'Accept': '*/*'},
     {'User-Agent': 'Kodi/21 SVT Play', 'Accept': 'application/json'},
     {'User-Agent': UA, 'Accept': 'application/json, */*', 'Origin': 'https://www.svtplay.se',
@@ -101,7 +102,22 @@ HEADER_SETS = [
 _good = [0]
 
 
+def _open_requests(url, data, timeout):
+    """Pontosan úgy kér, mint a régi SVT Play kiegészítő (requests modul, alapfejlécekkel) –
+    a dobozon ez bizonyítottan eléri a katalógust."""
+    import requests
+    if data is not None:
+        r = requests.post(url, data=data, headers={'Content-Type': 'application/json'}, timeout=timeout)
+    else:
+        r = requests.get(url, timeout=timeout)
+    if r.status_code >= 400:
+        raise urllib.error.HTTPError(url, r.status_code, r.reason, r.headers, None)
+    return r.content
+
+
 def _open(url, data, headers, timeout):
+    if headers is None:
+        return _open_requests(url, data, timeout)
     h = dict(headers)
     h['Accept-Encoding'] = 'gzip'                            # a nagy katalógusoldalak így tizedakkorák
     if data is not None:
