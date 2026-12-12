@@ -89,23 +89,55 @@ def clean(text):
 
 
 # ---------------------------------------------------------------- hálózat
-def request(url, data=None, timeout=30, raw=False):
-    h = {'User-Agent': UA, 'Accept': 'application/json, */*', 'Accept-Encoding': 'gzip',
-         'Origin': 'https://www.svtplay.se', 'Referer': 'https://www.svtplay.se/'}
+# Az SVT egyes szerverei (a katalógus) bontják a kapcsolatot, ha a fejléc böngészőnek mondja magát,
+# de a kapcsolat nem böngészőé (SSL: UNEXPECTED_EOF). Ezért több fejléc-változatot is kipróbálunk,
+# és az elsőként beváltat megjegyezzük.
+HEADER_SETS = [
+    {'User-Agent': 'python-requests/2.31.0', 'Accept': '*/*'},
+    {'User-Agent': 'Kodi/21 SVT Play', 'Accept': 'application/json'},
+    {'User-Agent': UA, 'Accept': 'application/json, */*', 'Origin': 'https://www.svtplay.se',
+     'Referer': 'https://www.svtplay.se/'},
+]
+_good = [0]
+
+
+def _open(url, data, headers, timeout):
+    h = dict(headers)
+    h['Accept-Encoding'] = 'gzip'                            # a nagy katalógusoldalak így tizedakkorák
     if data is not None:
-        data = json.dumps(data).encode('utf-8')
         h['Content-Type'] = 'application/json'
     req = urllib.request.Request(url, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read()
-            if r.headers.get('Content-Encoding', '').lower() == 'gzip':
-                import gzip
-                body = gzip.decompress(body)
-    except urllib.error.HTTPError as e:
-        if raw:
-            raise
-        raise RuntimeError('az SVT hibát adott (HTTP %s)' % e.code)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        body = r.read()
+        if r.headers.get('Content-Encoding', '').lower() == 'gzip':
+            import gzip
+            body = gzip.decompress(body)
+        return body
+
+
+def request(url, data=None, timeout=30, raw=False):
+    if data is not None:
+        data = json.dumps(data).encode('utf-8')
+    order = [_good[0]] + [i for i in range(len(HEADER_SETS)) if i != _good[0]]
+    last = None
+    for attempt, i in enumerate(order + [order[0]]):        # a végén még egyszer az elsővel, kis szünet után
+        if attempt == len(order):
+            xbmc.sleep(1500)
+        try:
+            body = _open(url, data, HEADER_SETS[i], timeout)
+            _good[0] = i
+            break
+        except urllib.error.HTTPError as e:
+            if raw:
+                raise
+            if e.code in (403, 451):
+                raise RuntimeError('az SVT elutasította a kérést (HTTP %s) – svéd VPN kell?' % e.code)
+            last = RuntimeError('az SVT hibát adott (HTTP %s)' % e.code)
+        except Exception as e:                               # SSL-hiba, kapcsolatbontás, időtúllépés
+            log('kérés %s (fejléc %d): %r' % (url[:80], i, e), xbmc.LOGWARNING)
+            last = e
+    else:
+        raise RuntimeError('nem sikerült elérni az SVT-t (%s)' % str(last)[:80])
     if raw:
         return body
     return json.loads(body.decode('utf-8', 'replace'))
