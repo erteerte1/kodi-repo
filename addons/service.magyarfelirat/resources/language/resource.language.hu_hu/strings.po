@@ -210,3 +210,11 @@ msgstr "france.tv (francia közmédia)"
 msgctxt "#32057"
 msgid "france.tv: start with"
 msgstr "france.tv-nél kezdje ezzel"
+
+msgctxt "#32058"
+msgid "DR TV (Danish public TV)"
+msgstr "DR TV (dán közmédia)"
+
+msgctxt "#32059"
+msgid "DR TV: start with"
+msgstr "DR TV-nél kezdje ezzel"

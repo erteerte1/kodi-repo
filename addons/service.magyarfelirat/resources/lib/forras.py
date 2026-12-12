@@ -22,8 +22,10 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
+    if is_dr(p):
+        return 'dr'
     if prop:
         addon = prop.get('addon', '')
         if 'videomediaset' in addon:
@@ -326,6 +328,12 @@ def srgssr_source(it_path):
 
 def get_source(it, prop, since=0):
     """Az aktuális részhez tartozó idegen nyelvű felirat: dict(cues, lang, series, season, episode)."""
+    if is_dr(it.get('path', '') + ' ' + xbmc.getInfoLabel('Player.Filenameandpath')):
+        try:
+            return dr_source(since)
+        except Exception as e:
+            log('DR felirat hiba: %r' % e)
+            return None
     if prop and prop.get('path'):
         try:
             f = xbmcvfs.File(prop['path'])
@@ -356,6 +364,65 @@ def get_source(it, prop, since=0):
             return rai_episode(params['path_id'])
         except Exception as e:
             log('RaiPlay adatok hiba: %r' % e)
+    return None
+
+
+# ---------------------------------------------------------------- DR TV (dán közmédia)
+DR_ADDON = 'plugin.video.drnu'
+
+
+def is_dr(text):
+    t = (text or '') + ' ' + (xbmc.getInfoLabel('Container.FolderPath') or '')
+    return DR_ADDON in t
+
+
+def dr_files(since):
+    """A DR TV kiegészítő a lejátszás előtt a profilmappájába menti a dán feliratot
+    ('Danish (file).da.srt', idegen nyelvű beszédhez 'Foreign language text (file).da.srt').
+    Mindig ugyanaz a név, ezért csak az ennél a lejátszásnál frissen írt fájl számít."""
+    folder = xbmcvfs.translatePath('special://profile/addon_data/%s/' % DR_ADDON)
+    try:
+        names = [n for n in os.listdir(folder) if n.lower().endswith('.srt')]
+    except OSError:
+        return []
+    full = foreign = ''
+    try:
+        import xbmcaddon
+        dr = xbmcaddon.Addon(DR_ADDON)
+        full, foreign = dr.getLocalizedString(30050), dr.getLocalizedString(30051)
+    except Exception:
+        pass
+    out = []
+    for n in names:
+        p = os.path.join(folder, n)
+        try:
+            mt = os.path.getmtime(p)
+        except OSError:
+            continue
+        if mt < since - 5:
+            continue
+        low = n.lower()
+        if foreign and n.startswith(foreign) or 'foreign' in low or 'fremmed' in low:
+            rank = 1                      # csak az idegen nyelvű részek dán fordítása
+        else:
+            rank = 0                      # teljes dán felirat
+        out.append((rank, -mt, p))
+    return [p for _, _, p in sorted(out)]
+
+
+def dr_source(since):
+    files = []
+    for _ in range(20):                   # a kiegészítő a lejátszás indításakor írja ki
+        files = dr_files(since)
+        if files:
+            break
+        xbmc.sleep(500)
+    for p in files:
+        with open(p, 'rb') as fh:
+            cues = forditas.parse_subs(forditas.decode(fh.read()))
+        if cues:
+            log('DR felirat: %s (%d sor)' % (p, len(cues)))
+            return {'cues': cues, 'lang': 'da', 'kind': 'dr'}
     return None
 
 

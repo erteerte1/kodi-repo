@@ -210,3 +210,11 @@ msgstr ""
 msgctxt "#32057"
 msgid "france.tv: start with"
 msgstr ""
+
+msgctxt "#32058"
+msgid "DR TV (Danish public TV)"
+msgstr ""
+
+msgctxt "#32059"
+msgid "DR TV: start with"
+msgstr ""

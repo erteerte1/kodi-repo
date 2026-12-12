@@ -676,7 +676,8 @@ def translation_enabled(a, kind):
             'srgssr': sbool(a, 'tr_srgssr', True) and srg_enabled(a),
             'tvp': sbool(a, 'tr_tvp', True),
             'playerpl': sbool(a, 'tr_playerpl', True),
-            'francetv': sbool(a, 'tr_francetv', True)}.get(kind, False)
+            'francetv': sbool(a, 'tr_francetv', True),
+            'dr': sbool(a, 'tr_dr', True)}.get(kind, False)
 
 
 def srg_enabled(a):
@@ -723,6 +724,8 @@ def google_first(a, src):
         return (a.getSetting('playerpl_engine') or '0') == '1'
     if src.get('kind') == 'francetv':
         return (a.getSetting('francetv_engine') or '0') == '1'
+    if src.get('kind') == 'dr':
+        return (a.getSetting('dr_engine') or '0') == '1'
     return False
 
 
