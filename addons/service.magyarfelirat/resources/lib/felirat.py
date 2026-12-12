@@ -45,6 +45,13 @@ def norm(s):
     return re.sub(r'[^a-z0-9]', '', s.lower())
 
 
+def words(s):
+    """Kisbetűs, ékezet nélküli szavak: 'Viola come il mare' -> ['viola', 'come', 'il', 'mare']."""
+    s = unicodedata.normalize('NFKD', s or '')
+    s = ''.join(c for c in s if not unicodedata.combining(c))
+    return re.findall(r'[a-z0-9]+', s.lower())
+
+
 def join(base, name, is_dir=False):
     sep = '\\' if ('\\' in base and '/' not in base) else '/'
     p = base.rstrip('/\\') + sep + name
@@ -168,8 +175,9 @@ def match_series(series, titles, strong=None):
                     best, best_score = list(paths), 300
                 elif best_score == 300:
                     best += paths
-        return match_series(series, list(nstrong)) or best
+        return match_series(series, [t for t in strong if norm(t)]) or best
     ntitles = [norm(t) for t in titles if norm(t)]
+    wtitles = [words(t) for t in titles if norm(t)]
     best, best_score = [], 0
     for name, paths in series.items():
         n = norm(name)
@@ -186,6 +194,9 @@ def match_series(series, titles, strong=None):
             elif len(n) >= 8 and len(t) >= 8 and \
                     difflib.SequenceMatcher(None, n, t).ratio() >= 0.9:
                 score = max(score, 90)                # elírás: 'dell'aqua' ~ 'dell'acqua'
+        wn = words(name)
+        if len(n) >= 4 and wn and any(wt[:len(wn)] == wn and len(wt) > len(wn) for wt in wtitles):
+            score = max(score, 150 + len(n))          # a mappa a cím eleje: 'Viola' ~ 'Viola come il mare'
         if score > best_score:
             best, best_score = list(paths), score
         elif score and score == best_score:
