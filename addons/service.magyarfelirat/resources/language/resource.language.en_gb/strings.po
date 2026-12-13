@@ -226,3 +226,11 @@ msgstr ""
 msgctxt "#32061"
 msgid "SVT Play: start with"
 msgstr ""
+
+msgctxt "#32062"
+msgid "RÚV (Icelandic public TV)"
+msgstr ""
+
+msgctxt "#32063"
+msgid "RÚV: start with"
+msgstr ""

@@ -226,3 +226,11 @@ msgstr "SVT Play (svéd közmédia)"
 msgctxt "#32061"
 msgid "SVT Play: start with"
 msgstr "SVT Play-nél kezdje ezzel"
+
+msgctxt "#32062"
+msgid "RÚV (Icelandic public TV)"
+msgstr "RÚV (izlandi közmédia)"
+
+msgctxt "#32063"
+msgid "RÚV: start with"
+msgstr "RÚV-nál kezdje ezzel"
