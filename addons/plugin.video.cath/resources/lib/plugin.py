@@ -57,19 +57,51 @@ CH = {
     'kalocsa': ('Kalocsai főszékesegyház', 'UCs2u1USrDFU2cpxGR3YLQJg', 'Ünnepi érseki szentmisék'),
     'csiksomlyo': ('Csíksomlyói kegytemplom', 'UChrkbh0y4ut-mELoCTRPR_Q', 'Napi élő közvetítések Csíksomlyóról'),
     'kolozsvar': ('Kolozsvári ferencesek', 'UC4T35PmK5ZPK6p00K5J4ioQ', 'Szentmisék a kolozsvári ferences templomból'),
+    # Budapest
+    'ujlak': ('Újlaki Sarlós Boldogasszony plébánia (Óbuda)', 'UCNI6_xiWns_mgMGmmV-CCqQ', 'Szinte minden nap szentmise-közvetítés'),
+    'felsokrisztina': ('Felső-krisztinavárosi plébánia', 'UCTI-ZM-mMPW6Otz6EhxyOJg', 'Vasárnapi szentmisék'),
+    'szentimre': ('Budai Szent Imre plébánia (ciszterci)', 'UC875fZvRf9SsQPihFtqGy6w', 'Vasárnapi olvasmányok és prédikáció'),
+    'pasaret': ('Pasaréti ferencesek', 'UCAKMdaKRBLKWA702_QO6ORQ', 'Ünnepi közvetítések a pasaréti templomból'),
+    'jezsuita': ('Jézus Szíve jezsuita templom', 'UCxJ8LOFy9o9DjKFqhNhInDA', 'Ünnepi szentmisék, koncertek'),
+    'bazilika_en': ('Szent István-bazilika – angol nyelvű mise', 'UCSrh3vZHWhc5h3GopgFuYyA', 'Hetente angol nyelvű szentmise a Bazilikából'),
+    # vidék
+    'szeged': ('Szegedi Dóm', 'UCu4O0jWQfgCR5XDd19nR4eA', 'Napi szentmisék és roráték a Szegedi Dómból (Szeged-Belvárosi plébánia)'),
+    'miskolc': ('Miskolci görögkatolikus székesegyház', 'UC8YfPZKx5uOwY9DfNCsGNgA', 'Szent Liturgiák a miskolci székesegyházból'),
+    'eger': ('Egri Főegyházmegye – Szent István Televízió', 'UC1chrQZyNM6-LTKa8MOqgtQ', 'Érseki és ünnepi szentmisék'),
+    'szombathely': ('Szombathelyi székesegyház', 'UCqNDrODB-7O6cLkxrFCb_Mg', 'Vasárnapi szentmisék és roráték a székesegyházból'),
+    'veszprem': ('Veszprémi Érsekség', 'UCJOEimGNd0YJ24N783lD-MQ', 'Roráték és ünnepi szentmisék Veszprémből és az egyházmegyéből'),
+    'gyor': ('Győri Egyházmegye', 'UCuG68j4WUh3-kmjWM3pnRzQ', 'Ünnepi szentmisék a győri székesegyházból'),
+    'mariapocs': ('Máriapócsi kegyhely', 'UCB3HyyL5gKn804viCJIX9xQ', 'A görögkatolikus nemzeti kegyhely közvetítései'),
+    'mariabesnyo': ('Máriabesnyői kegyhely', 'UCbSeE53REO3pYRaIDmJ60ew', 'Búcsúk és ünnepi szentmisék'),
+    'nagymaros': ('Nagymarosi plébánia', 'UC7b56OIzP9yVgMJUSxSPDVw', 'Hétköznapi és vasárnapi szentmisék'),
+    'tahitotfalu': ('Szigeti plébániák (Tahitótfalu, Szigetmonostor)', 'UCHZL_r7chvHgSUwm0weRtNA', 'Vasárnapi szentmisék és roráték'),
+    'kecskemet': ('Kecskeméti piarista templom', 'UC8CBi9S7XYPjpaFfoeOGSKA', 'Ünnepi közvetítések'),
+    # határon túl
+    'nagyvarad': ('Nagyváradi székesegyház', 'UCqWmInrLOIPzzhh1CwGgJKg', 'Élő közvetítések a nagyváradi római katolikus székesegyházból'),
+    'marosvasarhely': ('Marosvásárhelyi Szent Család templom', 'UCkHSi049E-3Lc4tDJkFQOqg', 'Vasárnapi szentmisék'),
+    'gyulafehervar': ('Gyulafehérvári Érsekség', 'UCibwzHnM-7XJSnAPH-T0QnQ', 'Ünnepi szentmisék a gyulafehérvári székesegyházból'),
 }
 
 POPE_CH = ['vn_it', 'vn_de', 'vn_en', 'ewtn_hu', 'ktv', 'ewtn_it', 'ewtn_de']
 VATICAN_CH = ['vn_de', 'vn_en', 'vn_it']
 HU_CH = ['ewtn_hu', 'kurir', 'mkr', 'maria']
 FOREIGN_CH = ['ktv', 'ewtn_de', 'domradio', 'tv2000', 'ewtn_it']
-CHURCHES = ['matyas', 'zugliget', 'orszagut', 'tihany', 'pannonhalma', 'szentkut', 'varosmajor', 'pecs',
-            'kalocsa', 'csiksomlyo', 'kolozsvar']
+CHURCH_GROUPS = [
+    ('Budapest', 'bp', ['matyas', 'ujlak', 'varosmajor', 'zugliget', 'orszagut', 'pasaret', 'felsokrisztina',
+                        'szentimre', 'jezsuita', 'bazilika_en']),
+    ('Vidéki templomok és kegyhelyek', 'videk', ['szeged', 'pecs', 'szombathely', 'veszprem', 'eger', 'gyor', 'kalocsa',
+                                                 'miskolc', 'pannonhalma', 'tihany', 'szentkut', 'mariapocs',
+                                                 'mariabesnyo', 'nagymaros', 'tahitotfalu', 'kecskemet']),
+    ('Határon túl', 'hatar', ['csiksomlyo', 'kolozsvar', 'nagyvarad', 'marosvasarhely', 'gyulafehervar']),
+]
+CHURCHES = [k for _, _, ks in CHURCH_GROUPS for k in ks]
 LIVE_CH = ['vn_it', 'vn_de', 'vn_en', 'ewtn_hu', 'ewtn_it', 'ewtn_de', 'ktv', 'domradio', 'tv2000'] + CHURCHES
 
 # templomi csatornákon csak a liturgiát mutatjuk (a Pécsi Egyházmegye pl. híradót is tesz fel)
+_LIT = r'(?i)szentmise|rorát|mise\b|liturgi|vesperás|vigília|szentségimádás|búcsú|szentelés|ünnepi'
 MASS_FILTER = {'pecs': r'(?i)szentmise|rorát|mise\b|liturgi|vesperás|vigília',
-               'pannonhalma': r'(?i)szentmise|mise\b|vesperás|zsolozsma|liturgi|gyertyagyújtás|vigília'}
+               'pannonhalma': r'(?i)szentmise|mise\b|vesperás|zsolozsma|liturgi|gyertyagyújtás|vigília',
+               'eger': _LIT, 'veszprem': _LIT, 'gyor': _LIT, 'jezsuita': _LIT + r'|taizé'}
 
 PAPAL = (r'(?i)\b(pope|papa|papst|pápa|leo|leone|leó)\b|papaleone|#papa|angelus|audienc|udienza|generalaudienz|'
          r'general audience|regina c(a)?eli|urbi et orbi')
@@ -145,18 +177,20 @@ def http(url, headers=None, timeout=15):
 def parallel(func, keys):
     """func(kulcs) minden kulcsra párhuzamosan; {kulcs: eredmény} (hiba esetén kimarad)."""
     out = {}
+    gate = threading.Semaphore(8)                 # egyszerre legfeljebb 8 kérés (a YouTube ne fogja vissza)
 
     def work(k):
-        try:
-            out[k] = func(k)
-        except Exception as e:
-            log('%s: %r' % (k, e))
+        with gate:
+            try:
+                out[k] = func(k)
+            except Exception as e:
+                log('%s: %r' % (k, e))
     threads = [threading.Thread(target=work, args=(k,)) for k in keys]
     for t in threads:
         t.daemon = True
         t.start()
     for t in threads:
-        t.join(20)
+        t.join(40)
     return out
 
 
@@ -354,7 +388,8 @@ def vatican_live():
     end('videos')
 
 
-GROUPS = {'vatican': VATICAN_CH, 'hu': HU_CH, 'foreign': FOREIGN_CH, 'mass': CHURCHES}
+GROUPS = {'vatican': VATICAN_CH, 'hu': HU_CH, 'foreign': FOREIGN_CH, 'mass': []}
+GROUPS.update({g: ks for _, g, ks in CHURCH_GROUPS})
 
 
 def group_list(g):
@@ -369,6 +404,9 @@ def group_list(g):
         add_item('[B]Most élő szentmisék[/B]', url_for(m='mass_live'), 'Melyik templomból megy éppen közvetítés')
         add_item('Szentmisék az EWTN Magyarországon', url_for(m='channel', k='ewtn_hu', f='mass'),
                  'Szentmise-közvetítések az EWTN Magyarország csatornáján')
+        for name, gid, ks in CHURCH_GROUPS:
+            add_item('%s [COLOR grey](%d)[/COLOR]' % (name, len(ks)), url_for(m='list', g=gid),
+                     ', '.join(CH[k][0] for k in ks))
     for k in GROUPS[g]:
         name, _, plot = CH[k]
         add_item(name, url_for(m='channel', k=k), plot)
