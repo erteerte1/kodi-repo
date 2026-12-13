@@ -841,6 +841,33 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         IN_PROGRESS.discard(job)
 
 
+def existing_translation(src):
+    """Van-e már (saját vagy korábbi gépi) magyar felirat a forrás-kiegészítő által jelzett sorozathoz,
+    évadhoz és részhez. A lejátszó adatai (cím, rész) gyakran hiányosak; a jelzés viszont pontos, és a
+    gépi fordítást is ezek alapján mentjük, ezért ugyanígy keressük vissza."""
+    import forras
+    a = addon()
+    custom = [a.getSetting('custom%d' % i) for i in (1, 2, 3)]
+    roots = find_subtitle_roots(a.getSetting('folder_name'), sbool(a, 'auto_scan', True), custom)
+    fb = fallback_root()
+    if fb not in roots and xbmcvfs.exists(fb):
+        roots.append(fb)
+    if not roots:
+        return None
+    if src.get('film'):
+        t = src.get('title') or ''
+        return find_film_subtitle(roots, [t], [t]) if t else None
+    name = src.get('series') or ''
+    if not name:
+        return None
+    series = all_series_dirs(roots)
+    paths = match_series(series, [name], [name]) or series.get(forras.safe_folder(name)) or []
+    if not paths:
+        return None
+    idx, _ = index_episodes(paths)
+    return pick(idx, src.get('season'), src.get('episode'))
+
+
 def translate_if_possible(player, token, state, a, info, roots, paths):
     """True, ha fordítással kezeltük a részt (akkor nem kell a régi felajánló ablak)."""
     import forras
@@ -871,6 +898,13 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     if not src.get('episode'):                     # nincs részszám: filmként mentjük (Felirat/Filmek)
         src['film'] = True
         src['title'] = src.get('title') or info['title'] or (info['titles'] or ['felirat'])[0]
+    done = existing_translation(src)
+    if done:                                       # korábban már lefordítottuk: azt töltjük be
+        log('már van magyar felirat ehhez (%s): %s' % (src.get('series'), done))
+        apply_subtitle(player, done, token, state)
+        if sbool(a, 'notify', True):
+            notify('Magyar felirat betöltve: %s' % basename(done))
+        return True
     run_translation(a, src, roots, paths, player, token, state)
     if kind == 'raiplay' and sbool(a, 'prefetch', True):
         prefetch_next(a, it, roots)

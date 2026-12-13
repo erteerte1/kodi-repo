@@ -398,6 +398,12 @@ def play(vid, vtype, show, title, season, episode):
         li.setMimeType('application/vnd.apple.mpegurl')
     tag = li.getVideoInfoTag()
     tag.setTitle(title or show)
+    if show and str(episode).isdigit():            # a feliratkereső így ismeri fel a sorozatot és a részt
+        tag.setTvShowTitle(show)
+        tag.setMediaType('episode')
+        tag.setEpisode(int(episode))
+        if str(season).isdigit():
+            tag.setSeason(int(season))
     if subs:
         li.setSubtitles([p for p, _ in subs])
     xbmcplugin.setResolvedUrl(HANDLE, True, li)
