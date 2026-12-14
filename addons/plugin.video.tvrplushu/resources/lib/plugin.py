@@ -97,15 +97,46 @@ def save_session(s):
         json.dump(s, f)
 
 
-BASE_HEADERS = {'Accept': 'application/json', 'X-Platform-Slug': 'tvrplus', 'X-Device-OS': 'web',
-                'X-Device-Language': 'ro', 'X-App-Version': '1.0.0'}
+BASE_HEADERS = {'Accept': 'application/json, text/plain, */*', 'X-Platform-Slug': 'tvrplus', 'X-Device-OS': 'web',
+                'X-Device-Language': 'ro', 'X-App-Version': '1.0.0', 'User-Agent': UA,
+                'Origin': 'https://tvrplus.ro', 'Referer': 'https://tvrplus.ro/'}
+_PLATFORM = {}
+
+
+def platform_session():
+    """A webes lejátszó is így kezd: a /platform válaszában kapott munkamenet-azonosítót küldi minden kérésben."""
+    if _PLATFORM.get('sid'):
+        return _PLATFORM['sid']
+    p = profile_path('platform.json')
+    try:
+        with open(p) as f:
+            d = json.load(f)
+        if time.time() - d.get('at', 0) < 6 * 3600 and d.get('sid'):
+            _PLATFORM['sid'] = d['sid']
+            return d['sid']
+    except Exception:
+        pass
+    import requests
+    try:
+        r = requests.get(API + '/platform', headers=BASE_HEADERS, timeout=20)
+        sid = (r.json() or {}).get('session_id') if r.status_code == 200 else None
+        log('platform -> %s' % r.status_code)
+    except Exception as e:
+        log('platform: %r' % e)
+        sid = None
+    if sid:
+        _PLATFORM['sid'] = sid
+        with open(p, 'w') as f:
+            json.dump({'sid': sid, 'at': time.time()}, f)
+    return sid
 
 
 def headers(sess=None):
-    """Pontosan a böngészőben bevált fejlécek; munkamenet-azonosítót csak a szervertől kapottat küldünk."""
+    """A böngészőben bevált fejlécek (Origin is) és a szervertől kapott munkamenet-azonosító."""
     h = dict(BASE_HEADERS)
-    if sess and sess.get('session_id'):
-        h['X-Session-ID'] = str(sess['session_id'])
+    sid = (sess or {}).get('session_id') or platform_session()
+    if sid:
+        h['X-Session-ID'] = str(sid)
     if sess and sess.get('token'):
         h['Authorization'] = 'Bearer %s' % sess['token']
         if sess.get('profile_id'):
@@ -126,9 +157,14 @@ def call(path, params=None, method='get', body=None, auth=False):
         d = r.json()
     except ValueError:
         d = {}
-    if r.status_code == 400 and isinstance(d, dict) and d.get('error_code') == 'invalid_headers' and sess:
+    if r.status_code == 400 and isinstance(d, dict) and d.get('error_code') == 'invalid_headers':
+        try:
+            os.remove(profile_path('platform.json'))
+        except OSError:
+            pass
+        _PLATFORM.clear()
         log('invalid_headers: %s' % sorted(headers(sess).keys()), xbmc.LOGWARNING)
-        slim = {k: v for k, v in headers(sess).items() if k not in ('X-Session-ID', 'X-Profile-ID')}
+        slim = headers(sess)                       # friss munkamenet-azonosítóval még egyszer
         if method == 'get':
             r = requests.get(url, params=params, headers=slim, timeout=30)
         else:
@@ -138,6 +174,7 @@ def call(path, params=None, method='get', body=None, auth=False):
         except ValueError:
             d = {}
     if r.status_code >= 400:
+        log('%s %s -> %s %s' % (method.upper(), path, r.status_code, str(d)[:200]), xbmc.LOGWARNING)
         msg = d.get('error') or d.get('message') or ('HTTP %s' % r.status_code) if isinstance(d, dict) else 'HTTP %s' % r.status_code
         raise ApiError(r.status_code, str(msg))
     return d
@@ -469,6 +506,11 @@ def run(argv):
     except Exception as e:
         log('hiba (%s): %s' % (m, e), xbmc.LOGERROR)
         notify('Hiba: %s' % str(e)[:100], 8000, err=True)
+        try:
+            with open(profile_path('utolso_hiba.txt'), 'w', encoding='utf-8') as f:
+                f.write('%s\nművelet: %s\nhiba: %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), m, e))
+        except Exception:
+            pass
         if m in ('play', 'live_play'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
         elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'settings', 'logout'):
