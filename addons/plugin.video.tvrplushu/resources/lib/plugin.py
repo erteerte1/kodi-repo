@@ -97,10 +97,15 @@ def save_session(s):
         json.dump(s, f)
 
 
+BASE_HEADERS = {'Accept': 'application/json', 'X-Platform-Slug': 'tvrplus', 'X-Device-OS': 'web',
+                'X-Device-Language': 'ro', 'X-App-Version': '1.0.0'}
+
+
 def headers(sess=None):
-    h = {'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'X-Platform-Slug': 'tvrplus',
-         'X-Device-OS': 'web', 'X-Device-Language': 'ro', 'X-App-Version': '1.0.0', 'x-app-version': '1',
-         'X-Session-ID': device_id(), 'Origin': 'https://tvrplus.ro', 'Referer': 'https://tvrplus.ro/'}
+    """Pontosan a böngészőben bevált fejlécek; munkamenet-azonosítót csak a szervertől kapottat küldünk."""
+    h = dict(BASE_HEADERS)
+    if sess and sess.get('session_id'):
+        h['X-Session-ID'] = str(sess['session_id'])
     if sess and sess.get('token'):
         h['Authorization'] = 'Bearer %s' % sess['token']
         if sess.get('profile_id'):
@@ -116,10 +121,22 @@ def call(path, params=None, method='get', body=None, auth=False):
         r = requests.get(url, params=params, headers=headers(sess), timeout=30)
     else:
         r = requests.post(url, json=body, headers=dict(headers(sess), **{'Content-Type': 'application/json'}), timeout=30)
+    log('%s %s -> %s' % (method.upper(), path, r.status_code))
     try:
         d = r.json()
     except ValueError:
         d = {}
+    if r.status_code == 400 and isinstance(d, dict) and d.get('error_code') == 'invalid_headers' and sess:
+        log('invalid_headers: %s' % sorted(headers(sess).keys()), xbmc.LOGWARNING)
+        slim = {k: v for k, v in headers(sess).items() if k not in ('X-Session-ID', 'X-Profile-ID')}
+        if method == 'get':
+            r = requests.get(url, params=params, headers=slim, timeout=30)
+        else:
+            r = requests.post(url, json=body, headers=dict(slim, **{'Content-Type': 'application/json'}), timeout=30)
+        try:
+            d = r.json()
+        except ValueError:
+            d = {}
     if r.status_code >= 400:
         msg = d.get('error') or d.get('message') or ('HTTP %s' % r.status_code) if isinstance(d, dict) else 'HTTP %s' % r.status_code
         raise ApiError(r.status_code, str(msg))
@@ -144,7 +161,8 @@ def login(force=False):
     if not token:
         log('bejelentkezési válasz kulcsai: %s' % sorted(data.keys()), xbmc.LOGWARNING)
         raise RuntimeError('a TVR+ bejelentkezés váratlan választ adott')
-    sess = {'token': token, 'profile_id': data.get('profile_id') or data.get('profileId'), 'at': time.time()}
+    sess = {'token': token, 'profile_id': data.get('profile_id') or data.get('profileId'),
+            'session_id': data.get('session_id'), 'at': time.time()}
     save_session(sess)
     if not sess.get('profile_id'):
         try:
