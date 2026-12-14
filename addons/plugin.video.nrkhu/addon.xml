@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.nrkhu" name="NRK TV (norvég közmédia)" version="1.0.2" provider-name="Tamas">
+<addon id="plugin.video.nrkhu" name="NRK TV (norvég közmédia)" version="1.0.3" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
@@ -13,7 +13,7 @@
     <description lang="hu_HU">NRK TV: élő adás, hírek (Dagsrevyen, Urix, Debatten), sorozatok, filmek, dokumentumfilmek, az összes kategória és keresés előzményekkel. A műsorok norvég feliratát a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A legtöbb műsorhoz és az élő adáshoz norvég VPN kell; ami külföldről is nézhető, azt a lista jelzi.</description>
     <summary lang="en_GB">NRK TV (Norway) live and on demand, with Norwegian subtitles</summary>
     <description lang="en_GB">Norwegian public TV catalogue and live channels; Norwegian subtitles are passed to the Hungarian translator service.</description>
-    <news>1.0.2: nem kényszeríti az Akamai-szervert (az NRK választ); a beállításokban kiválasztható a letöltési szerver. 1.0.1: alapból a Kodi saját lejátszója játssza le (az InputStream Adaptive-vel pár másodpercenként megakadt); a beállításokban visszaváltható. 1.0.0: első kiadás.</news>
+    <news>1.0.3: alapból a Telenor-szerverről tölt (azzal nem akad). 1.0.2: nem kényszeríti az Akamai-szervert (az NRK választ); a beállításokban kiválasztható a letöltési szerver. 1.0.1: alapból a Kodi saját lejátszója játssza le (az InputStream Adaptive-vel pár másodpercenként megakadt); a beállításokban visszaváltható. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>
