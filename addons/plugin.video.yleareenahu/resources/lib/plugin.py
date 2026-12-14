@@ -90,7 +90,8 @@ _good = [0]
 def _open(url, headers, timeout):
     if headers is None:
         import requests
-        r = requests.get(url, timeout=timeout)
+        r = requests.get(url, timeout=timeout, headers={'User-Agent': UA, 'Origin': 'https://areena.yle.fi',
+                                                         'Referer': 'https://areena.yle.fi/tv'})
         if r.status_code >= 400:
             raise urllib.error.HTTPError(url, r.status_code, r.reason, r.headers, None)
         return r.content
@@ -429,7 +430,13 @@ def play(pid, show, title, season, episode):
     od = data.get('ongoing_ondemand') or data.get('ongoing_event') or data.get('ongoing_channel') or {}
     url = od.get('manifest_url') or od.get('media_url')
     if not url:
-        raise RuntimeError('a Yle nem adott lejátszási címet')
+        info = [k for k in data.keys()]
+        np_ = data.get('not_allowed') or data.get('blocked') or {}
+        why = (np_.get('description') or {}).get('fin') if isinstance(np_, dict) else ''
+        log('nincs lejátszási cím; az előnézet részei: %s' % info, xbmc.LOGWARNING)
+        if od.get('region') == 'Finland' or 'not_allowed' in data or 'blocked' in data:
+            raise RuntimeError('csak Finnországból nézhető – kapcsold be a finn VPN-t%s' % (' (%s)' % why if why else ''))
+        raise RuntimeError('a Yle nem adott lejátszási címet (%s)' % (', '.join(info) or 'üres válasz'))
     region = od.get('region')
     if region and region != 'World':
         log('csak Finnországból nézhető (%s) – finn VPN kell' % region)

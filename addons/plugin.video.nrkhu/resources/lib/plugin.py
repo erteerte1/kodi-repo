@@ -405,7 +405,8 @@ def stream_item(url, title, live=False):
 
 
 def manifest(kind, pid):
-    m = request('/playback/manifest/%s/%s?preferredCdn=akamai' % (kind, pid))
+    cdn = {'1': 'akamai', '2': 'telenor', '3': 'globalconnect'}.get(ADDON.getSetting('cdn') or '0', '')
+    m = request('/playback/manifest/%s/%s%s' % (kind, pid, '?preferredCdn=' + cdn if cdn else ''))
     try:
         with open(profile_path('utolso_lejatszas.json'), 'w', encoding='utf-8') as f:
             json.dump(m, f, ensure_ascii=False, indent=1)
