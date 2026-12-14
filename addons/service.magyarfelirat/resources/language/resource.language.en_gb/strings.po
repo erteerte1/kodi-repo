@@ -242,3 +242,7 @@ msgstr ""
 msgctxt "#32065"
 msgid "NRK TV: start with"
 msgstr ""
+
+msgctxt "#32066"
+msgid "Show log (troubleshooting)"
+msgstr ""

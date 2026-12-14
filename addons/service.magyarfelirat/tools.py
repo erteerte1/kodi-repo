@@ -69,5 +69,16 @@ def manage():
     xbmcgui.Dialog().notification('Magyar felirat', '%d gépi fordítás törölve' % n)
 
 
+def show_log():
+    import naplo
+    text = naplo.read()
+    lines = text.splitlines()[::-1]               # a legfrissebb elöl
+    xbmcgui.Dialog().textviewer('Magyar felirat – napló (legfrissebb elöl)',
+                                '\n'.join(lines) or 'A napló még üres.')
+
+
 if __name__ == '__main__':
-    manage()
+    if len(sys.argv) > 1 and sys.argv[1] == 'naplo':
+        show_log()
+    else:
+        manage()

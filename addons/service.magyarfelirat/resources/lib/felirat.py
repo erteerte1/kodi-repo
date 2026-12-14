@@ -27,6 +27,8 @@ SKIP_DIRS = {'self', 'android', 'lost.dir', 'system volume information', '$recyc
 # ---------------------------------------------------------------- segédek
 def log(msg):
     xbmc.log('[%s] %s' % (ADDON_ID, msg), xbmc.LOGINFO)
+    import naplo
+    naplo.write(msg)
 
 
 def addon():
@@ -516,9 +518,11 @@ def apply_subtitle(player, src, token, state):
     player.setSubtitles(target)
     xbmc.sleep(700)
     try:
-        idx = len(player.getAvailableSubtitleStreams()) - 1
+        streams = player.getAvailableSubtitleStreams()
+        idx = len(streams) - 1
     except Exception:
-        idx = -1
+        streams, idx = [], -1
+    log('felirat betöltve: %s (sávok: %s, választott: %d)' % (basename(target), streams, idx))
     player.showSubtitles(True)
     # ha a kiegészítő utólag visszaváltana az olaszra, még egyszer ráállunk a magyarra
     for wait in (2500, 5000):
@@ -878,6 +882,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
     prop = forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
+    log('forrás: %s, jelzés: %s, lejátszott: %s' % (kind or '?', 'van' if prop else 'nincs',
+                                                   xbmc.getInfoLabel('Player.Filenameandpath')[:120]))
     if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk') and not prop:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(300 if kind in ('tf1', 'francetv') else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat

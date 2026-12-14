@@ -242,3 +242,7 @@ msgstr "NRK TV (norvég közmédia)"
 msgctxt "#32065"
 msgid "NRK TV: start with"
 msgstr "NRK-nál kezdje ezzel"
+
+msgctxt "#32066"
+msgid "Show log (troubleshooting)"
+msgstr "Napló megtekintése (ha nem jelenik meg a magyar felirat)"

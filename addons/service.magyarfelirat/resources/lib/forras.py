@@ -18,6 +18,8 @@ RAI_BASE = 'https://www.raiplay.it'
 
 def log(msg):
     xbmc.log('[service.magyarfelirat] %s' % msg, xbmc.LOGINFO)
+    import naplo
+    naplo.write(msg)
 
 
 # ---------------------------------------------------------------- forrás felismerése
