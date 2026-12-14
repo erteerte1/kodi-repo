@@ -246,3 +246,19 @@ msgstr "NRK-nál kezdje ezzel"
 msgctxt "#32066"
 msgid "Show log (troubleshooting)"
 msgstr "Napló megtekintése (ha nem jelenik meg a magyar felirat)"
+
+msgctxt "#32067"
+msgid "RTV Slovenija (Slovenian public TV)"
+msgstr "RTV Slovenija (szlovén közmédia)"
+
+msgctxt "#32068"
+msgid "RTV Slovenija: start with"
+msgstr "RTV Slovenijánál kezdje ezzel"
+
+msgctxt "#32069"
+msgid "Yle Areena (Finnish public TV)"
+msgstr "Yle Areena (finn közmédia)"
+
+msgctxt "#32070"
+msgid "Yle Areena: start with"
+msgstr "Yle Areenánál kezdje ezzel"

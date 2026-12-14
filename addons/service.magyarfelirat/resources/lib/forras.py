@@ -24,7 +24,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if is_dr(p):
         return 'dr'
@@ -48,6 +48,10 @@ def source_kind(it_path, prop):
             return 'ruv'
         if 'plugin.video.nrkhu' in addon:
             return 'nrk'
+        if 'plugin.video.rtvslohu' in addon:
+            return 'rtvslo'
+        if 'plugin.video.yleareenahu' in addon:
+            return 'yle'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -72,6 +76,10 @@ def source_kind(it_path, prop):
         return 'ruv'
     if 'plugin.video.nrkhu' in p:
         return 'nrk'
+    if 'plugin.video.rtvslohu' in p:
+        return 'rtvslo'
+    if 'plugin.video.yleareenahu' in p:
+        return 'yle'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
@@ -360,6 +368,20 @@ def get_source(it, prop, since=0):
                         'title': prop.get('title', ''), 'kind': prop.get('kind', '')}
         except Exception as e:
             log('jelzett felirat nem olvasható: %r' % e)
+    if prop and prop.get('hls'):                    # a felirat a HLS-adásban van (Yle): darabokból rakjuk össze
+        try:
+            lang, text = _vtt_segments_from_hls(prop['hls'], prop.get('lang', 'fi')[:2])
+            cues = forditas.parse_subs(text) if text else []
+            if cues:
+                lang = (lang or prop.get('lang', 'fi'))[:2]
+                lang = {'fi': 'fi', 'sv': 'sv', 'sw': 'sv'}.get(lang, lang)
+                return {'cues': cues, 'lang': lang, 'series': prop.get('series', ''),
+                        'season': _int(prop.get('season')), 'episode': _int(prop.get('episode')),
+                        'title': prop.get('title', ''), 'kind': prop.get('kind', '')}
+            log('a HLS-adásban nincs felirat')
+        except Exception as e:
+            log('HLS-felirat hiba: %r' % e)
+        return None
     if 'ivysilani' in (it.get('path', '') + xbmc.getInfoLabel('Player.Filenameandpath')).lower():
         try:
             return ivysilani_source(it.get('path', ''), since)

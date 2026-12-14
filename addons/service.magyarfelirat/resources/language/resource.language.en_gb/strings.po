@@ -246,3 +246,19 @@ msgstr ""
 msgctxt "#32066"
 msgid "Show log (troubleshooting)"
 msgstr ""
+
+msgctxt "#32067"
+msgid "RTV Slovenija (Slovenian public TV)"
+msgstr ""
+
+msgctxt "#32068"
+msgid "RTV Slovenija: start with"
+msgstr ""
+
+msgctxt "#32069"
+msgid "Yle Areena (Finnish public TV)"
+msgstr ""
+
+msgctxt "#32070"
+msgid "Yle Areena: start with"
+msgstr ""
