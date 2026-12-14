@@ -427,6 +427,38 @@ def manifest(kind, pid):
     return url, pl
 
 
+MAXH = {'0': 0, '1': 1080, '2': 720, '3': 540, '4': 360}
+
+
+def pick_variant(url):
+    """A mesterlistából a beállított felbontásnál nem nagyobb, legjobb változat címe.
+    Kisebb adatfolyam = kevesebb akadás lassabb kapcsolatnál. Hiba esetén marad az eredeti cím."""
+    maxh = MAXH.get(ADDON.getSetting('quality') or '2', 720)
+    if not maxh or ADDON.getSetting('player') == '1':
+        return url
+    try:
+        text = request(url, raw=True).decode('utf-8', 'replace')
+    except Exception as e:
+        log('mesterlista: %r' % e)
+        return url
+    best = None
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if not line.startswith('#EXT-X-STREAM-INF'):
+            continue
+        bw = int((re.search(r'BANDWIDTH=(\d+)', line) or [0, 0])[1])
+        h = int((re.search(r'RESOLUTION=\d+x(\d+)', line) or [0, 0])[1])
+        nxt = next((l for l in lines[i + 1:] if l and not l.startswith('#')), '')
+        if not nxt or (h and h > maxh):
+            continue
+        if best is None or bw > best[0]:
+            best = (bw, urllib.parse.urljoin(url, nxt.strip()), h)
+    if best:
+        log('változat: %sp, %d kbit/s' % (best[2], best[0] // 1000))
+        return best[1]
+    return url
+
+
 def sub_rank(s):
     """Teljes norvég felirat („på all tale”, ttv) elöl, utána az idegen nyelvű részek fordítása (nor)."""
     typ = (s.get('type') or '').lower()
@@ -449,7 +481,7 @@ def play(pid, show, title, season, episode):
                     episode = mm.group(1)
         except Exception as e:
             log('metadata: %r' % e)
-    li = stream_item(url, title or show)
+    li = stream_item(pick_variant(url), title or show)
     tag = li.getVideoInfoTag()
     tag.setTitle(title or show)
     sn = int(season) if str(season).isdigit() else None
