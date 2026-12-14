@@ -262,3 +262,11 @@ msgstr ""
 msgctxt "#32070"
 msgid "Yle Areena: start with"
 msgstr ""
+
+msgctxt "#32071"
+msgid "TVR+ (Romanian public TV)"
+msgstr ""
+
+msgctxt "#32072"
+msgid "TVR+: start with"
+msgstr ""

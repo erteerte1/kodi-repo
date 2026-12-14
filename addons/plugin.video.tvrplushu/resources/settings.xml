@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="TVR+ fiók">
+    <setting id="email" type="text" label="E-mail-cím (TVR+ fiók)" default=""/>
+    <setting id="password" type="text" label="Jelszó" option="hidden" default=""/>
+    <setting id="logout" type="action" label="Kijelentkezés (új bejelentkezés a következő lejátszásnál)" action="RunPlugin(plugin://plugin.video.tvrplushu/?m=logout)"/>
+  </category>
+  <category label="Hibakeresés">
+    <setting id="debug" type="action" label="Az utolsó lejátszás adatai" action="RunPlugin(plugin://plugin.video.tvrplushu/?m=debug)"/>
+  </category>
+</settings>

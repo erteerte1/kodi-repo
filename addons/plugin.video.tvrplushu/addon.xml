@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.tvrplushu" name="TVR+ (román közmédia)" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" version="19.0.0"/>
+    <import addon="script.module.requests" version="2.22.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">A Román Televízió (TVR+) archívuma és élő adásai, a magyar adásokkal</summary>
+    <description lang="hu_HU">TVR+: élő adás (TVR 1–3, Info, Cultural, Kolozsvár, Marosvásárhely és a többi stúdió), a magyar adások külön csoportban, a TVR+ válogatásai (hírek, archívum, régi sorozatok, dokumentumfilmek), keresés előzményekkel. A lejátszáshoz ingyenes TVR+ fiók kell: az e-mail-címet és a jelszót a beállításokban kell megadni.</description>
+    <summary lang="en_GB">TVR+ (Romanian public TV) live and on demand</summary>
+    <description lang="en_GB">Romanian public TV archive and live channels; requires a free TVR+ account.</description>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <license>GPL-3.0-only</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

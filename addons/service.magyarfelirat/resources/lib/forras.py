@@ -52,6 +52,8 @@ def source_kind(it_path, prop):
             return 'rtvslo'
         if 'plugin.video.yleareenahu' in addon:
             return 'yle'
+        if 'plugin.video.tvrplushu' in addon:
+            return 'tvr'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -80,6 +82,8 @@ def source_kind(it_path, prop):
         return 'rtvslo'
     if 'plugin.video.yleareenahu' in p:
         return 'yle'
+    if 'plugin.video.tvrplushu' in p:
+        return 'tvr'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
