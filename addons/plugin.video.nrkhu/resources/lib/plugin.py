@@ -391,7 +391,9 @@ def stream_item(url, title, live=False):
     li = xbmcgui.ListItem(title, path=url)
     li.setContentLookup(False)
     li.setMimeType('application/vnd.apple.mpegurl')
-    if has_addon('inputstream.adaptive'):
+    # Alapból a Kodi saját lejátszója: az NRK egyben (kép+hang) küldött TS-darabjait az InputStream Adaptive
+    # néhány dobozon pár másodpercenként megakasztja. A beállításokban visszaváltható.
+    if ADDON.getSetting('player') == '1' and has_addon('inputstream.adaptive'):
         li.setProperty('inputstream', 'inputstream.adaptive')
         li.setProperty('inputstream.adaptive.manifest_type', 'hls')
         hdr = urllib.parse.urlencode({'User-Agent': UA})
@@ -420,7 +422,6 @@ def manifest(kind, pid):
     if not assets:
         raise RuntimeError('az NRK nem adott lejátszható címet')
     url = assets[0]['url']
-    url = re.sub(r'([?&])adap=[^&]*&?', r'\1', url).rstrip('&?')       # minden minőség
     return url, pl
 
 
