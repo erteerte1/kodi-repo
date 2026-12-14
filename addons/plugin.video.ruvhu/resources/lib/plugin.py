@@ -296,8 +296,12 @@ def program(pid):
         elif e.get('firstrun') and not P.get('reverse_episode_order'):
             label = '%s – %s' % (e['firstrun'][:10], title)
         marks = []
-        if e.get('subtitles'):
+        if e.get('subtitles') and not e.get('open_subtitles'):
             marks.append('[COLOR lightgreen]izlandi felirat[/COLOR]')
+        elif e.get('subtitles'):
+            marks.append('[COLOR khaki]izlandi felirat + beégetett[/COLOR]')
+        elif e.get('open_subtitles'):
+            marks.append(grey('beégetett felirat'))
         if e.get('scope') == 'Global':
             marks.append(grey('VPN nélkül is'))
         if marks:
