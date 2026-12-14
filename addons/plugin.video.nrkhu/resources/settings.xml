@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Lejátszás">
+    <setting id="subs" type="bool" label="Norvég felirat betöltése (a magyar fordításhoz kell)" default="true"/>
+    <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.nrkhu/?m=debug)"/>
+  </category>
+</settings>

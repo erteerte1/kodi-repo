@@ -690,7 +690,8 @@ def translation_enabled(a, kind):
             'francetv': sbool(a, 'tr_francetv', True),
             'dr': sbool(a, 'tr_dr', True),
             'svt': sbool(a, 'tr_svt', True),
-            'ruv': sbool(a, 'tr_ruv', True)}.get(kind, False)
+            'ruv': sbool(a, 'tr_ruv', True),
+            'nrk': sbool(a, 'tr_nrk', True)}.get(kind, False)
 
 
 def srg_enabled(a):
@@ -743,6 +744,8 @@ def google_first(a, src):
         return (a.getSetting('svt_engine') or '0') == '1'
     if src.get('kind') == 'ruv':
         return (a.getSetting('ruv_engine') or '0') == '1'
+    if src.get('kind') == 'nrk':
+        return (a.getSetting('nrk_engine') or '0') == '1'
     return False
 
 
@@ -875,7 +878,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
     prop = forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
-    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv') and not prop:
+    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk') and not prop:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(300 if kind in ('tf1', 'francetv') else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)

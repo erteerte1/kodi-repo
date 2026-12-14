@@ -1,0 +1,552 @@
+# -*- coding: utf-8 -*-
+"""NRK TV – a norvég közmédia archívuma és élő adásai.
+
+Katalógus és lejátszás: psapi.nrk.no (a tv.nrk.no saját felülete).
+A műsorokhoz külön norvég felirat (WebVTT) tartozik – „på all tale” (teljes) vagy csak az idegen
+nyelvű részek fordítása. SRT-be alakítja, betölti, és jelzi a „Magyar felirat automatikusan”
+szolgáltatásnak. A legtöbb műsor és az élő adás csak Norvégiából (norvég VPN) nézhető.
+"""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import xbmc
+import xbmcaddon
+import xbmcgui
+import xbmcplugin
+import xbmcvfs
+
+ADDON = xbmcaddon.Addon()
+ADDON_ID = 'plugin.video.nrkhu'
+ICON = ADDON.getAddonInfo('icon')
+API = 'https://psapi.nrk.no'
+UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+PROFILE = 'special://profile/addon_data/%s/' % ADDON_ID
+SUB_DIR = 'special://temp/nrkhu/'
+
+CHANNELS = [('nrk1', 'NRK1'), ('nrk2', 'NRK2'), ('nrk3', 'NRK3'), ('nrksuper', 'NRK Super')]
+NEWS = [('dagsrevyen', 'Dagsrevyen', 'Esti főhíradó (19:00)'),
+        ('dagsrevyen-21', 'Dagsrevyen 21', 'Késő esti híradó'),
+        ('urix', 'Urix', 'Külpolitikai magazin'),
+        ('debatten', 'Debatten', 'Közéleti vita'),
+        ('politisk-kvarter-tv', 'Politisk kvarter', 'Reggeli politikai interjúk'),
+        ('distriktsnyheter-oestlandssendingen', 'Østlandssendingen', 'Regionális hírek')]
+PAGE_HU = {'drama-serier': 'Sorozatok', 'dokumentar': 'Dokumentumfilmek', 'barn': 'Gyerekeknek', 'dyr': 'Állatok',
+           'familie': 'Családi', 'film': 'Filmek', 'hjem-interior-og-design': 'Otthon, design', 'humor': 'Humor',
+           'klima-og-miljo': 'Klíma, környezet', 'kropp-og-helse': 'Test és egészség', 'kunst-og-scene': 'Művészet, színpad',
+           'litteratur': 'Irodalom', 'mat': 'Gasztronómia', 'musikk': 'Zene', 'natur': 'Természet',
+           'nrk-arkivet': 'NRK-archívum', 'nyheter': 'Hírek', 'konkurranser-og-reality-tv': 'Vetélkedő, reality',
+           'reise': 'Utazás', 'samisk': 'Számi', 'show-og-underholdning': 'Show, szórakoztató', 'sport': 'Sport',
+           'teknologi-og-vitenskap': 'Technika, tudomány'}
+
+
+def url_for(**kw):
+    return sys_argv[0] + '?' + urllib.parse.urlencode(kw)
+
+
+def log(msg, level=xbmc.LOGINFO):
+    xbmc.log('[%s] %s' % (ADDON_ID, msg), level)
+
+
+def notify(msg, ms=5000, err=False):
+    xbmcgui.Dialog().notification('NRK', msg, xbmcgui.NOTIFICATION_ERROR if err else ICON, ms)
+
+
+def grey(t):
+    return '[COLOR grey]%s[/COLOR]' % t
+
+
+def has_addon(aid):
+    return xbmc.getCondVisibility('System.HasAddon(%s)' % aid)
+
+
+def profile_path(name):
+    folder = xbmcvfs.translatePath(PROFILE)
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, name)
+
+
+# ---------------------------------------------------------------- hálózat
+# Először a Kodi requests moduljával kér (az SVT-nél csak ez ment át a dobozon), utána urllibbel.
+HEADER_SETS = [
+    None,
+    {'User-Agent': UA, 'Accept': 'application/json, */*', 'Origin': 'https://tv.nrk.no',
+     'Referer': 'https://tv.nrk.no/'},
+    {'User-Agent': 'python-requests/2.31.0', 'Accept': '*/*'},
+]
+_good = [0]
+
+
+def _open(url, headers, timeout):
+    if headers is None:
+        import requests
+        r = requests.get(url, timeout=timeout)
+        if r.status_code >= 400:
+            raise urllib.error.HTTPError(url, r.status_code, r.reason, r.headers, None)
+        return r.content
+    h = dict(headers)
+    h['Accept-Encoding'] = 'gzip'
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
+        body = r.read()
+        if r.headers.get('Content-Encoding', '').lower() == 'gzip':
+            import gzip
+            body = gzip.decompress(body)
+        return body
+
+
+def request(url, timeout=30, raw=False):
+    if url.startswith('/'):
+        url = API + url
+    order = [_good[0]] + [i for i in range(len(HEADER_SETS)) if i != _good[0]]
+    last = None
+    for attempt, i in enumerate(order + [order[0]]):
+        if attempt == len(order):
+            xbmc.sleep(1500)
+        try:
+            body = _open(url, HEADER_SETS[i], timeout)
+            _good[0] = i
+            break
+        except urllib.error.HTTPError as e:
+            if raw or e.code in (403, 404, 451):
+                raise RuntimeError('az NRK elutasította a kérést (HTTP %s)' % e.code)
+            last = RuntimeError('az NRK hibát adott (HTTP %s)' % e.code)
+        except ImportError:
+            continue
+        except Exception as e:
+            log('kérés %s (mód %d): %r' % (url[:80], i, e), xbmc.LOGWARNING)
+            last = e
+    else:
+        raise RuntimeError('nem sikerült elérni az NRK-t (%s)' % str(last)[:80])
+    if raw:
+        return body
+    return json.loads(body.decode('utf-8', 'replace'))
+
+
+# ---------------------------------------------------------------- segédek
+def pick_img(images, want=960):
+    """NRK képlista: [{'url'|'uri'|'imageUrl', 'width'|'pixelWidth'}] -> a kívánt mérethez legközelebbi."""
+    best = ''
+    for im in images or []:
+        u = im.get('url') or im.get('uri') or im.get('imageUrl') or ''
+        w = im.get('width') or im.get('pixelWidth') or 0
+        if u and (not best or w <= want):
+            best = u
+    return best
+
+
+def add_item(label, url, plot='', thumb='', fanart='', folder=True, playable=False, info=None, cm=None):
+    li = xbmcgui.ListItem(label)
+    li.setArt({'icon': thumb or ICON, 'thumb': thumb or ICON, 'fanart': fanart or thumb, 'poster': thumb or ICON})
+    tag = li.getVideoInfoTag()
+    tag.setTitle(re.sub(r'\[/?[A-Z]+[^\]]*\]', '', label))
+    tag.setPlot(plot or '')
+    info = info or {}
+    if info.get('show'):
+        tag.setTvShowTitle(info['show'])
+        tag.setMediaType('episode')
+    if info.get('season'):
+        tag.setSeason(int(info['season']))
+    if info.get('episode'):
+        tag.setEpisode(int(info['episode']))
+    if info.get('duration'):
+        try:
+            tag.setDuration(int(info['duration']))
+        except Exception:
+            pass
+    if playable:
+        li.setProperty('IsPlayable', 'true')
+    if cm:
+        li.addContextMenuItems(cm)
+    xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+
+
+def end(content='videos'):
+    xbmcplugin.setContent(HANDLE, content)
+    xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=False)
+
+
+def geo_mark(blocked):
+    return '' if blocked else '  ' + grey('VPN nélkül is')
+
+
+# ---------------------------------------------------------------- menük
+def root():
+    add_item('[B]Élő adás[/B]', url_for(m='live'), 'NRK1, NRK2, NRK3, NRK Super – norvég VPN kell')
+    add_item('Hírek', url_for(m='news'), 'Dagsrevyen, Urix, Debatten, Politisk kvarter…')
+    add_item('Sorozatok', url_for(m='page', p='drama-serier'), 'Krimi, dráma, norvég sorozatok, Skam…')
+    add_item('Filmek', url_for(m='page', p='film'))
+    add_item('Dokumentumfilmek', url_for(m='page', p='dokumentar'))
+    add_item('Kezdőlap', url_for(m='page', p='frontpage'), 'Az NRK TV kezdőlapjának ajánlatai')
+    add_item('Minden kategória', url_for(m='pages'))
+    add_item('Keresés', url_for(m='search'), 'Norvég cím vagy egy szava, előzményekkel')
+    end('files')
+
+
+def live():
+    for cid, name in CHANNELS:
+        add_item('[B]%s[/B]' % name, url_for(m='live_play', c=cid, n=name), 'Élő adás – norvég VPN kell',
+                 folder=False, playable=True)
+    end('videos')
+
+
+def news():
+    for sid, name, plot in NEWS:
+        add_item(name, url_for(m='series', s=sid), plot)
+    end('files')
+
+
+def pages():
+    for p in request('/tv/pages').get('pageListItems') or []:
+        add_item(PAGE_HU.get(p['id'], p.get('title', p['id'])), url_for(m='page', p=p['id']), p.get('title', ''),
+                 pick_img((p.get('image') or {}).get('webImages')))
+    end('files')
+
+
+def page(pid, sec=None):
+    d = request('/tv/pages/%s' % pid)
+    secs = []
+    hero = []
+    for s in d.get('sections') or []:
+        inc = s.get('included') or {}
+        plugs = inc.get('plugs') or []
+        if not plugs:
+            continue
+        if not inc.get('title') or len(plugs) == 1:
+            hero += plugs
+        else:
+            secs.append((inc['title'], plugs))
+    if hero:
+        secs.insert(0, ('Kiemelt', hero))
+    if sec is None:
+        for i, (title, plugs) in enumerate(secs):
+            add_item('%s %s' % (title, grey('(%d)' % len(plugs))), url_for(m='page', p=pid, s=i))
+        end('files')
+        return
+    _, plugs = secs[int(sec)]
+    for pl in plugs:
+        add_plug(pl)
+    end('tvshows')
+
+
+def add_plug(pl):
+    t = pl.get('targetType')
+    c = pl.get('displayContractContent') or {}
+    title = c.get('contentTitle') or ''
+    plot = c.get('description') or ''
+    thumb = pick_img((c.get('displayContractImage') or {}).get('webImages'))
+    tgt = pl.get(t) or {}
+    blocked = (tgt.get('usageRights') or {}).get('isGeoBlocked', True)
+    if t == 'series' and tgt.get('seriesId'):
+        add_item(title + geo_mark(blocked), url_for(m='series', s=tgt['seriesId']), plot, thumb)
+    elif t in ('episode', 'standaloneProgram') and tgt.get('programId'):
+        add_item(title + geo_mark(blocked), url_for(m='play', i=tgt['programId'], t=title), plot, thumb,
+                 folder=False, playable=True)
+
+
+def series_meta(sid):
+    d = request('/tv/catalog/series/%s' % sid)
+    typ = d.get('seriesType') or 'standard'
+    head = d.get(typ) or {}
+    title = (head.get('titles') or {}).get('title') or sid
+    seasons = [(x.get('name'), x.get('title')) for x in (d.get('_links') or {}).get('seasons') or [] if x.get('name')]
+    return d, typ, title, head, seasons
+
+
+def series(sid):
+    d, typ, title, head, seasons = series_meta(sid)
+    fan = pick_img(head.get('backdropImage') or head.get('image'), 1920)
+    plot = (head.get('titles') or {}).get('subtitle') or ''
+    if typ == 'news' or (seasons and not seasons[0][0].isdigit()):
+        # hírműsor: havi „évadok”, a legfrissebb elöl
+        add_item('[B]Legújabb adások[/B]', url_for(m='season', s=sid, n=seasons[0][0] if seasons else ''), plot, fan, fan)
+        for name, stitle in seasons[1:]:
+            add_item(stitle or name, url_for(m='season', s=sid, n=name), plot, fan, fan)
+        end('files')
+        return
+    if len(seasons) == 1:
+        return season(sid, seasons[0][0])
+    for name, stitle in seasons:
+        label = stitle or name
+        label = re.sub(r'^Sesong', 'Évad', label)
+        add_item(label, url_for(m='season', s=sid, n=name), plot, fan, fan)
+    extra = [s for s in ((d.get('navigation') or {}).get('sections') or []) if s.get('id') == 'extramaterial']
+    if extra:
+        add_item(grey('Extrák'), url_for(m='season', s=sid, n='extramaterial'), plot, fan, fan)
+    if not seasons:
+        add_item(grey('Ehhez a műsorhoz most nincs nézhető adás.'), url_for(m='noop'), folder=False)
+    end('files')
+
+
+def season(sid, name):
+    _, typ, show, head, _ = series_meta(sid)
+    d = request('/tv/catalog/series/%s/seasons/%s' % (sid, name))
+    emb = d.get('_embedded') or {}
+    eps = emb.get('episodes') or emb.get('instalments') or []
+    if isinstance(eps, dict):
+        eps = (eps.get('_embedded') or {}).get('episodes') or (eps.get('_embedded') or {}).get('instalments') or []
+    snum = int(name) if str(name).isdigit() and len(str(name)) <= 3 else None
+    fan = pick_img(head.get('backdropImage') or head.get('image'), 1920)
+    n = 0
+    for e in eps:
+        pid = e.get('prfId')
+        if not pid:
+            continue
+        t = (e.get('titles') or {}).get('title') or ''
+        plot = (e.get('titles') or {}).get('subtitle') or ''
+        blocked = ((e.get('usageRights') or {}).get('geoBlock') or {}).get('isGeoBlocked', True)
+        avail = (e.get('availability') or {}).get('status')
+        label = t + geo_mark(blocked)
+        if avail and avail != 'available':
+            label += '  ' + grey('(%s)' % ((e.get('availability') or {}).get('label') or 'nem elérhető'))
+        epno = e.get('sequenceNumber') if snum else None
+        add_item(label, url_for(m='play', i=pid, n=show, t=t, sn=snum or '', en=epno or ''), plot,
+                 pick_img(e.get('image')), fan, folder=False, playable=True,
+                 info={'show': show if snum else '', 'season': snum, 'episode': epno,
+                       'duration': e.get('durationInSeconds')})
+        n += 1
+    if not n:
+        add_item(grey('Itt most nincs nézhető adás.'), url_for(m='noop'), folder=False)
+    end('episodes')
+
+
+# ---------------------------------------------------------------- keresés
+def hist_load():
+    try:
+        with open(profile_path('keresesek.json'), encoding='utf-8') as f:
+            return [h for h in json.load(f) if isinstance(h, str)]
+    except Exception:
+        return []
+
+
+def hist_save(items):
+    with open(profile_path('keresesek.json'), 'w', encoding='utf-8') as f:
+        json.dump(items[:40], f, ensure_ascii=False)
+
+
+def search_menu():
+    add_item('[B]Új keresés…[/B]', url_for(m='search_new'), 'Norvég cím vagy egy szava')
+    for q in hist_load():
+        add_item(q, url_for(m='search_q', q=q), 'Korábbi keresés', cm=[
+            ('Törlés az előzményekből', 'RunPlugin(%s)' % url_for(m='hist_del', q=q)),
+            ('Összes előzmény törlése', 'RunPlugin(%s)' % url_for(m='hist_clear'))])
+    end('files')
+
+
+def search(q=None):
+    if q is None:
+        q = (xbmcgui.Dialog().input('NRK TV keresés') or '').strip()
+        if not q:
+            return end()
+    hist_save([q] + [h for h in hist_load() if h.lower() != q.lower()])
+    d = request('/search?' + urllib.parse.urlencode({'q': q, 'pageSize': 40}))
+    n = 0
+    for h in d.get('hits') or []:
+        hit = h.get('hit') or {}
+        if hit.get('sourceMedium') not in (None, 'tv') or hit.get('hasRights') is False:
+            continue
+        url = hit.get('url') or ''
+        title = hit.get('title') or ''
+        thumb = pick_img((hit.get('image') or {}).get('webImages'))
+        parts = url.split('/')
+        if h.get('type') == 'serie' and len(parts) >= 2:
+            add_item(title, url_for(m='series', s=parts[1]), hit.get('description') or '', thumb)
+        elif len(parts) >= 2:
+            add_item(title, url_for(m='play', i=parts[-1], t=title), hit.get('description') or '', thumb,
+                     folder=False, playable=True)
+        else:
+            continue
+        n += 1
+    if not n:
+        add_item(grey('Nincs találat: %s' % q), url_for(m='noop'), folder=False)
+    end('videos')
+
+
+# ---------------------------------------------------------------- lejátszás
+def save_srt(pid, i, lang, srt):
+    folder = xbmcvfs.translatePath(SUB_DIR)
+    os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):
+        try:
+            if time.time() - os.path.getmtime(os.path.join(folder, f)) > 86400:
+                os.remove(os.path.join(folder, f))
+        except Exception:
+            pass
+    path = os.path.join(folder, '%s.%d.%s.srt' % (re.sub(r'\W', '', pid)[:40], i, lang))
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(srt)
+    return path
+
+
+def announce(path, lang, show, title, season, episode, stream):
+    xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
+        'addon': ADDON_ID, 'kind': 'nrk', 'path': path, 'lang': lang, 'series': show or title,
+        'season': season, 'episode': episode, 'title': title, 'stream': stream, 'ts': time.time()}))
+
+
+def stream_item(url, title, live=False):
+    li = xbmcgui.ListItem(title, path=url)
+    li.setContentLookup(False)
+    li.setMimeType('application/vnd.apple.mpegurl')
+    if has_addon('inputstream.adaptive'):
+        li.setProperty('inputstream', 'inputstream.adaptive')
+        li.setProperty('inputstream.adaptive.manifest_type', 'hls')
+        hdr = urllib.parse.urlencode({'User-Agent': UA})
+        li.setProperty('inputstream.adaptive.stream_headers', hdr)
+        li.setProperty('inputstream.adaptive.manifest_headers', hdr)
+    if live:
+        li.setProperty('IsLive', 'true')
+    return li
+
+
+def manifest(kind, pid):
+    m = request('/playback/manifest/%s/%s?preferredCdn=akamai' % (kind, pid))
+    try:
+        with open(profile_path('utolso_lejatszas.json'), 'w', encoding='utf-8') as f:
+            json.dump(m, f, ensure_ascii=False, indent=1)
+    except Exception:
+        pass
+    if m.get('playability') != 'playable':
+        np = m.get('nonPlayable') or {}
+        msg = np.get('endUserMessage') or 'nem játszható le'
+        if np.get('messageType', '').lower().find('geo') >= 0 or 'utenfor Norge' in msg:
+            msg = 'csak Norvégiából nézhető – kapcsold be a norvég VPN-t'
+        raise RuntimeError(msg)
+    pl = m.get('playable') or {}
+    assets = [a for a in pl.get('assets') or [] if a.get('url') and not a.get('encrypted')]
+    if not assets:
+        raise RuntimeError('az NRK nem adott lejátszható címet')
+    url = assets[0]['url']
+    url = re.sub(r'([?&])adap=[^&]*&?', r'\1', url).rstrip('&?')       # minden minőség
+    return url, pl
+
+
+def sub_rank(s):
+    """Teljes norvég felirat („på all tale”, ttv) elöl, utána az idegen nyelvű részek fordítása (nor)."""
+    typ = (s.get('type') or '').lower()
+    return {'ttv': 0, 'nor': 1}.get(typ, 2)
+
+
+def play(pid, show, title, season, episode):
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')
+    url, pl = manifest('program', pid)
+    if not show:
+        try:
+            md = request('/playback/metadata/program/%s' % pid)
+            pt = (md.get('preplay') or {}).get('titles') or {}
+            show, title = pt.get('title') or show, title or pt.get('subtitle') or ''
+            ser = md.get('series') or {}
+            if ser.get('id') and not season and str(ser.get('seasonId', '')).isdigit():
+                season = str(ser['seasonId'])
+                mm = re.match(r'\s*(\d+)\.', pt.get('subtitle') or '')          # '14. Brødre' -> 14. rész
+                if mm and not episode:
+                    episode = mm.group(1)
+        except Exception as e:
+            log('metadata: %r' % e)
+    li = stream_item(url, title or show)
+    tag = li.getVideoInfoTag()
+    tag.setTitle(title or show)
+    sn = int(season) if str(season).isdigit() else None
+    en = int(episode) if str(episode).isdigit() else None
+    if show and en:
+        tag.setTvShowTitle(show)
+        tag.setMediaType('episode')
+        tag.setEpisode(en)
+        if sn:
+            tag.setSeason(sn)
+    subs = []
+    if ADDON.getSetting('subs') != 'false':
+        for i, s in enumerate(sorted([s for s in pl.get('subtitles') or [] if s.get('webVtt')], key=sub_rank)[:2]):
+            try:
+                text = request(s['webVtt'], raw=True).decode('utf-8', 'replace')
+                import mpdsub
+                cues = mpdsub.vtt_cues(text)
+                lang = (s.get('language') or 'nb')[:2].lower()
+                if cues:
+                    subs.append((save_srt(pid, i, lang, mpdsub.to_srt(cues)), lang))
+            except Exception as ex:
+                log('felirat %s: %r' % (s.get('webVtt'), ex), xbmc.LOGWARNING)
+    if subs:
+        announce(subs[0][0], subs[0][1], show if en else '', title or show, sn, en, url)
+        li.setSubtitles([p for p, _ in subs])
+    xbmcplugin.setResolvedUrl(HANDLE, True, li)
+
+
+def live_play(cid, name):
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')
+    url, _ = manifest('channel', cid)
+    xbmcplugin.setResolvedUrl(HANDLE, True, stream_item(url, name, live=True))
+
+
+def show_debug():
+    txt = ''
+    for fname, head in (('utolso_hiba.txt', 'HIBA'), ('utolso_lejatszas.json', 'LEJÁTSZÁS')):
+        try:
+            with open(profile_path(fname), encoding='utf-8') as f:
+                txt += '== %s ==\n%s\n\n' % (head, f.read())
+        except Exception:
+            pass
+    xbmcgui.Dialog().textviewer('NRK – az utolsó lejátszás adatai', (txt or 'Még nem indítottál videót.')[:60000])
+
+
+# ---------------------------------------------------------------- belépési pont
+def run(argv):
+    global sys_argv, HANDLE
+    sys_argv, HANDLE = argv, int(argv[1])
+    p = dict(urllib.parse.parse_qsl(argv[2][1:]))
+    m = p.get('m')
+    try:
+        if not m:
+            root()
+        elif m == 'live':
+            live()
+        elif m == 'news':
+            news()
+        elif m == 'pages':
+            pages()
+        elif m == 'page':
+            page(p['p'], p.get('s'))
+        elif m == 'series':
+            series(p['s'])
+        elif m == 'season':
+            season(p['s'], p['n'])
+        elif m == 'search':
+            search_menu()
+        elif m == 'search_new':
+            search()
+        elif m == 'search_q':
+            search(p['q'])
+        elif m == 'hist_del':
+            hist_save([h for h in hist_load() if h != p['q']])
+            xbmc.executebuiltin('Container.Refresh')
+        elif m == 'hist_clear':
+            hist_save([])
+            xbmc.executebuiltin('Container.Refresh')
+        elif m == 'play':
+            play(p['i'], p.get('n', ''), p.get('t', ''), p.get('sn', ''), p.get('en', ''))
+        elif m == 'live_play':
+            live_play(p['c'], p.get('n', ''))
+        elif m == 'debug':
+            show_debug()
+    except Exception as e:
+        log('hiba (%s): %r' % (m, e), xbmc.LOGERROR)
+        notify('Hiba: %s' % str(e)[:100], 8000, err=True)
+        if m in ('play', 'live_play'):
+            xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug'):
+            import traceback
+            tb = traceback.format_exc()
+            log(tb, xbmc.LOGERROR)
+            try:
+                with open(profile_path('utolso_hiba.txt'), 'w', encoding='utf-8') as f:
+                    f.write(tb)
+            except Exception:
+                pass
+            add_item('[COLOR red]Hiba: %s[/COLOR]' % str(e)[:120], url_for(m='debug'), tb[-1500:], folder=False)
+            end()
+
+
+sys_argv, HANDLE = ['plugin://plugin.video.nrkhu/'], -1

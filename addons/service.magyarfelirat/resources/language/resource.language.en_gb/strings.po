@@ -234,3 +234,11 @@ msgstr ""
 msgctxt "#32063"
 msgid "RÚV: start with"
 msgstr ""
+
+msgctxt "#32064"
+msgid "NRK TV (Norwegian public TV)"
+msgstr ""
+
+msgctxt "#32065"
+msgid "NRK TV: start with"
+msgstr ""

@@ -234,3 +234,11 @@ msgstr "RÚV (izlandi közmédia)"
 msgctxt "#32063"
 msgid "RÚV: start with"
 msgstr "RÚV-nál kezdje ezzel"
+
+msgctxt "#32064"
+msgid "NRK TV (Norwegian public TV)"
+msgstr "NRK TV (norvég közmédia)"
+
+msgctxt "#32065"
+msgid "NRK TV: start with"
+msgstr "NRK-nál kezdje ezzel"

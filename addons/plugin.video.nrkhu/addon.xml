@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.nrkhu" name="NRK TV (norvég közmédia)" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" version="19.0.0"/>
+    <import addon="script.module.requests" version="2.22.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">A norvég közmédia (NRK1, NRK2, NRK3, NRK Super) archívuma és élő adásai, norvég felirattal és magyar fordítással</summary>
+    <description lang="hu_HU">NRK TV: élő adás, hírek (Dagsrevyen, Urix, Debatten), sorozatok, filmek, dokumentumfilmek, az összes kategória és keresés előzményekkel. A műsorok norvég feliratát a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A legtöbb műsorhoz és az élő adáshoz norvég VPN kell; ami külföldről is nézhető, azt a lista jelzi.</description>
+    <summary lang="en_GB">NRK TV (Norway) live and on demand, with Norwegian subtitles</summary>
+    <description lang="en_GB">Norwegian public TV catalogue and live channels; Norwegian subtitles are passed to the Hungarian translator service.</description>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <license>GPL-3.0-only</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
