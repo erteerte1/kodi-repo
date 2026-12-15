@@ -633,7 +633,7 @@ def handle(player, token, state):
 # ---------------------------------------------------------------- fordítás
 WORK_DIR = 'special://temp/magyarfelirat_work/'
 FILM_DIR = 'Filmek'
-IN_PROGRESS = set()
+IN_PROGRESS = {}     # futó fordítások: rész -> {'token': az aktuális lejátszásé, 'partial': utolsó részleges fájl}
 COOLDOWN = {'until': 0}          # kerettúllépés után egy ideig nem fordítunk előre
 KEY_FILE = 'gemini_kulcs.txt'
 
@@ -768,8 +768,19 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         series_name = (basename(series_dirs[0]) if series_dirs else '') or src.get('series') or 'Ismeretlen sorozat'
     job = (forras.compact(series_name).lower(), src.get('season'), src.get('episode'), src.get('title', ''))
     if job in IN_PROGRESS:
+        # Ugyanennek a résznek a fordítása már fut (pl. közben újraindítottad): nem kezdjük elölről,
+        # hanem az új lejátszáshoz kötjük, és az eddig kész részt azonnal betöltjük.
+        holder = IN_PROGRESS[job]
+        if player is not None:
+            holder['token'] = token
+            log('a fordítás már fut ennél a résznél, az új lejátszáshoz kötöm')
+            if holder.get('partial') and os.path.exists(holder['partial']):
+                _apply_async(player, holder['partial'], token, state)
+            if not quiet:
+                notify('A fordítás már folyamatban – folytatom, nem kezdem elölről', 6000)
         return None
-    IN_PROGRESS.add(job)
+    holder = {'token': token, 'partial': None}
+    IN_PROGRESS[job] = holder
     try:
         cues = src['cues']
         if forditas.looks_hungarian(cues):
@@ -789,7 +800,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         live = {'n': 0, 'last': 0.0}
 
         def progress(done, total, partial):
-            if player is None or state['token'] != token or not player.isPlayingVideo():
+            tok = holder['token']
+            if player is None or state['token'] != tok or not player.isPlayingVideo():
                 return
             # A részleges felirat cseréje a lejátszót egy pillanatra megakaszthatja, ezért az elsőt azonnal,
             # utána legfeljebb percenként egyszer töltjük be (a végleges a fordítás végén úgyis jön).
@@ -799,7 +811,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_%d.srt' % live['n'])
                 with open(p, 'w', encoding='utf-8') as f:
                     f.write(forditas.build_srt(partial))
-                _apply_async(player, p, token, state)
+                holder['partial'] = p
+                _apply_async(player, p, tok, state)
 
         if not quiet:
             notify('Magyar felirat készül…', 5000)
@@ -819,6 +832,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
+        token = holder['token']                   # ha közben újraindult a rész, az új lejátszás kapja
         if player is not None and (state['token'] != token or not player.isPlayingVideo()):
             log('a fordítás kész, de közben másik lejátszás indult, ezért nem töltöm be (token %s/%s)'
                 % (token, state['token']))
@@ -837,6 +851,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
     except forditas.Incomplete as e:
         COOLDOWN['until'] = time.time() + 1800
         log('részleges fordítás: %s' % e)
+        token = holder['token']
         if player is not None and state['token'] == token and player.isPlayingVideo():
             p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_vege.srt')
             with open(p, 'w', encoding='utf-8') as f:
@@ -853,7 +868,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             notify('Nem sikerült lefordítani: %s' % str(e)[:90], 9000)
         return None
     finally:
-        IN_PROGRESS.discard(job)
+        IN_PROGRESS.pop(job, None)
 
 
 def existing_translation(src):
