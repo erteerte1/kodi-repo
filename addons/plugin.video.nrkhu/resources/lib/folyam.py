@@ -36,11 +36,30 @@ def _segments(session, url):
     return [urllib.parse.urljoin(url, l) for l in lines if l and not l.startswith('#')]
 
 
-def fix_cc(data, cc):
-    """Az NRK minden darabja 0-ról kezdi a TS-csomagok folytonossági számlálóját; összefűzve ez a Kodinak
-    sérült adásnak látszik (megakad, a kép megáll). Itt PID-enként folytatólagosra írjuk át."""
+def _pcr_packet(pid, base):
+    base &= (1 << 33) - 1
+    pk = bytearray(b'\xff' * 188)
+    pk[0:4] = bytes([0x47, (pid >> 8) & 0x1f, pid & 0xff, 0x20])     # csak adaptációs mező
+    pk[4] = 183
+    pk[5] = 0x10                                                       # PCR van
+    pk[6:12] = bytes([(base >> 25) & 0xff, (base >> 17) & 0xff, (base >> 9) & 0xff, (base >> 1) & 0xff,
+                      ((base & 1) << 7) | 0x7e, 0])
+    return bytes(pk)
+
+
+def _ts(b, o):
+    return (((b[o] >> 1) & 7) << 30) | (b[o + 1] << 22) | ((b[o + 2] >> 1) << 15) | (b[o + 3] << 7) | (b[o + 4] >> 1)
+
+
+def fix_cc(data, st):
+    """Az NRK darabjainak hibái, amelyek miatt a Kodi a darabhatárokon megakad:
+    - minden darab 0-ról kezdi a TS-csomagok folytonossági számlálóját -> PID-enként folytatólagosra írjuk;
+    - a műsortábla megnevez egy PCR-csatornát (az adás órája), de abban egyetlen csomag sincs ->
+      minden képkocka elé beszúrunk egy órajel-csomagot a kocka időbélyegéből."""
     b = bytearray(data)
     n = len(b) - len(b) % 188
+    cc = st.setdefault('cc', {})
+    out = []
     for o in range(0, n, 188):
         if b[o] != 0x47:
             continue
@@ -48,13 +67,39 @@ def fix_cc(data, cc):
         if pid == 0x1fff:
             continue
         x = b[o + 3]
-        if x & 0x10:                                  # van hasznos teher -> lép a számláló
+        afc = (x >> 4) & 3
+        p = o + 4 + (1 + b[o + 4] if afc & 2 else 0)
+        pusi = b[o + 1] & 0x40
+        if pid == st.get('pcr') and afc & 2 and b[o + 4] and b[o + 5] & 0x10:
+            st['has_pcr'] = True                         # van saját órája, nem kell pótolni
+        if pusi and afc & 1 and p < o + 188:
+            if pid == 0 and 'pmt' not in st and p + 13 <= o + 188:
+                q = p + 1 + b[p]
+                st['pmt'] = ((b[q + 10] & 0x1f) << 8) | b[q + 11]
+            elif pid == st.get('pmt') and 'pcr' not in st:
+                q = p + 1 + b[p]
+                st['pcr'] = ((b[q + 8] & 0x1f) << 8) | b[q + 9]
+                il = ((b[q + 10] & 15) << 8) | b[q + 11]
+                r = q + 12 + il
+                sl = ((b[q + 1] & 15) << 8) | b[q + 2]
+                while r + 5 <= min(q + 3 + sl - 4, o + 188):
+                    if b[r] in (0x1b, 0x24, 0x02) and 'vid' not in st:
+                        st['vid'] = ((b[r + 1] & 0x1f) << 8) | b[r + 2]
+                    r += 5 + (((b[r + 3] & 15) << 8) | b[r + 4])
+            elif (pid == st.get('vid') and not st.get('has_pcr') and st.get('pcr') not in (None, pid)
+                  and b[p] == 0 and b[p + 1] == 0 and b[p + 2] == 1 and p + 19 <= o + 188):
+                fl = b[p + 7]
+                t = _ts(b, p + 14) if fl & 0x40 else (_ts(b, p + 9) if fl & 0x80 else None)
+                if t is not None:
+                    out.append(_pcr_packet(st['pcr'], max(0, t - 9000)))
+        if afc & 1:
             c = (cc.get(pid, -1) + 1) & 15
             cc[pid] = c
             b[o + 3] = (x & 0xf0) | c
         elif pid in cc:
             b[o + 3] = (x & 0xf0) | cc[pid]
-    return bytes(b[:n])
+        out.append(bytes(b[o:o + 188]))
+    return b''.join(out)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -96,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
         stop = threading.Event()
 
         def worker():
-            cc = {}
+            cc = {}                                   # az összefűzés állapota (számlálók, PID-ek)
             for u in segs:
                 if stop.is_set():
                     return
