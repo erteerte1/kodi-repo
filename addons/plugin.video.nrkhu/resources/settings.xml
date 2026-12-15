@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings>
   <category label="Lejátszás">
+    <setting id="folyam" type="bool" label="Folyamatos lejátszás (ha darabonként megakad; tekerni ilyenkor nem lehet)" default="true"/>
     <setting id="quality" type="enum" label="Legnagyobb felbontás (ha akad, vedd lejjebb)" values="Legjobb elérhető|1080p|720p (ajánlott)|540p|360p" default="2"/>
     <setting id="cdn" type="enum" label="Letöltési szerver (ha akad, próbálj másikat)" values="Telenor (ajánlott)|Akamai|Automatikus (az NRK dönt)|GlobalConnect" default="0"/>
     <setting id="player" type="enum" label="Lejátszó" values="Kodi saját lejátszója (ajánlott)|InputStream Adaptive" default="0"/>

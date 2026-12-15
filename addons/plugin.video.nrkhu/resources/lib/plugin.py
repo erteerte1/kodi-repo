@@ -481,7 +481,15 @@ def play(pid, show, title, season, episode):
                     episode = mm.group(1)
         except Exception as e:
             log('metadata: %r' % e)
-    li = stream_item(pick_variant(url), title or show)
+    media = pick_variant(url)
+    if ADDON.getSetting('player') != '1' and ADDON.getSetting('folyam') != 'false':
+        import folyam                       # folyamatos helyi adás a darabokból (a háttérszolgáltatás adja)
+        url = folyam.proxy_url(media)
+        li = stream_item(url, title or show)
+        li.setMimeType('video/mp2t')
+    else:
+        url = media                         # a fordító a ténylegesen lejátszott címet várja
+        li = stream_item(media, title or show)
     tag = li.getVideoInfoTag()
     tag.setTitle(title or show)
     sn = int(season) if str(season).isdigit() else None
