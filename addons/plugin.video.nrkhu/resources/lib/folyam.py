@@ -8,6 +8,7 @@ adja tovább a Kodinak. Csak memóriában tart néhány darabot, lemezre semmit 
 Csak az NRK TV kiegészítő használja.
 """
 import queue
+import re
 import socket
 import threading
 import urllib.parse
@@ -20,6 +21,40 @@ UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 
 def proxy_url(media_url):
     return 'http://127.0.0.1:%d/nrk.ts?u=%s' % (PORT, urllib.parse.quote(media_url, safe=''))
+
+
+def hls_url(media_url):
+    """Javított HLS: a lista ugyanaz, de minden darab ezen a szerveren át, összefésülve jut a Kodihoz
+    (tekerhető, folytatható, a feliratok is a megszokott módon működnek)."""
+    return 'http://127.0.0.1:%d/nrk.m3u8?u=%s' % (PORT, urllib.parse.quote(media_url, safe=''))
+
+
+_SESS = []
+
+
+def _session():
+    if not _SESS:
+        import requests
+        sess = requests.Session()
+        sess.headers['User-Agent'] = UA
+        _SESS.append(sess)
+    return _SESS[0]
+
+
+def rewrite_playlist(text, base):
+    out = []
+    for line in text.splitlines():
+        l = line.strip()
+        if l and not l.startswith('#'):
+            u = urllib.parse.urljoin(base, l)
+            if '.m3u8' in l.split('?')[0]:
+                l = hls_url(u)
+            else:
+                l = 'http://127.0.0.1:%d/seg.ts?u=%s' % (PORT, urllib.parse.quote(u, safe=''))
+        elif l.startswith('#EXT-X-MAP') or l.startswith('#EXT-X-KEY'):
+            l = re.sub(r'URI="([^"]+)"', lambda m: 'URI="%s"' % urllib.parse.urljoin(base, m.group(1)), l)
+        out.append(l)
+    return '\n'.join(out) + '\n'
 
 
 def _segments(session, url):
@@ -152,14 +187,58 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         self.send_response(200)
-        self.send_header('Content-Type', 'video/mp2t')
+        self.send_header('Content-Type', 'application/vnd.apple.mpegurl' if '.m3u8' in self.path else 'video/mp2t')
         self.end_headers()
 
+    def _send(self, body, ctype):
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, socket.error):
+            pass
+
+    def _get(self, url, tries=4):
+        last = None
+        for attempt in range(tries):
+            try:
+                r = _session().get(url, timeout=20)
+                if r.status_code == 200:
+                    return r.content
+                last = 'HTTP %s' % r.status_code
+            except Exception as e:
+                last = repr(e)
+            self._log('letöltés hiba (%d. próba) %s: %s' % (attempt + 1, url[-60:], last))
+        raise RuntimeError(last)
+
     def do_GET(self):
-        q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(self.path).query))
+        parsed = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(parsed.query))
         src = q.get('u')
         if not src:
             self.send_error(404)
+            return
+        if parsed.path == '/nrk.m3u8':
+            try:
+                text = self._get(src).decode('utf-8', 'replace')
+            except Exception:
+                self.send_error(502)
+                return
+            self._send(rewrite_playlist(text, src).encode('utf-8'), 'application/vnd.apple.mpegurl')
+            return
+        if parsed.path == '/seg.ts':
+            try:
+                data = self._get(src)
+            except Exception:
+                self.send_error(502)
+                return
+            try:
+                data = fix_cc(interleave(data), {})
+            except Exception as e:
+                self._log('összefésülés hiba: %r' % e)
+            self._send(data, 'video/mp2t')
             return
         import requests
         sess = requests.Session()                      # egy nyitott kapcsolat az összes darabhoz

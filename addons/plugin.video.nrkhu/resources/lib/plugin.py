@@ -509,8 +509,13 @@ def play(pid, show, title, season, episode):
     url, pl = manifest('program', pid)
     show, title, season, episode = fill_meta(pid, show, title, season, episode)
     media = pick_variant(url)
-    if ADDON.getSetting('player') != '1' and ADDON.getSetting('folyam') != 'false':
-        import folyam                       # folyamatos helyi adás a darabokból (a háttérszolgáltatás adja)
+    mode = ADDON.getSetting('javitas') or '0'
+    if ADDON.getSetting('player') != '1' and mode == '0':
+        import folyam                       # javított HLS: összefésült darabok a háttérszolgáltatáson át
+        url = folyam.hls_url(media)
+        li = stream_item(url, title or show)
+    elif ADDON.getSetting('player') != '1' and mode == '1':
+        import folyam                       # egyetlen folyamatos adás (tartalék mód, tekerés nélkül)
         url = folyam.proxy_url(media)
         li = stream_item(url, title or show)
         li.setMimeType('video/mp2t')
