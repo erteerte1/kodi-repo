@@ -755,16 +755,29 @@ def show_kodi_log():
     for i, l in enumerate(lines):                  # az utolsó lejátszás kezdetétől
         if 'VideoPlayer::OpenFile' in l or 'Opening: ' in l and 'nrk' in l.lower() or 'CVideoPlayer::OpenFile' in l:
             start = i
-    keys = ('VideoPlayer', 'AudioPlayer', 'ActiveAE', 'AESink', 'Clock', 'CDVD', 'Demux', 'MediaCodec', 'Codec',
-            'drop', 'Drop', 'discontinu', 'Discontinu', 'resync', 'Resync', 'buffer', 'Buffer', 'cache', 'Cache',
-            'ERROR', 'WARNING', 'error:', 'Skip', 'skip', 'stream', 'Stream')
-    sel = [l.rstrip() for l in lines[start:] if any(k in l for k in keys) and 'magyarfelirat' not in l
-           and 'nrkhu' not in l][-400:]
-    sel = [re.sub(r'^\d{4}-\d\d-\d\d ', '', l)[:170] for l in sel]
-    debug = any('debug <general>' in l.lower() or ' debug ' in l.lower() for l in lines[start:start + 400])
+    keys = ('stall', 'Stall', 'drop', 'Drop', 'resync', 'Resync', 'discontinu', 'Discontinu', 'ERROR', 'error',
+            'underrun', 'Underrun', 'caching', 'Caching', 'CACHING', 'buffering', 'Buffering', 'late', 'Late',
+            'skip', 'Skip', 'flush', 'Flush', 'sync', 'Sync', 'reset', 'Reset', 'timeout', 'wait', 'Wait',
+            'Clock', 'speed', 'Speed', 'FATAL', 'WARNING', 'warning')
+    tl = [l.rstrip() for l in lines[start:] if any(k in l for k in keys) and 'magyarfelirat' not in l
+          and 'nrkhu' not in l and 'python' not in l.lower() and 'JSONRPC' not in l]
+    # összesítés: azonos üzenetek (számok nélkül) darabszámmal
+    groups = {}
+    for l in tl:
+        msg = re.sub(r'^\S+ \S+ T:\d+\s+', '', l)
+        key = re.sub(r'[-+]?\d+(\.\d+)?', '#', msg)[:110]
+        g = groups.setdefault(key, [0, l[11:23]])
+        g[0] += 1
+    summ = sorted(groups.items(), key=lambda x: -x[1][0])[:25]
+    out = ['== ÖSSZESÍTÉS (darab | első | üzenet) ==']
+    out += ['%4d | %s | %s' % (c, t, k) for k, (c, t) in summ]
+    out += ['', '== AZ UTOLSÓ 40 SOR ==']
+    out += [re.sub(r'^\d{4}-\d\d-\d\d ', '', l)[:150] for l in tl[-40:]]
+    sel = out
+    debug = any(' debug <' in l.lower() for l in lines[start:start + 2000])
     head = '' if debug else ('[COLOR yellow]A hibakereső naplózás nincs bekapcsolva: Beállítások → Rendszer → '
                              'Naplózás → „Hibakeresési naplózás engedélyezése”, utána indíts egy részt.[/COLOR]\n\n')
-    xbmcgui.Dialog().textviewer('Kodi lejátszási napló (%d sor)' % len(sel), head + ('\n'.join(sel) or 'üres'))
+    xbmcgui.Dialog().textviewer('Kodi lejátszási napló – %d gyanús sor' % len(tl), head + ('\n'.join(sel) or 'üres'))
 
 
 # ---------------------------------------------------------------- belépési pont
