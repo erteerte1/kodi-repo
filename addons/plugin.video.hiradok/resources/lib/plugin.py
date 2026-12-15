@@ -330,12 +330,54 @@ def new_counts(name, items):
     return out
 
 
+def resume_position():
+    """Ha a „Folytatás” lett választva: a Kodi által ehhez a listaelemhez mentett pozíció (mp)."""
+    if len(sys_argv) < 4 or 'resume:true' not in str(sys_argv[3]):
+        return 0
+    try:
+        q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetFileDetails',
+             'params': {'file': sys_argv[0] + sys_argv[2], 'media': 'video', 'properties': ['resume']}}
+        r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
+        return float((((r.get('result') or {}).get('filedetails') or {}).get('resume') or {}).get('position') or 0)
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] folytatási pont: %r' % e, xbmc.LOGWARNING)
+        return 0
+
+
+def seek_when_playing(pos):
+    """A YouTube-kiegészítőn át indított videónál a Kodi „Folytatás” pontja elvész (a lejátszást egy másik
+    kiegészítő oldja fel), ezért elindulás után mi tekerünk oda."""
+    player, mon = xbmc.Player(), xbmc.Monitor()
+    for _ in range(120):                        # legfeljebb 60 mp-et várunk az indulásra
+        if mon.waitForAbort(0.5):
+            return
+        try:
+            if player.isPlayingVideo() and player.getTotalTime() > pos:
+                break
+        except Exception:
+            pass
+    else:
+        return
+    xbmc.sleep(800)
+    try:
+        if player.getTime() < pos - 30:         # ha a YouTube-kiegészítő maga már odaugrott, nem bántjuk
+            player.seekTime(pos)
+            xbmc.log('[plugin.video.hiradok] folytatás innen: %d mp' % pos, xbmc.LOGINFO)
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] tekerés: %r' % e, xbmc.LOGWARNING)
+
+
 def play_yt(vid):
     st = state()
     st['watched'][vid] = int(time.time())
     save_state()
+    pos = resume_position()
     li = xbmcgui.ListItem(path='plugin://%s/play/?video_id=%s' % (YT, vid))
+    if pos > 5:
+        li.setProperty('StartOffset', str(int(pos)))
     xbmcplugin.setResolvedUrl(HANDLE, True, li)
+    if pos > 5:
+        seek_when_playing(pos)
 
 
 def set_watched(vid, on):
