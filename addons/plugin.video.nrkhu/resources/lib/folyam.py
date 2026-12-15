@@ -36,6 +36,27 @@ def _segments(session, url):
     return [urllib.parse.urljoin(url, l) for l in lines if l and not l.startswith('#')]
 
 
+def fix_cc(data, cc):
+    """Az NRK minden darabja 0-ról kezdi a TS-csomagok folytonossági számlálóját; összefűzve ez a Kodinak
+    sérült adásnak látszik (megakad, a kép megáll). Itt PID-enként folytatólagosra írjuk át."""
+    b = bytearray(data)
+    n = len(b) - len(b) % 188
+    for o in range(0, n, 188):
+        if b[o] != 0x47:
+            continue
+        pid = ((b[o + 1] & 0x1f) << 8) | b[o + 2]
+        if pid == 0x1fff:
+            continue
+        x = b[o + 3]
+        if x & 0x10:                                  # van hasznos teher -> lép a számláló
+            c = (cc.get(pid, -1) + 1) & 15
+            cc[pid] = c
+            b[o + 3] = (x & 0xf0) | c
+        elif pid in cc:
+            b[o + 3] = (x & 0xf0) | cc[pid]
+    return bytes(b[:n])
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     log_fn = None
@@ -75,6 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         stop = threading.Event()
 
         def worker():
+            cc = {}
             for u in segs:
                 if stop.is_set():
                     return
@@ -89,6 +111,10 @@ class Handler(BaseHTTPRequestHandler):
                         self._log('darab hiba (%d. próba): %r' % (attempt + 1, e))
                     if stop.wait(1.0):
                         return
+                if data is None:
+                    self._log('darab kimaradt: %s' % u)
+                    continue
+                data = fix_cc(data, cc)
                 while not stop.is_set():
                     try:
                         buf.put(data, timeout=1)
