@@ -159,6 +159,8 @@ def add_item(label, url, plot='', thumb='', fanart='', folder=True, playable=Fal
             pass
     if playable:
         li.setProperty('IsPlayable', 'true')
+        if '?m=play&' in url:
+            cm = (cm or []) + [('Letöltés', 'RunPlugin(%s)' % url.replace('?m=play&', '?m=dl&', 1))]
     if cm:
         li.addContextMenuItems(cm)
     xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
@@ -183,6 +185,9 @@ def root():
     add_item('Kezdőlap', url_for(m='page', p='frontpage'), 'Az NRK TV kezdőlapjának ajánlatai')
     add_item('Minden kategória', url_for(m='pages'))
     add_item('Keresés', url_for(m='search'), 'Norvég cím vagy egy szava, előzményekkel')
+    add_item('Letöltött részek', url_for(m='downloads'),
+             'Egy részt a helyi menüjéből (hosszan nyomva) „Letöltés” paranccsal tölthetsz le; itt akadás nélkül, '
+             'a norvég felirattal és a magyar fordítással játszható le.')
     end('files')
 
 
@@ -465,9 +470,7 @@ def sub_rank(s):
     return {'ttv': 0, 'nor': 1}.get(typ, 2)
 
 
-def play(pid, show, title, season, episode):
-    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')
-    url, pl = manifest('program', pid)
+def fill_meta(pid, show, title, season, episode):
     if not show:
         try:
             md = request('/playback/metadata/program/%s' % pid)
@@ -481,6 +484,30 @@ def play(pid, show, title, season, episode):
                     episode = mm.group(1)
         except Exception as e:
             log('metadata: %r' % e)
+    return show, title, season, episode
+
+
+def fetch_subs(pid, pl, limit=2):
+    subs = []
+    if ADDON.getSetting('subs') == 'false':
+        return subs
+    for i, s in enumerate(sorted([s for s in pl.get('subtitles') or [] if s.get('webVtt')], key=sub_rank)[:limit]):
+        try:
+            text = request(s['webVtt'], raw=True).decode('utf-8', 'replace')
+            import mpdsub
+            cues = mpdsub.vtt_cues(text)
+            lang = (s.get('language') or 'nb')[:2].lower()
+            if cues:
+                subs.append((mpdsub.to_srt(cues), lang))
+        except Exception as ex:
+            log('felirat %s: %r' % (s.get('webVtt'), ex), xbmc.LOGWARNING)
+    return subs
+
+
+def play(pid, show, title, season, episode):
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')
+    url, pl = manifest('program', pid)
+    show, title, season, episode = fill_meta(pid, show, title, season, episode)
     media = pick_variant(url)
     if ADDON.getSetting('player') != '1' and ADDON.getSetting('folyam') != 'false':
         import folyam                       # folyamatos helyi adás a darabokból (a háttérszolgáltatás adja)
@@ -500,22 +527,202 @@ def play(pid, show, title, season, episode):
         tag.setEpisode(en)
         if sn:
             tag.setSeason(sn)
-    subs = []
-    if ADDON.getSetting('subs') != 'false':
-        for i, s in enumerate(sorted([s for s in pl.get('subtitles') or [] if s.get('webVtt')], key=sub_rank)[:2]):
-            try:
-                text = request(s['webVtt'], raw=True).decode('utf-8', 'replace')
-                import mpdsub
-                cues = mpdsub.vtt_cues(text)
-                lang = (s.get('language') or 'nb')[:2].lower()
-                if cues:
-                    subs.append((save_srt(pid, i, lang, mpdsub.to_srt(cues)), lang))
-            except Exception as ex:
-                log('felirat %s: %r' % (s.get('webVtt'), ex), xbmc.LOGWARNING)
+    subs = [(save_srt(pid, i, lang, srt), lang) for i, (srt, lang) in enumerate(fetch_subs(pid, pl))]
     if subs:
         announce(subs[0][0], subs[0][1], show if en else '', title or show, sn, en, url)
         li.setSubtitles([p for p, _ in subs])
     xbmcplugin.setResolvedUrl(HANDLE, True, li)
+
+
+# ---------------------------------------------------------------- letöltés
+# A részt egyetlen videófájlba (MPEG-TS) tölti le, mellé a norvég feliratot és egy kis adatlapot.
+# A „Letöltött részek” mappából lejátszva a magyar fordító is ugyanúgy működik, mint élőben.
+def dl_dir(ask=True):
+    d = ADDON.getSetting('dl_dir')
+    if not d and ask:
+        start = '/storage/emulated/0/' if os.path.isdir('/storage/emulated/0/') else ''
+        d = xbmcgui.Dialog().browse(3, 'Hová töltsem le az NRK-részeket?', 'files', '', False, False, start)
+        if d:
+            ADDON.setSetting('dl_dir', d)
+    return xbmcvfs.translatePath(d) if d else ''
+
+
+def safe_name(t):
+    t = re.sub(r'[\\/:*?"<>|]+', ' ', t)
+    return re.sub(r'\s+', ' ', t).strip()[:120] or 'NRK'
+
+
+def pick_variant_dl(url):
+    maxh = MAXH.get(ADDON.getSetting('quality') or '2', 720) or 100000
+    text = request(url, raw=True).decode('utf-8', 'replace')
+    lines = text.splitlines()
+    best = None
+    for i, line in enumerate(lines):
+        if not line.startswith('#EXT-X-STREAM-INF'):
+            continue
+        bw = int((re.search(r'BANDWIDTH=(\d+)', line) or [0, 0])[1])
+        h = int((re.search(r'RESOLUTION=\d+x(\d+)', line) or [0, 0])[1])
+        nxt = next((l for l in lines[i + 1:] if l and not l.startswith('#')), '')
+        if nxt and (not h or h <= maxh) and (best is None or bw > best[0]):
+            best = (bw, urllib.parse.urljoin(url, nxt.strip()))
+    return best[1] if best else url
+
+
+def download(pid, show, title, season, episode):
+    folder = dl_dir()
+    if not folder:
+        return
+    url, pl = manifest('program', pid)
+    show, title, season, episode = fill_meta(pid, show, title, season, episode)
+    sn = int(season) if str(season).isdigit() else None
+    en = int(episode) if str(episode).isdigit() else None
+    name = show or title
+    if en:
+        name += (' S%02dE%02d' % (sn, en)) if sn else (' %d. rész' % en)
+    if title and title != show:
+        name += ' - ' + title
+    base = os.path.join(folder, safe_name(name))
+    if os.path.exists(base + '.ts'):
+        notify('Már le van töltve: %s' % name)
+        return
+    try:
+        os.makedirs(folder, exist_ok=True)
+        open(base + '.part', 'wb').close()
+    except Exception as e:
+        log('letöltési mappa: %r' % e, xbmc.LOGERROR)
+        notify('Ebbe a mappába nem tudok írni – válassz másikat a beállításokban', 8000, err=True)
+        return
+    import requests
+    import folyam
+    sess = requests.Session()
+    sess.headers['User-Agent'] = UA
+    segs = folyam._segments(sess, pick_variant_dl(url))
+    if not segs:
+        os.remove(base + '.part')
+        raise RuntimeError('az NRK nem adott letölthető darabokat')
+    subs = fetch_subs(pid, pl, 1)
+    sub_path = ''
+    if subs:
+        sub_path = base + '.%s.srt' % subs[0][1]
+        with open(sub_path, 'w', encoding='utf-8') as f:
+            f.write(subs[0][0])
+    with open(base + '.nrk.json', 'w', encoding='utf-8') as f:
+        json.dump({'pid': pid, 'show': show if en else '', 'title': title or show, 'season': sn, 'episode': en,
+                   'sub': os.path.basename(sub_path), 'lang': subs[0][1] if subs else ''}, f, ensure_ascii=False)
+    win = xbmcgui.Window(10000)
+    win.clearProperty('nrkhu.dl.stop')
+    mon = xbmc.Monitor()
+    bar = xbmcgui.DialogProgressBG()
+    bar.create('NRK letöltés', name)
+    st, size, ok = {}, 0, True
+    try:
+        with open(base + '.part', 'wb') as out:
+            for k, u in enumerate(segs):
+                if mon.abortRequested() or win.getProperty('nrkhu.dl.stop') == base:
+                    ok = False
+                    break
+                data = None
+                for attempt in range(5):
+                    try:
+                        r = sess.get(u, timeout=30)
+                        if r.status_code == 200:
+                            data = r.content
+                            break
+                    except Exception as e:
+                        log('letöltés, darab %d (%d. próba): %r' % (k, attempt + 1, e), xbmc.LOGWARNING)
+                    if mon.waitForAbort(2):
+                        break
+                if data is None:
+                    log('darab kimaradt: %s' % u, xbmc.LOGWARNING)
+                    continue
+                data = folyam.fix_cc(data, st)
+                out.write(data)
+                size += len(data)
+                pct = int((k + 1) * 100 / len(segs))
+                bar.update(pct, 'NRK letöltés – %d%%' % pct, '%s  (%d MB)' % (name, size // 1048576))
+                win.setProperty('nrkhu.dl.pct.' + os.path.basename(base), str(pct))
+    finally:
+        bar.close()
+        win.clearProperty('nrkhu.dl.pct.' + os.path.basename(base))
+        sess.close()
+    if ok:
+        os.replace(base + '.part', base + '.ts')
+        notify('Letöltve: %s (%d MB)' % (name, size // 1048576), 8000)
+    else:
+        for ext in ('.part', '.nrk.json', '.%s.srt' % (subs[0][1] if subs else 'x')):
+            try:
+                os.remove(base + ext)
+            except Exception:
+                pass
+        notify('A letöltés megszakítva: %s' % name)
+
+
+def downloads():
+    folder = dl_dir(ask=False)
+    if not folder or not os.path.isdir(folder):
+        add_item(grey('Még nincs letöltött rész.'), url_for(m='noop'), folder=False)
+        return end('files')
+    files = sorted([f for f in os.listdir(folder) if f.endswith(('.ts', '.part'))],
+                   key=lambda f: -os.path.getmtime(os.path.join(folder, f)))
+    win = xbmcgui.Window(10000)
+    for f in files:
+        path = os.path.join(folder, f)
+        stem = f.rsplit('.', 1)[0]
+        mb = os.path.getsize(path) // 1048576
+        if f.endswith('.part'):
+            pct = win.getProperty('nrkhu.dl.pct.' + stem)
+            if not pct:
+                continue                       # félbehagyott, régi letöltés
+            add_item(grey('%s – letöltés folyamatban (%s%%)' % (stem, pct)), url_for(m='noop'), folder=False,
+                     cm=[('Letöltés megszakítása', 'RunPlugin(%s)' % url_for(m='dl_stop', f=path[:-5]))])
+            continue
+        add_item('%s  %s' % (stem, grey('%d MB' % mb)), url_for(m='playfile', f=path), folder=False, playable=True,
+                 cm=[('Törlés', 'RunPlugin(%s)' % url_for(m='dl_del', f=path))])
+    if not files:
+        add_item(grey('Még nincs letöltött rész.'), url_for(m='noop'), folder=False)
+    end('videos')
+
+
+def play_file(path):
+    base = path[:-3]
+    meta = {}
+    try:
+        with open(base + '.nrk.json', encoding='utf-8') as f:
+            meta = json.load(f)
+    except Exception:
+        pass
+    li = xbmcgui.ListItem(meta.get('title') or os.path.basename(base), path=path)
+    li.setMimeType('video/mp2t')
+    li.setContentLookup(False)
+    tag = li.getVideoInfoTag()
+    tag.setTitle(meta.get('title') or os.path.basename(base))
+    if meta.get('show') and meta.get('episode'):
+        tag.setTvShowTitle(meta['show'])
+        tag.setMediaType('episode')
+        tag.setEpisode(int(meta['episode']))
+        if meta.get('season'):
+            tag.setSeason(int(meta['season']))
+    xbmcgui.Window(10000).clearProperty('magyarfelirat.source')
+    sub = os.path.join(os.path.dirname(path), meta['sub']) if meta.get('sub') else ''
+    if sub and os.path.exists(sub):
+        li.setSubtitles([sub])
+        announce(sub, meta.get('lang') or 'nb', meta.get('show') or '', meta.get('title') or '',
+                 meta.get('season'), meta.get('episode'), path)
+    xbmcplugin.setResolvedUrl(HANDLE, True, li)
+
+
+def delete_file(path):
+    base = path[:-3]
+    if not xbmcgui.Dialog().yesno('NRK', 'Törlöd?\n%s' % os.path.basename(base)):
+        return
+    for f in os.listdir(os.path.dirname(path)):
+        full = os.path.join(os.path.dirname(path), f)
+        if full == path or full.startswith(base + '.'):
+            try:
+                os.remove(full)
+            except Exception as e:
+                log('törlés %s: %r' % (full, e), xbmc.LOGWARNING)
+    xbmc.executebuiltin('Container.Refresh')
 
 
 def live_play(cid, name):
@@ -572,14 +779,25 @@ def run(argv):
             play(p['i'], p.get('n', ''), p.get('t', ''), p.get('sn', ''), p.get('en', ''))
         elif m == 'live_play':
             live_play(p['c'], p.get('n', ''))
+        elif m == 'dl':
+            download(p['i'], p.get('n', ''), p.get('t', ''), p.get('sn', ''), p.get('en', ''))
+        elif m == 'downloads':
+            downloads()
+        elif m == 'playfile':
+            play_file(p['f'])
+        elif m == 'dl_del':
+            delete_file(p['f'])
+        elif m == 'dl_stop':
+            xbmcgui.Window(10000).setProperty('nrkhu.dl.stop', p['f'])
+            notify('A letöltés leáll…')
         elif m == 'debug':
             show_debug()
     except Exception as e:
         log('hiba (%s): %r' % (m, e), xbmc.LOGERROR)
         notify('Hiba: %s' % str(e)[:100], 8000, err=True)
-        if m in ('play', 'live_play'):
+        if m in ('play', 'live_play', 'playfile'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug'):
+        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'dl', 'dl_del', 'dl_stop'):
             import traceback
             tb = traceback.format_exc()
             log(tb, xbmc.LOGERROR)
