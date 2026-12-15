@@ -786,12 +786,15 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 return None
             xbmc.sleep(3000)
         xbmcvfs.mkdirs(WORK_DIR)
-        live = {'n': 0}
+        live = {'n': 0, 'last': 0.0}
 
         def progress(done, total, partial):
             if player is None or state['token'] != token or not player.isPlayingVideo():
                 return
-            if done < total:                              # minden darab után frissítjük a feliratot
+            # A részleges felirat cseréje a lejátszót egy pillanatra megakaszthatja, ezért az elsőt azonnal,
+            # utána legfeljebb percenként egyszer töltjük be (a végleges a fordítás végén úgyis jön).
+            if done < total and (live['n'] == 0 or time.time() - live['last'] >= 60):
+                live['last'] = time.time()
                 live['n'] += 1
                 p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_%d.srt' % live['n'])
                 with open(p, 'w', encoding='utf-8') as f:
