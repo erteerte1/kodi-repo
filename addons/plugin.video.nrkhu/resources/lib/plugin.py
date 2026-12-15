@@ -742,6 +742,31 @@ def show_debug():
     xbmcgui.Dialog().textviewer('NRK – az utolsó lejátszás adatai', (txt or 'Még nem indítottál videót.')[:60000])
 
 
+def show_kodi_log():
+    """A Kodi naplójának lejátszással kapcsolatos sorai (a dobozról lefényképezhető)."""
+    path = xbmcvfs.translatePath('special://logpath/kodi.log')
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            lines = f.readlines()[-20000:]
+    except Exception as e:
+        xbmcgui.Dialog().ok('NRK', 'A Kodi naplóját nem tudom megnyitni: %s' % e)
+        return
+    start = 0
+    for i, l in enumerate(lines):                  # az utolsó lejátszás kezdetétől
+        if 'VideoPlayer::OpenFile' in l or 'Opening: ' in l and 'nrk' in l.lower() or 'CVideoPlayer::OpenFile' in l:
+            start = i
+    keys = ('VideoPlayer', 'AudioPlayer', 'ActiveAE', 'AESink', 'Clock', 'CDVD', 'Demux', 'MediaCodec', 'Codec',
+            'drop', 'Drop', 'discontinu', 'Discontinu', 'resync', 'Resync', 'buffer', 'Buffer', 'cache', 'Cache',
+            'ERROR', 'WARNING', 'error:', 'Skip', 'skip', 'stream', 'Stream')
+    sel = [l.rstrip() for l in lines[start:] if any(k in l for k in keys) and 'magyarfelirat' not in l
+           and 'nrkhu' not in l][-400:]
+    sel = [re.sub(r'^\d{4}-\d\d-\d\d ', '', l)[:170] for l in sel]
+    debug = any('debug <general>' in l.lower() or ' debug ' in l.lower() for l in lines[start:start + 400])
+    head = '' if debug else ('[COLOR yellow]A hibakereső naplózás nincs bekapcsolva: Beállítások → Rendszer → '
+                             'Naplózás → „Hibakeresési naplózás engedélyezése”, utána indíts egy részt.[/COLOR]\n\n')
+    xbmcgui.Dialog().textviewer('Kodi lejátszási napló (%d sor)' % len(sel), head + ('\n'.join(sel) or 'üres'))
+
+
 # ---------------------------------------------------------------- belépési pont
 def run(argv):
     global sys_argv, HANDLE
@@ -792,12 +817,14 @@ def run(argv):
             notify('A letöltés leáll…')
         elif m == 'debug':
             show_debug()
+        elif m == 'kodilog':
+            show_kodi_log()
     except Exception as e:
         log('hiba (%s): %r' % (m, e), xbmc.LOGERROR)
         notify('Hiba: %s' % str(e)[:100], 8000, err=True)
         if m in ('play', 'live_play', 'playfile'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'dl', 'dl_del', 'dl_stop'):
+        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'kodilog', 'dl', 'dl_del', 'dl_stop'):
             import traceback
             tb = traceback.format_exc()
             log(tb, xbmc.LOGERROR)
