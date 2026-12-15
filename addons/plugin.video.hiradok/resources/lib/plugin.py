@@ -44,7 +44,7 @@ FAV_IDS = ['UC8BRuUwMn6_ObKHR0XwqgcA', 'UCCrgn-XvnJzfITNrxnOSn_A', 'UClUvV6aoYe7
            'UCIITmFAHQ4S1FMDWqhZyQKg', 'UCAEkL4yohbPpCm-HnAQ2PDQ', 'UC_fAjvoGnqySaNM6DRfFiCA',
            'UCW_zf7VdaFoeZqVTlYht4oA', 'UCIJvnG0gzEvKCULljVnkJPQ',
            'UCM-1sd-cXSuCsfWp8QMY_OQ', 'UC2LCz1KRAx0JaosGy-7RcKg', 'UCGoLa-QhHmTxLEdjv_8dxrg',
-           'UCEFpEvuosfPGlV1VyUF6QOA']
+           'UCEFpEvuosfPGlV1VyUF6QOA', 'UCXWxrLy1LV7TWq6YhpC4WPw']
 
 COUNTRIES = [
     ('Magyarország', [
@@ -90,6 +90,7 @@ COUNTRIES = [
         ('ytx', 'HVG', 'HVG Videó', ('UC2LCz1KRAx0JaosGy-7RcKg', None)),
         ('ytx', '444', 'A 444.hu videói', ('UCGoLa-QhHmTxLEdjv_8dxrg', None)),
         ('ytx', 'Partizán', 'Partizán – interjúk, dokumentumfilmek', ('UCEFpEvuosfPGlV1VyUF6QOA', None)),
+        ('ytx', 'Jámbor András', 'Jámbor András országgyűlési képviselő csatornája', ('UCXWxrLy1LV7TWq6YhpC4WPw', None)),
     ]),
     ('Németország', [
         ('addon', 'Tagesschau', 'ARD, 20:00', (ARD, {'mode': 'show', 'href': ARD_GW % 'Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhZ2Vzc2NoYXU'})),
