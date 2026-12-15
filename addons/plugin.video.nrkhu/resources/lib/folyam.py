@@ -51,6 +51,43 @@ def _ts(b, o):
     return (((b[o] >> 1) & 7) << 30) | (b[o + 1] << 22) | ((b[o + 2] >> 1) << 15) | (b[o + 3] << 7) | (b[o + 4] >> 1)
 
 
+def interleave(data):
+    """Az NRK egy darabon belül előbb a teljes 4,8 mp képet küldi, utána a teljes hangot. A Kodi sorban olvas,
+    így a darab első felében elfogy a hangja („audio stream stalled”), ezért minden darabnál kiüríti a puffert
+    és újraszinkronizál – ez az akadás. Itt a kép- és hangcsomagokat időbélyeg szerint összefésüljük."""
+    n = len(data) - len(data) % 188
+    head, units, cur = [], {}, {}
+    for o in range(0, n, 188):
+        if data[o] != 0x47:
+            continue
+        pid = ((data[o + 1] & 0x1f) << 8) | data[o + 2]
+        pk = data[o:o + 188]
+        afc = (data[o + 3] >> 4) & 3
+        p = o + 4 + (1 + data[o + 4] if afc & 2 else 0)
+        is_pes = (data[o + 1] & 0x40 and afc & 1 and p + 14 <= o + 188 and data[p] == 0 and data[p + 1] == 0
+                  and data[p + 2] == 1 and data[p + 3] >= 0xbd)
+        if is_pes:
+            fl = data[p + 7]
+            ts = _ts(data, p + 14) if fl & 0x40 else (_ts(data, p + 9) if fl & 0x80 else None)
+            if ts is None:
+                ts = cur[pid][0] if pid in cur else -1
+            u = [ts, [pk]]
+            units.setdefault(pid, []).append(u)
+            cur[pid] = u
+        elif pid in cur:
+            cur[pid][1].append(pk)
+        else:
+            head.append(pk)                                # PAT, PMT és ami a darab elején jön
+    if len(units) < 2:
+        return data[:n]
+    order = []
+    for pid, lst in units.items():
+        for i, u in enumerate(lst):
+            order.append((u[0], pid, i, u[1]))
+    order.sort(key=lambda x: (x[0], x[1], x[2]))
+    return b''.join(head) + b''.join(b''.join(u[3]) for u in order)
+
+
 def fix_cc(data, st):
     """Az NRK darabjainak hibái, amelyek miatt a Kodi a darabhatárokon megakad:
     - minden darab 0-ról kezdi a TS-csomagok folytonossági számlálóját -> PID-enként folytatólagosra írjuk;
@@ -159,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                 if data is None:
                     self._log('darab kimaradt: %s' % u)
                     continue
-                data = fix_cc(data, cc)
+                data = fix_cc(interleave(data), cc)
                 while not stop.is_set():
                     try:
                         buf.put(data, timeout=1)

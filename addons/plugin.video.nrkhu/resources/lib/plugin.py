@@ -635,7 +635,7 @@ def download(pid, show, title, season, episode):
                 if data is None:
                     log('darab kimaradt: %s' % u, xbmc.LOGWARNING)
                     continue
-                data = folyam.fix_cc(data, st)
+                data = folyam.fix_cc(folyam.interleave(data), st)
                 out.write(data)
                 size += len(data)
                 pct = int((k + 1) * 100 / len(segs))
