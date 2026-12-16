@@ -584,11 +584,29 @@ def _rel_ts(text):
 
 
 def page_entries(query):
-    """Pótlás az RSS helyett: a csatorna „Videók” lapja vagy a lejátszási lista oldala (ytInitialData)."""
-    if query.startswith('channel_id='):
-        path = '/channel/%s/videos' % query.split('=', 1)[1]
-    else:
-        path = '/playlist?list=%s' % query.split('=', 1)[1]
+    """Pótlás az RSS helyett. Csatornánál a „Videók” ÉS az „Élő” lap együtt, mert az élő műsorokat
+    (pl. Magyarország Kedvenc Reggeli Műsora, Dömsödi) a YouTube csak az utóbbin sorolja fel."""
+    if not query.startswith('channel_id='):
+        return _page_items('/playlist?list=%s' % query.split('=', 1)[1])
+    cid = query.split('=', 1)[1]
+    out, seen = [], set()
+    for tab in ('videos', 'streams'):
+        try:
+            items = _page_items('/channel/%s/%s' % (cid, tab))
+        except Exception as e:
+            xbmc.log('[plugin.video.hiradok] %s lap (%s): %r' % (tab, cid, e), xbmc.LOGWARNING)
+            continue
+        for e in items:
+            if e['vid'] not in seen:
+                seen.add(e['vid'])
+                out.append(e)
+    if not out:
+        raise RuntimeError('a YouTube most nem elérhető')
+    out.sort(key=lambda e: e.get('ts') or '', reverse=True)
+    return out
+
+
+def _page_items(path):
     page = http('https://www.youtube.com' + path, YT_HEADERS, timeout=20)
     m = re.search(r'var ytInitialData = (\{.*?\});</script>', page, re.S)
     if not m:
