@@ -1,3 +1,7 @@
+6.3.5
+- A „Közös film- és sorozatkeresés” és az „Új keresés” gombként működik, nem mappaként: a Kodi nem nyeli el az átugrást a találati listára (a 6.3.4-es javítás újra, a tárolóban is).
+- A beírt szó azonnal bekerül a Legutóbbi keresések közé.
+
 6.3.3
 - A háttérfrissítés nem indul el és nem folytatódik, amíg a gyűjtőben keresés vagy listalekérés fut (15 perc múlva újrapróbálja).
 - Minden lekérés indulása, vége, időtartama és hibája bekerül a Kodi naplójába; a hibajelentés a háttérfrissítés és a keresés állapotát is mutatja.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.magyarstream" name="Magyar Stream Gyűjtő" version="6.3.3" provider-name="Magyar Stream">
+<addon id="plugin.video.magyarstream" name="Magyar Stream Gyűjtő" version="6.3.5" provider-name="Magyar Stream">
   <requires><import addon="xbmc.python" version="3.0.0"/></requires>
   <extension point="xbmc.python.pluginsource" library="addon.py"><provides>video</provides></extension>
   <extension point="xbmc.service" library="service.py"/>

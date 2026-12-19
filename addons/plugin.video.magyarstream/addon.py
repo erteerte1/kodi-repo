@@ -58,7 +58,7 @@ def root():
     new=len(watch.new_episodes(PROFILE))
     if not any(routes(PROFILE).values()):
         action_item('[B]Első beállítás: szolgáltatások automatikus felismerése[/B]','discover_all')
-    entry('Közös film- és sorozatkeresés','search')
+    action_item('Közös film- és sorozatkeresés','search_ask')
     entry('Legutóbbi keresések','history')
     entry('Filmek – legutóbb hozzáadottak','catalog',kind='movies')
     entry('Sorozatok – legfrissebb epizódok','catalog',kind='shows')
@@ -970,7 +970,7 @@ def favorites():
     finish(content='files')
 
 def search_history():
-    entry('Új keresés','search')
+    action_item('Új keresés','search_ask')
     for term in history_terms(PROFILE):
         item(term,url('search',term=term),context=[('Keresés törlése az előzményekből','RunPlugin('+url('history_remove',term=term)+')')])
     if history_terms(PROFILE): action_item('Összes keresési előzmény törlése','history_clear')
@@ -1230,6 +1230,13 @@ def main():
             rr=[r for r in sources() if 'filmio' in normalized(name(r)) or 'filmio' in normalized(r['addonid'])]
             source_list(rr) if rr else (notice('Nincs telepített Filmio Kodi-kiegészítő. A hivatalos Filmio alkalmazást külön használd, ha támogatott az eszközödön.'),finish(False))
         elif a=='catalog' and kind in ('movies','shows','both'): show_cached(kind)
+        elif a=='search_ask':
+            # gombként fut (nem mappaként), így a Kodi nem nyeli el az átugrást a találati listára
+            term=D.input('Film- vagy sorozatcím').strip(); finish(False)
+            if term:
+                save_search(term)          # rögtön az előzmények közé, akkor is, ha valami később elakadna
+                xbmc.log(ID+': keresés indul: '+term,xbmc.LOGINFO)
+                xbmc.executebuiltin('Container.Update(%s)'%url('search',term=term))
         elif a=='search':
             term=(p.get('term') or '').strip()
             if term:
