@@ -23,6 +23,7 @@ A már feltelepített bővítmények (ugyanazzal az azonosítóval) újratelepí
 | plugin.video.videomediaset | Mediaset Infinity – Piers (GPL-3.0 fork; eredeti szerzők: phate89, aracnoz) |
 | plugin.video.videomediasethu | Mediaset Infinity – Piers (VPN) – saját azonosítójú példány automatikus VPN-váltással |
 | script.vpnvalto | VPN-váltó – automatikus OpenVPN-országváltás a kiegészítőkhöz |
+| script.kodimentes | Kodi-mentés – beállítások mentése és visszaállítása egy privát GitHub-tároló kiadásaiba |
 | plugin.video.raitvhu | Rai Play (VPN) – a hivatalos Rai Play 4.6.0 saját példánya (GPL-3.0; eredeti szerzők: Nightflyer, cttynul, maxbambi, fabpolli) |
 | plugin.video.drnuhu | DR TV (VPN) – a hivatalos DR TV 7.3.0 saját példánya (GPL-2.0; eredeti szerző: TermeHansen) |
 | plugin.video.ivysilanihu | iVysílání (VPN) – az iVysílání 2.4.0 saját példánya (eredeti szerző: waladir) |

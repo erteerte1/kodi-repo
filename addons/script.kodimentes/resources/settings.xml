@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="GitHub">
+    <setting id="tulaj" type="text" label="GitHub-felhasználónév" default="erteerte1"/>
+    <setting id="tarolo" type="text" label="Privát tároló neve" default="kodi-mentes"/>
+    <setting id="kulcs" type="text" option="hidden" label="Hozzáférési kulcs (token)" default=""/>
+    <setting type="action" label="Kapcsolat ellenőrzése" action="RunScript(script.kodimentes,proba)"/>
+  </category>
+  <category label="Mentés">
+    <setting id="doboz" type="text" label="Ennek a boxnak a neve (pl. Saját, Mama)" default=""/>
+    <setting id="kiegeszitok" type="bool" label="A kiegészítők fájljait is mentse" default="true"/>
+    <setting id="megtart" type="number" label="Ennyi mentést tartson meg boxonként" default="5"/>
+    <setting id="auto" type="bool" label="Automatikus mentés" default="false"/>
+    <setting id="gyakorisag" type="enum" label="Milyen gyakran" values="Hetente|Naponta" default="0" visible="eq(-1,true)"/>
+    <setting id="utolso" type="text" label="" default="" visible="false"/>
+  </category>
+</settings>
