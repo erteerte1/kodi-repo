@@ -643,32 +643,44 @@ def _key_from_text(t):
     return m.group(0) if m else ''
 
 
-def gemini_key(a, roots):
-    """A kulcs a beállításokból, vagy egy 'gemini' nevű szövegfájlból (gemini_kulcs.txt,
-    gemini_kulcs.txt.txt stb.) a Felirat mappában vagy a meghajtó gyökerében."""
-    k = _key_from_text(a.getSetting('gemini_key'))
-    if k:
-        return k
+def gemini_keys(a, roots):
+    """Az összes Gemini-kulcs, sorrendben: a beállításbeli, majd a 'gemini' nevű szövegfájlok
+    (gemini_kulcs.txt, gemini_kulcs2.txt stb.) kulcsai a Felirat mappában vagy a meghajtó
+    gyökerében. Egy fájlban több kulcs is lehet, soronként egy: az első a fő kulcs,
+    a többi tartalék, amelyre a fordító vált, ha az előzőnek elfogyott a napi kerete."""
+    keys = []
+
+    def add(k):
+        if k and k not in keys:
+            keys.append(k)
+
+    add(_key_from_text(a.getSetting('gemini_key')))
     places = list(roots) + [fallback_root()]
     for r in roots:                                     # a meghajtó gyökere is (Felirat mappa szülője)
         parent = re.sub(r'[^\\/]+[\\/]?$', '', r.rstrip('/\\') + '/')
         if parent and parent not in places:
             places.append(parent)
     for r in places:
-        for f in listdir(r)[1]:
+        for f in sorted(listdir(r)[1], key=lambda x: x.lower()):
             n = norm(f)
             if 'gemini' in n and (n.endswith('txt') or 'kulcs' in n or 'key' in n):
                 try:
                     h = xbmcvfs.File(join(r, f))
                     raw = h.readBytes()
                     h.close()
-                    k = _key_from_text(bytes(raw).decode('utf-8', 'ignore'))
-                    if k:
-                        log('Gemini-kulcs innen: %s' % join(r, f))
-                        return k
+                    found = re.findall(r'AIza[0-9A-Za-z_\-]{20,}', bytes(raw).decode('utf-8', 'ignore'))
+                    if found:
+                        log('Gemini-kulcs(ok) innen: %s (%d db)' % (join(r, f), len(found)))
+                    for k in found:
+                        add(k)
                 except Exception as e:
                     log('kulcsfájl hiba: %r' % e)
-    return ''
+    return keys
+
+
+def gemini_key(a, roots):
+    keys = gemini_keys(a, roots)
+    return keys[0] if keys else ''
 
 
 def fresh_item():
@@ -786,10 +798,10 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if forditas.looks_hungarian(cues):
             log('a forrásfelirat már magyar, nem fordítom')
             return None
-        key = gemini_key(a, roots)
+        key = gemini_keys(a, roots)
         use_google = a.getSetting('engine') != '2'          # 0: Gemini+Google, 1: csak Google, 2: csak Gemini
         if a.getSetting('engine') == '1':
-            key = ''
+            key = []
         if not key and a.getSetting('engine') != '1':
             log('nincs Gemini-kulcs; keresett helyek: %r' % roots)
             notify('Nem találom a Gemini-kulcsot (Felirat/%s)' % KEY_FILE, 8000)

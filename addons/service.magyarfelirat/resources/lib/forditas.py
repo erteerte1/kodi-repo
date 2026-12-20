@@ -125,7 +125,7 @@ NET_ERRORS = (urllib.error.URLError, httpclient.HTTPException, ConnectionError, 
 
 # ---------------------------------------------------------------- Gemini
 _MODEL_CACHE = {}
-_BAD_MODELS = {}                 # modell -> eddig ne próbáljuk (a napi keret reggel 9-kor újraindul)
+_BAD_MODELS = {}                 # (kulcs, modell) -> eddig ne próbáljuk (a napi keret reggel 9-kor újraindul)
 ALLOW_LITE = True                # a szolgáltatás beállítja
 LOG = lambda m: None          # a szolgáltatás beállítja
 
@@ -170,7 +170,7 @@ def ranked_models(key):
     for n in [m for m, until in _BAD_MODELS.items() if until < now]:
         del _BAD_MODELS[n]
     return [n for n in _MODEL_CACHE[key]
-            if n not in _BAD_MODELS and (ALLOW_LITE or 'lite' not in n.lower())]
+            if (key, n) not in _BAD_MODELS and (ALLOW_LITE or 'lite' not in n.lower())]
 
 
 def pick_model(key, wanted=''):
@@ -324,7 +324,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0):
                         break
                 else:
                     if not model:                                    # másik modellt próbálunk
-                        _BAD_MODELS[model_name] = time.time() + 3 * 3600
+                        _BAD_MODELS[(key, model_name)] = time.time() + 3 * 3600
                         model_name = pick_model(key)
                         body['generationConfig'] = base_config(model_name)
                     else:
@@ -339,7 +339,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0):
                     waits += 1
                     continue
                 # napi keret elfogyott / a modellnek nincs ingyenes kerete / megszűnt: következő modell
-                _BAD_MODELS[model_name] = time.time() + 3 * 3600
+                _BAD_MODELS[(key, model_name)] = time.time() + 3 * 3600
                 LOG('Gemini: %s nem használható most (HTTP %d), másik modellt próbálok' % (model_name, e.code))
                 model_name = pick_model(key)                         # QuotaError, ha nincs több
                 waits = 0
@@ -498,11 +498,26 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     texts = [b for _, b in cues]
     out = list(texts)
     engines = set()
-    gemini_ok = bool(key)
+    keys = [k for k in (key if isinstance(key, (list, tuple)) else [key]) if k]
+    ki = 0                                            # az épp használt kulcs (0 = fő, 1.. = tartalék)
+    gemini_ok = bool(keys)
     google_ok = use_google
     parts = list(chunks(len(texts), start_at))
     sname = SRC_NAMES.get(src, src)
     reason = ''
+
+    def next_key(why):
+        """A mostani kulcs kerete elfogyott / nem működik: a következőre váltunk, ha van."""
+        nonlocal ki
+        if ki + 1 < len(keys):
+            ki += 1
+            log('%s – a(z) %d. (tartalék) Gemini-kulcsra váltok (…%s)' % (why, ki + 1, keys[ki][-4:]))
+            return True
+        return False
+
+    def engine_name():
+        return 'Gemini' if ki == 0 else 'Gemini (tartalékkulcs)'
+
     for k, (a, b) in enumerate(parts):
         piece = texts[a:b]
         done = None
@@ -513,31 +528,41 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             except Exception as e:
                 log('Google Fordító (első választás) nem megy: %r – Geminire váltok' % e)
                 google_ok = False
-        if done is None and gemini_ok:
+        while done is None and gemini_ok:
+            cur = keys[ki]
             try:
-                done = gemini_translate(piece, key, model, sname, show)
-                engines.add('Gemini')
+                done = gemini_translate(piece, cur, model, sname, show)
+                engines.add(engine_name())
+                break
             except QuotaError as e:
-                log('Gemini-keret: %s' % e)
+                log('Gemini-keret (%d. kulcs): %s' % (ki + 1, e))
+                if next_key('elfogyott a Gemini-keret'):
+                    continue
                 reason = 'elfogyott a Gemini mai kerete'
                 gemini_ok = False
             except KeyError_ as e:
-                log(str(e))
+                log('%s (%d. kulcs)' % (e, ki + 1))
+                if next_key('nem működő Gemini-kulcs'):
+                    continue
                 reason = str(e)
                 gemini_ok = False
             except Exception as e:                      # rossz válasz: kisebb darabokban újra
                 log('Gemini hiba (%r), két részben próbálom' % e)
                 try:
                     h = len(piece) // 2
-                    done = (gemini_translate(piece[:h], key, model, sname, show) +
-                            gemini_translate(piece[h:], key, model, sname, show))
-                    engines.add('Gemini')
-                except QuotaError:
+                    done = (gemini_translate(piece[:h], cur, model, sname, show) +
+                            gemini_translate(piece[h:], cur, model, sname, show))
+                    engines.add(engine_name())
+                    break
+                except (QuotaError, KeyError_) as e2:
+                    if next_key('Gemini: %s' % str(e2)[:60]):
+                        continue
                     reason = 'elfogyott a Gemini mai kerete'
                     gemini_ok = False
                 except Exception as e2:
                     log('Gemini megint hibázott: %r' % e2)
                     reason = 'Gemini-hiba: %s' % str(e2)[:70]
+                    break
         if done is None and google_ok:
             try:
                 done = google_translate(piece, src)
@@ -554,6 +579,6 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
         out[a:b] = done
         if progress:
             progress(k + 1, len(parts), [(cues[i][0], out[i]) for i in range(len(cues))])
-        if k + 1 < len(parts) and 'Gemini' in engines and gemini_ok:
+        if k + 1 < len(parts) and any(e.startswith('Gemini') for e in engines) and gemini_ok:
             time.sleep(4)                               # ne fussunk bele a percenkénti keretbe
     return [(cues[i][0], out[i]) for i in range(len(cues))], engines
