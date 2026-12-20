@@ -99,11 +99,16 @@ def mentes_most():
     dlg.close()
     xbmcaddon.Addon().setSetting("utolso", str(int(time.time())))
     szoveg = "Elmentve: %s\nMéret: %.1f MB" % (nev, meret / 1048576.0)
-    if kihagyott:
-        szoveg += "\n%d túl nagy fájl kimaradt (a naplóban látod, melyek)." % len(kihagyott)
-        for k in kihagyott:
-            mentes.L("tul nagy, kimaradt: %s" % k)
-    D.ok("Kodi-mentés – SIKERÜLT", szoveg)
+    if not kihagyott:
+        D.ok("Kodi-mentés – SIKERÜLT", szoveg)
+        return
+    sorok = []
+    for rel, m in kihagyott:
+        mentes.L("tul nagy, kimaradt: %s (%.0f MB)" % (rel, m / 1048576.0))
+        sorok.append("• %s  (%.0f MB)" % (rel, m / 1048576.0))
+    D.textviewer("Kodi-mentés – SIKERÜLT",
+                 szoveg + "\n\nEzek a fájlok túl nagyok (300 MB fölött), ezért kimaradtak:\n\n"
+                 + "\n".join(sorok))
 
 
 def _valaszt(b, cim):

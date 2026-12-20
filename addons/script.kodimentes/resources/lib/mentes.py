@@ -82,7 +82,7 @@ def fajlok(kiegeszitokkel):
                 except OSError:
                     continue
                 if meret > NAGY_FAJL:
-                    kihagyott.append(rel)
+                    kihagyott.append((rel, meret))
                     continue
                 eredmeny.append((rel, teljes, meret))
     return eredmeny, kihagyott

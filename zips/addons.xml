@@ -833,7 +833,7 @@ v2.1.0 (2022-06-01)
     </extension>
 </addon>
 
-<addon id="script.kodimentes" name="Kodi-mentés" version="1.0.1" provider-name="Tamas">
+<addon id="script.kodimentes" name="Kodi-mentés" version="1.0.2" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -847,7 +847,8 @@ v2.1.0 (2022-06-01)
     <description lang="hu_HU">Beállítások, kedvencek, adatbázis és a kiegészítők beállításai – bélyegképek nélkül – egy privát GitHub-tároló kiadásaiba (Releases). Bármelyik boxon visszaállítható. Automatikus mentés is kérhető.</description>
     <platform>all</platform>
     <license>MIT</license>
-    <news>1.0.1 – a GitHub-kulcs betölthető szövegfájlból (pl. pendrive-ról), gépelés nélkül
+    <news>1.0.2 – a mentés végén kiírja a kimaradt nagy fájlok nevét és méretét
+1.0.1 – a GitHub-kulcs betölthető szövegfájlból (pl. pendrive-ról), gépelés nélkül
 1.0.0 – első változat: mentés, visszaállítás, régi mentések törlése, automatikus mentés</news>
     <assets>
       <icon>icon.png</icon>
