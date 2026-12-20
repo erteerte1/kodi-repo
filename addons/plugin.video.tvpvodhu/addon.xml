@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.tvpvodhu" name="TVP VOD (lengyel)" version="1.0.1" provider-name="Tamas">
+<addon id="plugin.video.tvpvodhu" name="TVP VOD (lengyel)" version="1.1.0" provider-name="Tamas">
   <requires>
+    <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0" optional="true"/>
   </requires>
@@ -12,7 +13,7 @@
     <description lang="hu_HU">vod.tvp.pl: sorozatok, játékfilmek, dokumentumfilmek, műsorok, hírek, Teatr Telewizji, felújított klasszikusok, gyerekműsorok; élő TVP-csatornák; keresés előzményekkel. Ha a műsorhoz van lengyel felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A fizetős tartalmak jelölve vannak.</description>
     <summary lang="en_GB">TVP VOD (Polish public TV) with subtitles</summary>
     <description lang="en_GB">vod.tvp.pl catalogue and live channels; Polish subtitles are loaded and passed to the Hungarian translator service.</description>
-    <news>1.0.1: a lejátszott résznél átadja a sorozat nevét, évadát és részszámát (a már lefordított felirat így újrafordítás nélkül betöltődik). 1.0.0: első kiadás.</news>
+    <news>1.1.0: automatikus VPN-váltás – megnyitáskor magától lengyel szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.1: a lejátszott résznél átadja a sorozat nevét, évadát és részszámát (a már lefordított felirat így újrafordítás nélkül betöltődik). 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>

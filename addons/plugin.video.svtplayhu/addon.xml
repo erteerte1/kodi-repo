@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.svtplayhu" name="SVT Play (svéd közmédia)" version="1.0.2" provider-name="Tamas">
+<addon id="plugin.video.svtplayhu" name="SVT Play (svéd közmédia)" version="1.1.0" provider-name="Tamas">
   <requires>
+    <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
     <import addon="script.module.requests" version="2.22.0"/>
@@ -13,7 +14,7 @@
     <description lang="hu_HU">SVT Play: élő adás, hírek (Aktuellt, Rapport, Agenda), népszerű és legújabb műsorok, kategóriák, műsorok A–Ö, keresés előzményekkel. Az adásokat az InputStream Adaptive játssza le, így a külön hangsávos sorozatok is elindulnak. A műsorok nagy része Svédországon kívül is nézhető, a „csak Svédországban” jelzésűekhez és az élő adáshoz svéd VPN kell. A svéd feliratot betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A lekérdezések azonosítói a régi SVT Play kiegészítőből (nilzen, GPL-3.0) származnak.</description>
     <summary lang="en_GB">SVT Play live and on demand, with Swedish subtitles</summary>
     <description lang="en_GB">Swedish public TV catalogue and live channels played through InputStream Adaptive; Swedish subtitles are passed to the Hungarian translator service.</description>
-    <news>1.0.2: a katalógust a régi SVT Play kiegészítővel azonos módon (requests modul) kéri le. 1.0.1: a katalógus kapcsolatbontása (SSL: UNEXPECTED_EOF) ellen több fejléc-változat és újrapróbálás. 1.0.0: első kiadás.</news>
+    <news>1.1.0: automatikus VPN-váltás – megnyitáskor magától svéd szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.2: a katalógust a régi SVT Play kiegészítővel azonos módon (requests modul) kéri le. 1.0.1: a katalógus kapcsolatbontása (SSL: UNEXPECTED_EOF) ellen több fejléc-változat és újrapróbálás. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>

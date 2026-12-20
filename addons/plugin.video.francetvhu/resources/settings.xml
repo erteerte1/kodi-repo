@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
+</settings>

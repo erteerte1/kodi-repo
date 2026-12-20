@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="script.vpnvalto" name="VPN-váltó" version="1.2.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.python.module" library="lib"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Automatikus VPN-országváltás a Kodi-kiegészítőkhöz</summary>
+    <summary lang="en_GB">Automatic VPN country switching for Kodi add-ons</summary>
+    <description lang="hu_HU">Az OpenVPN for Android profiljait (DE, FR, PL …) kapcsolja a kiegészítők indításakor, és megvárja, amíg a kapcsolat felépül. A Programok menüből tesztelhető.</description>
+    <description lang="en_GB">Switches OpenVPN for Android profiles when an add-on starts and waits until the tunnel is up.</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <news>1.2.0 – főkapcsoló (automatikus váltás mindenhol be/ki); kiegeszito_indul() a kiegészítőknek, saját be/ki beállítással
+1.1.0 – szerver kipróbálása és alapértelmezett szerver országonként; bevált országok; érthetőbb hibaüzenet hiányzó profilnál; gyorsabb ellenőrzés
+1.0.1 – a Program-kiegészítők között jelenik meg; Dánia hozzáadva
+1.0.0 – első, tesztváltozat</news>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

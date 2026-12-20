@@ -4,4 +4,7 @@
     <setting id="subs" type="bool" label="Finn felirat betöltése (a magyar fordításhoz kell)" default="true"/>
     <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.yleareenahu/?m=debug)"/>
   </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
 </settings>

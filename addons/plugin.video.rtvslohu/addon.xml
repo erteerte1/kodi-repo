@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.rtvslohu" name="RTV Slovenija (szlovén közmédia)" version="1.0.0" provider-name="Tamas">
+<addon id="plugin.video.rtvslohu" name="RTV Slovenija (szlovén közmédia)" version="1.1.0" provider-name="Tamas">
   <requires>
+    <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
     <import addon="script.module.requests" version="2.22.0"/>
@@ -13,7 +14,7 @@
     <description lang="hu_HU">RTV Slovenija: élő adás (TV SLO 1–3, MMC TV, Koper, Maribor), a lendvai magyar szerkesztőség műsorai (Hidak, Határtalan, Kanapé, Pitypang…), hírek (Dnevnik, Odmevi, Tednik, Globus), műfajok, műsorok A–Ž, legújabb felvételek, keresés előzményekkel. A szlovén feliratot a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A műsorok nagy része külföldről is nézhető; a vásárolt filmekhez, sorozatokhoz szlovén VPN kell.</description>
     <summary lang="en_GB">RTV Slovenija (RTV 365) live and on demand</summary>
     <description lang="en_GB">Slovenian public TV archive and live channels; Slovenian subtitles are passed to the Hungarian translator service.</description>
-    <news>1.0.0: első kiadás.</news>
+    <news>1.1.0: automatikus VPN-váltás – megnyitáskor magától szlovén szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>

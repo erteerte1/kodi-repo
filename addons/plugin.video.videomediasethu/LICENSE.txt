@@ -1,0 +1,2 @@
+This compatibility fork is distributed under the GNU General Public License v3.0 or later.
+Upstream Mediaset Kodi addon authors phate89 and aracnoz are credited in addon.xml.

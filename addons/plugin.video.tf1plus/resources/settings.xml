@@ -5,4 +5,7 @@
     <setting id="password" type="text" label="Jelszó" option="hidden" default=""/>
     <setting type="lsep" label="Francia IP-cím (VPN) kell a lejátszáshoz."/>
   </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
 </settings>

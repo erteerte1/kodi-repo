@@ -21,6 +21,8 @@ A már feltelepített bővítmények (ugyanazzal az azonosítóval) újratelepí
 | plugin.video.ardsub | ARD Mediathek + feliratok |
 | plugin.video.artesub | ARTE Mediathek + feliratok |
 | plugin.video.videomediaset | Mediaset Infinity – Piers (GPL-3.0 fork; eredeti szerzők: phate89, aracnoz) |
+| plugin.video.videomediasethu | Mediaset Infinity – Piers (VPN) – saját azonosítójú példány automatikus VPN-váltással |
+| script.vpnvalto | VPN-váltó – automatikus OpenVPN-országváltás a kiegészítőkhöz |
 | plugin.video.magyarstream | Magyar Stream Gyűjtő |
 | service.magyarfelirat | Magyar felirat automatikusan |
 | plugin.program.feliratszinkron | Feliratszinkron |

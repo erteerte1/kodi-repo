@@ -34,7 +34,10 @@ ARD = 'plugin.video.ardsub'
 ZDF = 'plugin.video.zdfsub'
 ARTE = 'plugin.video.artesub'
 RAI = 'plugin.video.raitv'
-MEDIASET = 'plugin.video.videomediaset'
+# a VPN-es saját példányt használja, ha telepítve van
+MEDIASET = ('plugin.video.videomediasethu'
+            if xbmc.getCondVisibility('System.HasAddon(plugin.video.videomediasethu)')
+            else 'plugin.video.videomediaset')
 
 ADDON_NAMES = {ARD: 'ARD Mediathek + feliratok', ZDF: 'ZDF Mediathek + feliratok', ARTE: 'ARTE Mediathek + feliratok',
                RAI: 'Rai Play', MEDIASET: 'Mediaset Infinity – Piers', YT: 'YouTube'}

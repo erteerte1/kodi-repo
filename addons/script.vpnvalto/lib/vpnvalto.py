@@ -1,0 +1,381 @@
+# -*- coding: utf-8 -*-
+"""
+VPN-váltó – közös modul Tamás Kodi-kiegészítőihez.
+
+Használat egy kiegészítő legelején:
+
+    import vpnvalto
+    if not vpnvalto.biztosit("IT"):
+        sys.exit()
+
+Az "OpenVPN for Android" (de.blinkt.openvpn) profiljait kapcsolja.
+Profilnevek: országkód (IT), a tartalék szerverek sorszámmal (IT-2, IT-3 …).
+"HU" = otthon: ilyenkor a VPN kikapcsol.
+"""
+import json
+import os
+import sys
+import re
+import time
+import urllib.request
+
+import xbmc
+import xbmcgui
+import xbmcvfs
+
+ADDON_ID = "script.vpnvalto"
+OVPN_PKG = "de.blinkt.openvpn"
+OTTHON = "HU"
+MAX_TARTALEK = 6          # IT, IT-2 … IT-6 jelenik meg a szerverválasztóban
+
+GYORSITOTAR_MP = 120      # ennyi ideig hiszi el ellenőrzés nélkül az utolsó országot
+VARAKOZAS_MP = 20         # bevált országnál az első próbálkozás türelmi ideje
+TARTALEK_MP = 15          # bevált országnál a második módszer türelmi ideje
+UJ_ORSZAG_MP = 15         # még nem bevált országnál (lehet, hogy nincs is profil)
+
+ORSZAGOK = {
+    "DE": ("német", "Németország"),
+    "AT": ("osztrák", "Ausztria"),
+    "CH": ("svájci", "Svájc"),
+    "FR": ("francia", "Franciaország"),
+    "IT": ("olasz", "Olaszország"),
+    "PL": ("lengyel", "Lengyelország"),
+    "CZ": ("cseh", "Csehország"),
+    "SK": ("szlovák", "Szlovákia"),
+    "SI": ("szlovén", "Szlovénia"),
+    "HR": ("horvát", "Horvátország"),
+    "RS": ("szerb", "Szerbia"),
+    "RO": ("román", "Románia"),
+    "SE": ("svéd", "Svédország"),
+    "NO": ("norvég", "Norvégia"),
+    "DK": ("dán", "Dánia"),
+    "FI": ("finn", "Finnország"),
+    "IS": ("izlandi", "Izland"),
+    "GB": ("brit", "Egyesült Királyság"),
+    "HU": ("magyar", "Magyarország (VPN ki)"),
+}
+
+_WIN = xbmcgui.Window(10000)
+_PROP = "vpnvalto.orszag"
+
+
+def _log(szoveg):
+    xbmc.log("[vpnvalto] " + szoveg, xbmc.LOGINFO)
+
+
+# ---------------------------------------------------------------- tárolt állapot
+
+def _allapot_fajl():
+    mappa = xbmcvfs.translatePath("special://profile/addon_data/%s/" % ADDON_ID)
+    if not xbmcvfs.exists(mappa):
+        xbmcvfs.mkdirs(mappa)
+    return os.path.join(mappa, "allapot.json")
+
+
+def _allapot():
+    alap = {"modszer": None, "profil": {}, "bevalt": [], "automatikus": True}
+    try:
+        with open(_allapot_fajl(), encoding="utf-8") as f:
+            alap.update(json.load(f))
+    except Exception:  # noqa: BLE001
+        # 1.0.x-ből megmaradt módszerfájl átvétele
+        try:
+            regi = os.path.join(os.path.dirname(_allapot_fajl()), "modszer.txt")
+            with open(regi, encoding="utf-8") as f:
+                alap["modszer"] = f.read().strip() or None
+        except Exception:  # noqa: BLE001
+            pass
+    return alap
+
+
+def _allapot_ment(a):
+    try:
+        with open(_allapot_fajl(), "w", encoding="utf-8") as f:
+            json.dump(a, f, ensure_ascii=False, indent=1)
+    except Exception as hiba:  # noqa: BLE001
+        _log("allapot mentes hiba: %s" % hiba)
+
+
+def bevalt_modszer():
+    m = _allapot().get("modszer")
+    return m if m in MODSZEREK else None
+
+
+def alap_profil(orszag):
+    """Melyik profil az alapértelmezett az adott országhoz (pl. IT-2)."""
+    return _allapot()["profil"].get(orszag, orszag)
+
+
+def alap_profil_beallit(orszag, profil):
+    a = _allapot()
+    if profil == orszag:
+        a["profil"].pop(orszag, None)
+    else:
+        a["profil"][orszag] = profil
+    _allapot_ment(a)
+
+
+def bevalt_orszagok():
+    return list(_allapot().get("bevalt", []))
+
+
+def _siker_ment(orszag, modszer=None):
+    a = _allapot()
+    if orszag != OTTHON and orszag not in a["bevalt"]:
+        a["bevalt"].append(orszag)
+    if modszer:
+        a["modszer"] = modszer
+    _allapot_ment(a)
+
+
+def automatikus_be():
+    """Főkapcsoló: ha False, a kiegészítők nem váltanak VPN-t (kézi NordVPN-es mód)."""
+    return bool(_allapot().get("automatikus", True))
+
+
+def automatikus_beallit(be):
+    a = _allapot()
+    a["automatikus"] = bool(be)
+    _allapot_ment(a)
+    torol_gyorsitotar()
+
+
+def profil_lista(orszag):
+    return [orszag] + ["%s-%d" % (orszag, i) for i in range(2, MAX_TARTALEK + 1)]
+
+
+# ---------------------------------------------------------------- ország
+
+def jelenlegi_orszag(timeout=4):
+    """Melyik országból látszik most a box (kétbetűs kód), vagy None."""
+    forrasok = (
+        ("https://ipinfo.io/country", lambda t: t.strip()),
+        ("https://api.country.is/", lambda t: json.loads(t).get("country", "")),
+        ("http://ip-api.com/line/?fields=countryCode", lambda t: t.strip()),
+    )
+    for url, kinyer in forrasok:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Kodi-VPNvalto/1.1"})
+            with urllib.request.urlopen(req, timeout=timeout) as valasz:
+                kod = kinyer(valasz.read().decode("utf-8", "ignore")).upper()
+            if re.fullmatch(r"[A-Z]{2}", kod or ""):
+                return kod
+        except Exception as hiba:  # noqa: BLE001
+            _log("orszaglekeres hiba (%s): %s" % (url, hiba))
+    return None
+
+
+def _gyorsitotar():
+    try:
+        kod, ido = _WIN.getProperty(_PROP).split("|")
+        if time.time() - float(ido) < GYORSITOTAR_MP:
+            return kod
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def _gyorsitotar_ment(kod):
+    _WIN.setProperty(_PROP, "%s|%f" % (kod, time.time()))
+
+
+def torol_gyorsitotar():
+    _WIN.clearProperty(_PROP)
+
+
+# ---------------------------------------------------------------- Android
+
+def _parancs(csomag, intent="", extrak=None, osztaly=""):
+    ex = json.dumps(extrak) if extrak else ""
+    args = [csomag, intent, "", "", "", ex, "", "", osztaly]
+    while args and args[-1] == "":
+        args.pop()
+    cmd = "StartAndroidActivity(%s)" % ",".join('"%s"' % a.replace('"', '\\"') for a in args)
+    _log(cmd)
+    xbmc.executebuiltin(cmd)
+
+
+def _kodi_csomag():
+    for ut in ("special://xbmc/", "special://home/"):
+        m = re.search(r"/(?:data|user/\d+)/([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/",
+                      xbmcvfs.translatePath(ut))
+        if m:
+            return m.group(1)
+    return "org.xbmc.kodi"
+
+
+def _kodi_elore():
+    _parancs(_kodi_csomag())
+
+
+def _inditas_api(profil):
+    _parancs(OVPN_PKG, "android.intent.action.MAIN",
+             [{"key": "de.blinkt.openvpn.api.profileName", "type": "string", "value": profil}],
+             "de.blinkt.openvpn.api.ConnectVPN")
+
+
+def _inditas_parancsikon(profil):
+    _parancs(OVPN_PKG, "android.intent.action.MAIN",
+             [{"key": "de.blinkt.openvpn.shortcutProfileName", "type": "string", "value": profil}],
+             "de.blinkt.openvpn.LaunchVPN")
+
+
+def _bontas():
+    _parancs(OVPN_PKG, "android.intent.action.MAIN", None,
+             "de.blinkt.openvpn.api.DisconnectVPN")
+
+
+MODSZEREK = {"api": _inditas_api, "parancsikon": _inditas_parancsikon}
+
+
+# ---------------------------------------------------------------- várakozás
+
+def _var(cel, mp, dlg, szoveg):
+    """Vár, amíg a box a cél országból látszik. True/False, megszakításnál None."""
+    figyelo = xbmc.Monitor()
+    kezdes = time.time()
+    while time.time() - kezdes < mp:
+        if dlg and dlg.iscanceled():
+            return None
+        if figyelo.waitForAbort(0.7):
+            return None
+        if dlg:
+            dlg.update(min(99, int((time.time() - kezdes) * 100 / mp)), szoveg)
+        if jelenlegi_orszag(3) == cel:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------- fő függvény
+
+def biztosit(orszag, visszahoz=True, csendes=False, reszletek=None, profil=None):
+    """
+    Gondoskodik róla, hogy a box a megadott országból látsszon.
+    True: rendben, mehet a kiegészítő. False: nem sikerült (üzenet is megjelent).
+    profil: konkrét profil (pl. "IT-3"); alapból az országhoz beállított.
+    """
+    orszag = (orszag or OTTHON).upper()
+    naplo = reszletek if reszletek is not None else []
+
+    if not xbmc.getCondVisibility("System.Platform.Android"):
+        naplo.append("Nem Android – nincs teendő.")
+        return True
+
+    if profil is None and _gyorsitotar() == orszag:
+        naplo.append("Gyorsítótár szerint már %s." % orszag)
+        return True
+
+    if profil is None:
+        most = jelenlegi_orszag()
+        naplo.append("Kiinduló ország: %s" % (most or "ismeretlen"))
+        if most == orszag:
+            _gyorsitotar_ment(orszag)
+            return True
+
+    torol_gyorsitotar()
+    mellek = ORSZAGOK.get(orszag, (orszag, orszag))[0]
+    dlg = xbmcgui.DialogProgress()
+
+    # ---- haza: VPN ki
+    if orszag == OTTHON:
+        szoveg = "Egy pillanat, visszaváltás a magyar adáshoz…"
+        dlg.create("Kapcsolódás", szoveg)
+        _bontas()
+        if visszahoz:
+            xbmc.sleep(1200)
+            _kodi_elore()
+        eredmeny = _var(OTTHON, VARAKOZAS_MP, dlg, szoveg)
+        dlg.close()
+        naplo.append("VPN kikapcsolás: %s" % eredmeny)
+        if eredmeny:
+            _gyorsitotar_ment(OTTHON)
+            return True
+        if eredmeny is False and not csendes:
+            xbmcgui.Dialog().ok("Kapcsolódás", "Most nem sikerült. Kérlek, próbáld újra.")
+        return False
+
+    # ---- külföld
+    if profil is not None and jelenlegi_orszag() == orszag:
+        # konkrét szerver kipróbálása: előbb bontunk, különben a régi kapcsolatot mérnénk
+        szoveg = "Az előző kapcsolat bontása…"
+        dlg.create("Kapcsolódás", szoveg)
+        _bontas()
+        naplo.append("Előző kapcsolat bontása: %s" % _var(OTTHON, TARTALEK_MP, dlg, szoveg))
+        dlg.close()
+    profil = profil or alap_profil(orszag)
+    bevalt = orszag in bevalt_orszagok()
+    naplo.append("Profil: %s%s" % (profil, "" if bevalt else " (ez az ország még nem volt kipróbálva)"))
+
+    szoveg = "Egy pillanat, kapcsolódás a %s adáshoz…" % mellek
+    dlg.create("Kapcsolódás", szoveg)
+
+    elso = bevalt_modszer() or "api"
+    if bevalt:
+        sorrend = [(elso, VARAKOZAS_MP)] + [(m, TARTALEK_MP) for m in MODSZEREK if m != elso]
+    elif bevalt_modszer():
+        # a módszer már bizonyított, csak a profil hiányozhat: elég egy rövid próba
+        sorrend = [(elso, UJ_ORSZAG_MP)]
+    else:
+        sorrend = [(elso, VARAKOZAS_MP)] + [(m, TARTALEK_MP) for m in MODSZEREK if m != elso]
+
+    eredmeny, bevalt_nev = False, None
+    for nev, mp in sorrend:
+        MODSZEREK[nev](profil)
+        if visszahoz:
+            xbmc.sleep(1200)
+            _kodi_elore()
+        eredmeny = _var(orszag, mp, dlg, szoveg)
+        naplo.append("Módszer '%s': %s" % (nev, {True: "sikerült", False: "nem sikerült",
+                                                    None: "megszakítva"}[eredmeny]))
+        if eredmeny:
+            bevalt_nev = nev
+            break
+        if eredmeny is None:
+            break
+    dlg.close()
+
+    if eredmeny:
+        _siker_ment(orszag, bevalt_nev)
+        _gyorsitotar_ment(orszag)
+        return True
+    if eredmeny is False and not csendes:
+        if bevalt:
+            xbmcgui.Dialog().ok("Kapcsolódás",
+                                "Most nem sikerült kapcsolódni. Kérlek, próbáld újra.")
+        else:
+            xbmcgui.Dialog().ok("Kapcsolódás",
+                                "Ehhez a műsorhoz még nincs beállítva kapcsolat.\nSzólj Tamásnak.")
+    return False
+
+
+# ---------------------------------------------------------------- kiegészítőknek
+
+def kiegeszito_indul(orszag):
+    """
+    A kiegészítők legelején hívandó:
+
+        import vpnvalto
+        if vpnvalto.kiegeszito_indul("NO"):
+            plugin.run(sys.argv)
+
+    Figyelembe veszi a VPN-váltó főkapcsolóját és a hívó kiegészítő
+    "vpnvalto_auto" beállítását. True: mehet tovább a kiegészítő.
+    """
+    try:
+        import xbmcaddon
+        if xbmcaddon.Addon().getSetting("vpnvalto_auto") == "false":
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    if not automatikus_be():
+        return True
+    if biztosit(orszag):
+        return True
+    try:
+        import xbmcplugin
+        handle = int(sys.argv[1])
+        if handle >= 0:
+            xbmcplugin.endOfDirectory(handle, succeeded=False)
+    except Exception:  # noqa: BLE001
+        pass
+    return False

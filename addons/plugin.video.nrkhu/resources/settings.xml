@@ -13,4 +13,7 @@
     <setting id="dl_dir" type="folder" label="Letöltési mappa (pendrive vagy belső tárhely)" default="" option="writeable"/>
     <setting type="lsep" label="A felbontást a Lejátszás fül „Legnagyobb felbontás” beállítása adja (720p kb. 1 GB/óra, 540p kb. 0,6 GB/óra)."/>
   </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
 </settings>
