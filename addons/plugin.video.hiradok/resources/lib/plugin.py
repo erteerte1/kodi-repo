@@ -33,7 +33,9 @@ YT = 'plugin.video.youtube'
 ARD = 'plugin.video.ardsub'
 ZDF = 'plugin.video.zdfsub'
 ARTE = 'plugin.video.artesub'
-RAI = 'plugin.video.raitv'
+RAI = ('plugin.video.raitvhu'
+       if xbmc.getCondVisibility('System.HasAddon(plugin.video.raitvhu)')
+       else 'plugin.video.raitv')
 # a VPN-es saját példányt használja, ha telepítve van
 MEDIASET = ('plugin.video.videomediasethu'
             if xbmc.getCondVisibility('System.HasAddon(plugin.video.videomediasethu)')

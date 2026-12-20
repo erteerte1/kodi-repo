@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="plugin.video.drnuhu" version="7.3.0+hu.1" name="DR TV (VPN)" provider-name="TermeHansen">
+    <requires>
+    <import addon="script.vpnvalto" version="1.2.1"/>
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="script.module.dateutil" version="2.8.2" />
+        <import addon="script.module.requests" version="2.31.0" />
+        <import addon="script.module.requests-cache" version="0.5.2+matrix.2"/>
+        <import addon="inputstream.adaptive" version="21.0.0" optional="true"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>video</provides>
+    </extension>
+    <extension point="xbmc.service" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Watch live and archived TV from DR (Danish Broadcasting Corporation)</summary>
+        <summary lang="da_DK">Se live og arkiveret TV fra DR</summary>
+        <description lang="en_GB">All DR's live TV channels and archived programs as seen on dr.dk/tv.[CR][CR]If you have comments or suggestions for this addon, please feel free to participate in the KODI official forums</description>
+        <description lang="da_DK">Alle DR's live TV kanaler samt alle de programmer du finder på dr.dk/tv.[CR][CR]Har du kommentarer, ris eller ros til denne addon er du velkommen til at deltage i debatten på KODI forummet</description>
+        <disclaimer lang="en_GB">Some parts of this addon may not be legal in your country of residence - please check with your local laws.</disclaimer>
+        <disclaimer lang="da_DK">Nogle dele af denne addon er muligvis ikke lovlig i dit land - kontroller venligst dine lokale love.</disclaimer>
+        <license>GPL-2.0-only</license>
+        <platform>all</platform>
+        <language>da</language>
+        <email>termopeten@gmail.com</email>
+        <website>https://www.dr.dk/</website>
+        <source>https://github.com/xbmc-danish-addons/plugin.video.drnu</source>
+        <assets>
+            <icon>resources/media/icon.png</icon>
+            <fanart>resources/media/fanart.jpg</fanart>
+            <screenshot>resources/media/screenshot1.jpg</screenshot>
+            <screenshot>resources/media/screenshot2.jpg</screenshot>
+            <screenshot>resources/media/screenshot3.jpg</screenshot>
+            <screenshot>resources/media/screenshot4.jpg</screenshot>
+       </assets>
+       <news>7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+[B]Version 7.3.0 - 2026-11-27[/B]
+        - Move to DR's new drtv-platform API. The old host's editorial lists
+          were frozen, so "Nye programmer" and the other front page rows
+          showed days-old items; they now match dr.dk/drtv
+        - Search, live TV, the programme guide and playback all use the new
+          API. DRTV Ekstra no longer exists and is gone from the settings
+       </news>
+    </extension>
+</addon>

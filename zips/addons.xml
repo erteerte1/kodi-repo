@@ -103,6 +103,51 @@
   </extension>
 </addon>
 
+<addon id="plugin.video.drnuhu" version="7.3.0+hu.1" name="DR TV (VPN)" provider-name="TermeHansen">
+    <requires>
+    <import addon="script.vpnvalto" version="1.2.1"/>
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="script.module.dateutil" version="2.8.2" />
+        <import addon="script.module.requests" version="2.31.0" />
+        <import addon="script.module.requests-cache" version="0.5.2+matrix.2"/>
+        <import addon="inputstream.adaptive" version="21.0.0" optional="true"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>video</provides>
+    </extension>
+    <extension point="xbmc.service" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Watch live and archived TV from DR (Danish Broadcasting Corporation)</summary>
+        <summary lang="da_DK">Se live og arkiveret TV fra DR</summary>
+        <description lang="en_GB">All DR's live TV channels and archived programs as seen on dr.dk/tv.[CR][CR]If you have comments or suggestions for this addon, please feel free to participate in the KODI official forums</description>
+        <description lang="da_DK">Alle DR's live TV kanaler samt alle de programmer du finder på dr.dk/tv.[CR][CR]Har du kommentarer, ris eller ros til denne addon er du velkommen til at deltage i debatten på KODI forummet</description>
+        <disclaimer lang="en_GB">Some parts of this addon may not be legal in your country of residence - please check with your local laws.</disclaimer>
+        <disclaimer lang="da_DK">Nogle dele af denne addon er muligvis ikke lovlig i dit land - kontroller venligst dine lokale love.</disclaimer>
+        <license>GPL-2.0-only</license>
+        <platform>all</platform>
+        <language>da</language>
+        <email>termopeten@gmail.com</email>
+        <website>https://www.dr.dk/</website>
+        <source>https://github.com/xbmc-danish-addons/plugin.video.drnu</source>
+        <assets>
+            <icon>resources/media/icon.png</icon>
+            <fanart>resources/media/fanart.jpg</fanart>
+            <screenshot>resources/media/screenshot1.jpg</screenshot>
+            <screenshot>resources/media/screenshot2.jpg</screenshot>
+            <screenshot>resources/media/screenshot3.jpg</screenshot>
+            <screenshot>resources/media/screenshot4.jpg</screenshot>
+       </assets>
+       <news>7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+[B]Version 7.3.0 - 2026-11-27[/B]
+        - Move to DR's new drtv-platform API. The old host's editorial lists
+          were frozen, so "Nye programmer" and the other front page rows
+          showed days-old items; they now match dr.dk/drtv
+        - Search, live TV, the programme guide and playback all use the new
+          API. DRTV Ekstra no longer exists and is gone from the settings
+       </news>
+    </extension>
+</addon>
+
 <addon id="plugin.video.francetvhu" name="france.tv (francia közmédia)" version="1.1.0" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.0"/>
@@ -126,7 +171,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.hiradok" name="Híradók" version="1.10.6" provider-name="Tamas">
+<addon id="plugin.video.hiradok" name="Híradók" version="1.10.7" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -138,11 +183,52 @@
     <description lang="hu_HU">Országonként: M1, Tagesschau, tagesthemen, heute, ARTE Journal, Tg1/Tg2/Tg3, Tg5 a meglévő kiegészítőkön keresztül, valamint élő hírcsatornák hivatalos forrásból (tagesschau24, DW, France 24, Euronews, ORF 2, M1).</description>
     <summary lang="en_GB">European news programmes in one place</summary>
     <description lang="en_GB">Latest news broadcasts and live news channels from official sources.</description>
-    <news>1.10.6: a Mediaset-híradókat a „Mediaset Infinity – Piers (VPN)” kiegészítővel nyitja meg, ha telepítve van. 1.10.5: ha a YouTube RSS-e nem válaszol, az élő műsorok (pl. Magyarország Kedvenc Reggeli Műsora, Dömsödi) friss adásai is megjelennek. 1.10.4: Jámbor András csatornája a kedvenc YouTube-műsorok között. 1.10.3: a YouTube-videók (pl. országgyűlési ülések) „Folytatás” választásakor tényleg onnan folytatja, ahol abbahagytad. 1.10.2: ha a YouTube RSS-szolgáltatása nem válaszol (HTTP 503), a csatorna vagy a lista weboldaláról tölti be a videókat. 1.10.1: pontosabb élő / meghirdetett / visszanézhető felismerés a YouTube-csatornáknál. 1.10.0: Kontroll és Népszabadság a kedvenc YouTube-műsorok között; „Mind egyben” mappa: minden kedvenc csatorna élő, meghirdetett és friss videója egy listában. 1.9.0: A kormány döntései (kormányinfó) és a kormány csatornája; új részek száma a mappák mellett, ÚJ jelzés; megnézett adások szürkével és pipával (helyi menüben átállítható). 1.8.0: Magyar közélet (Országgyűlés élő és visszanézhető közvetítései, bizottsági ülések, Magyar Péter) és Kedvenc YouTube-műsorok mappa; Most élő és hamarosan lista; Shorts-videók nélkül.</news>
+    <news>1.10.7: a Rai-híradókat a „Rai Play (VPN)” kiegészítővel nyitja meg, ha telepítve van. 1.10.6: a Mediaset-híradókat a „Mediaset Infinity – Piers (VPN)” kiegészítővel nyitja meg, ha telepítve van. 1.10.5: ha a YouTube RSS-e nem válaszol, az élő műsorok (pl. Magyarország Kedvenc Reggeli Műsora, Dömsödi) friss adásai is megjelennek. 1.10.4: Jámbor András csatornája a kedvenc YouTube-műsorok között. 1.10.3: a YouTube-videók (pl. országgyűlési ülések) „Folytatás” választásakor tényleg onnan folytatja, ahol abbahagytad. 1.10.2: ha a YouTube RSS-szolgáltatása nem válaszol (HTTP 503), a csatorna vagy a lista weboldaláról tölti be a videókat. 1.10.1: pontosabb élő / meghirdetett / visszanézhető felismerés a YouTube-csatornáknál. 1.10.0: Kontroll és Népszabadság a kedvenc YouTube-műsorok között; „Mind egyben” mappa: minden kedvenc csatorna élő, meghirdetett és friss videója egy listában. 1.9.0: A kormány döntései (kormányinfó) és a kormány csatornája; új részek száma a mappák mellett, ÚJ jelzés; megnézett adások szürkével és pipával (helyi menüben átállítható). 1.8.0: Magyar közélet (Országgyűlés élő és visszanézhető közvetítései, bizottsági ülések, Magyar Péter) és Kedvenc YouTube-műsorok mappa; Most élő és hamarosan lista; Shorts-videók nélkül.</news>
     <platform>all</platform>
     <license>MIT</license>
     <assets>
       <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
+
+﻿<addon id="plugin.video.ivysilanihu" name="iVysílání (VPN)" provider-name="waladir" version="2.4.0+hu.1">
+  <requires>
+    <import addon="script.vpnvalto" version="1.2.1"/>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="script.module.inputstreamhelper" version="0.4.2"/>
+    <import addon="script.module.requests" version="2.18.4"/>    
+    <import addon="inputstream.adaptive"/>
+  </requires>
+  <extension library="main.py" point="xbmc.python.pluginsource">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="cs_CZ">iVysílání</summary>
+    <description lang="cs_CZ">
+Doplněk pro iVysílání České televize
+    </description>    
+    <platform>all</platform>
+    <news>2.4.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától cseh szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+
+v.2.4.0 (14.11.2026)
+- oprava spouštení streamu s DRM (od asgeirr)
+
+v2.3.9 (23.10.2026)
+- oprava překlepu
+
+v2.3.8 (20.10.2026)
+- úprava DRM proxy (od drake127)
+
+v2.3.7 (19.10.2026)
+- úprava načítání titulků (od kolalok)
+- v Kodi s ISA 21.5+ přidaná možnost přehrávání streamu s DRM (od brozikcz)
+
+v2.3.6 (8.9.2026)
+- změna typu streamu pro živé vysílání z DASH na HLS
+</news>
+    <assets>
+        <icon>icon.png</icon>
     </assets>
   </extension>
 </addon>
@@ -180,6 +266,56 @@
     <license>GPL-3.0-only</license>
     <assets>
       <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
+
+<addon id="plugin.video.raitvhu"
+       name="Rai Play (VPN)"
+       version="4.6.0+hu.1"
+       provider-name="Nightflyer, cttynul, maxbambi, fabpolli">
+  <requires>
+    <import addon="script.vpnvalto" version="1.2.1"/>
+        <import addon="xbmc.python" version="3.0.0"/>    
+        <import addon="script.common.plugin.cache" version="2.6.0"/>
+        <import addon="script.module.inputstreamhelper"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource"
+            library="default.py">
+        <provides>video audio</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <language>it</language>
+    <platform>all</platform>
+    <summary lang="it_IT">I programmi delle reti Rai e i servizi interattivi</summary>
+    <description lang="it_IT">
+I canali radio e tv in diretta, gli ultimi 7 giorni di programmazione, le puntate integrali, i telegiornali.
+Source: https://github.com/maxbambi/plugin.video.raitvhu/
+      </description>
+    <summary lang="en_GB">The broadcasts of Rai channels and its interactive services</summary>
+    <description lang="en_GB">
+Live radio and TV channels, latest 7 days of programming, broadcast archive, news.
+Source: https://github.com/maxbambi/plugin.video.raitvhu/
+      </description>
+    <license>GPL-3.0-or-later</license>
+    <forum>https://forum.kodi.tv/showthread.php?tid=155922</forum>
+    <website>https://github.com/maxbambi/plugin.video.raitvhu/</website>
+    <email></email>
+    <news>4.6.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+
+[B]4.6.0[/B]
+- new news section (from raiplay home page)
+[B]4.5.2[/B]
+- new url for channels list  
+[B]4.5.1[/B]
+- force https in relinker  
+[B]4.5.0[/B]
+- new search url  
+    </news>
+    <source>https://github.com/maxbambi/plugin.video.raitvhu/</source>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
     </assets>
   </extension>
 </addon>
@@ -525,7 +661,7 @@
   </extension>
 </addon>
 
-<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.15.4" provider-name="Tamas">
+<addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.16.0" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -540,7 +676,7 @@
     <description lang="en_GB">Looks for Felirat/ShowName/ShowNameS1E01 on attached drives when an episode starts playing in any add-on, and activates it.</description>
     <platform>all</platform>
     <license>MIT</license>
-    <news>1.15.4: a beállításokban újra látszik a „Napló megtekintése” és a „Fordítás most” gomb. 1.15.3: ha fordítás közben újraindítod a részt, nem kezdi elölről: az új lejátszáshoz köti a futó fordítást, a kész részt azonnal betölti. 1.15.2: fordítás közben a részleges magyar feliratot legfeljebb percenként cseréli (a gyakori csere pár másodpercenként megakasztotta a lejátszást). 1.15.1: TVR+ (román) – ha az adásban román felirat van, azt is lefordítja. 1.15.0: az új RTV Slovenija (szlovén) és Yle Areena (finn) kiegészítők feliratainak fordítása; a Yle-nél a HLS-adásba ágyazott feliratot is kiolvassa. 1.14.1: saját napló a hibakereséshez (Beállítások → Napló megtekintése). 1.14.0: az új NRK TV (norvég közmédia) kiegészítő norvég feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.13.1: ha egy részt már lefordított, újraindításkor a mentett magyar feliratot tölti be, nem fordít újra (a forrás-kiegészítő által jelzett sorozat, évad és rész alapján keres). 1.13.0: az új RÚV (izlandi közmédia) kiegészítő izlandi feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.12.1: a pendrive sorozatmappája akkor is illeszkedik, ha csak a cím eleje (pl. „Viola” a „Viola come il mare”-hoz). 1.12.0: az új SVT Play (svéd közmédia) kiegészítő svéd feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.11.0: a DR TV (dán közmédia) kiegészítő dán feliratainak fordítása, saját kapcsolóval és motorválasztással (alapból Gemini). 1.10.0: a france.tv kiegészítő feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.9.0: a Player.pl (lengyel TVN) kiegészítő feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.8.0: a TVP VOD (lengyel) kiegészítő feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.7.1: a svájci csatornák külön kapcsolhatók (RTS, RSI, SRF); az SRF fordítása alapból ki van kapcsolva. 1.7.0: a svájci RTS Play és RSI Play (és SRF Play) kiegészítők feliratainak fordítása: a felirat a műsor adataiból vagy a HLS-adás feliratsávjából jön; saját kapcsoló és motorválasztás. 1.6.3: nem tölti be egy korábban nézett műsor (pl. másik TF1+-film) feliratát: a kiegészítő jelzését csak az éppen játszott adáshoz fogadja el. 1.6.2: ha ugyanaz a videó jelzi újra az indulást (TF1+ és más DASH-adások, reklámblokk), nem kezdi elölről, így a kész fordítást be is tölti. 1.6.1: a TF1+ feliratára tovább vár (a lejátszás indulása után is jöhet). 1.6.0: a TF1+ kiegészítő francia feliratainak fordítása (saját kapcsoló és motorválasztás, alapból Gemini). 1.5.1: nem tölt be oda nem illő feliratot: a filmfeliratot és a sorozatmappát csak a műsor valódi címe alapján keresi (mappa- és fájlnevek csak pontos egyezéssel számítanak); a Balaton-kiegészítő webkameráinál és az Időkép-felvételeknél nem keres feliratot. 1.5.0: a gépi fordítások neve .gepi.srt végű, és mindig a saját (pendrive-ra tett) felirat az első; azonos szinten a frissebb fájl nyer; „Gépi fordítások kezelése” a beállításokban (lista és törlés); a kész értesítés kiírja, hova mentett. 1.4.1: a lefordított feliratot elsősorban a pendrive Felirat mappájába menti, a belső tárhelyre csak akkor, ha a pendrive nem írható. 1.4.0: STVR (szlovák közmédia) feliratainak magyar fordítása, saját kapcsolóval és motorválasztással (alapból Google Fordító). 1.3.8: kis elírású sorozatmappa-nevet is megtalál (pl. dell'aqua / dell'acqua). 1.3.7: évad- és részszám nélküli fájlnevek is (Prima puntata.srt, Episodio 1, ep 4, Stagione 2 almappa). 1.3.6: Mediaset-részeknél a kiegészítő jelzéséből veszi a sorozatcímet és a részszámot, ha a lejátszó nem tudja. 1.3.5: félbeszakadt Gemini-válaszok megmentése és pótlása; a modellenként bevált beállítások megjegyzése. 1.3.4: Gemini 400-as hiba (érvénytelen paraméter) kezelése, érthető üzenet, ha az ország nem támogatott. 1.3.3: visszaállítva az 1.3.1-es feliratkezelés (az 1.3.2 átfedés-javítása visszavonva). 1.3.1: Google Fordító 400-as hibájánál kisebb darabokban próbálja újra. 1.3.0: iVysílání (cseh televízió) feliratainak fordítása, alapból Google Fordítóval. 1.2.2: letöltött feliratoknál választható, hogy a Google Fordítóval kezdjen. 1.2.1: előbb minden sima Flash-modell, csak utána Flash Lite (kikapcsolható); a kimerült modellek 3 óra múlva újra próbálhatók. 1.2.0: a letöltött (OpenSubtitles .org/.com) nem magyar feliratokat is lefordítja; filmfeliratok a Felirat/Filmek mappába. 1.1.5: a lejátszás helyétől kezd fordítani, minden darab után frissül a felirat. 1.1.4: folyamatos (stream) Gemini-kapcsolat, újrapróbálás megszakadt kapcsolatnál. 1.1.3: sorszámozott, sémával kényszerített Gemini-válasz, pontosabb hibaüzenet. 1.1.2: rugalmasabb Gemini-kulcskeresés, értesítés, ha nincs kulcs. 1.1.1: 429-es hibák kezelése (modellváltás, várakozás, részleges felirat). 1.1.0: automatikus fordítás magyarra (Gemini / Google Fordító), mentés a Felirat mappába, a következő RaiPlay-rész előfordítása.</news>
+    <news>1.16.0: a „DR TV (VPN)” saját példány feliratait is megtalálja. 1.15.4: a beállításokban újra látszik a „Napló megtekintése” és a „Fordítás most” gomb. 1.15.3: ha fordítás közben újraindítod a részt, nem kezdi elölről: az új lejátszáshoz köti a futó fordítást, a kész részt azonnal betölti. 1.15.2: fordítás közben a részleges magyar feliratot legfeljebb percenként cseréli (a gyakori csere pár másodpercenként megakasztotta a lejátszást). 1.15.1: TVR+ (román) – ha az adásban román felirat van, azt is lefordítja. 1.15.0: az új RTV Slovenija (szlovén) és Yle Areena (finn) kiegészítők feliratainak fordítása; a Yle-nél a HLS-adásba ágyazott feliratot is kiolvassa. 1.14.1: saját napló a hibakereséshez (Beállítások → Napló megtekintése). 1.14.0: az új NRK TV (norvég közmédia) kiegészítő norvég feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.13.1: ha egy részt már lefordított, újraindításkor a mentett magyar feliratot tölti be, nem fordít újra (a forrás-kiegészítő által jelzett sorozat, évad és rész alapján keres). 1.13.0: az új RÚV (izlandi közmédia) kiegészítő izlandi feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.12.1: a pendrive sorozatmappája akkor is illeszkedik, ha csak a cím eleje (pl. „Viola” a „Viola come il mare”-hoz). 1.12.0: az új SVT Play (svéd közmédia) kiegészítő svéd feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.11.0: a DR TV (dán közmédia) kiegészítő dán feliratainak fordítása, saját kapcsolóval és motorválasztással (alapból Gemini). 1.10.0: a france.tv kiegészítő feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.9.0: a Player.pl (lengyel TVN) kiegészítő feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.8.0: a TVP VOD (lengyel) kiegészítő feliratainak fordítása, saját kapcsolóval és motorválasztással. 1.7.1: a svájci csatornák külön kapcsolhatók (RTS, RSI, SRF); az SRF fordítása alapból ki van kapcsolva. 1.7.0: a svájci RTS Play és RSI Play (és SRF Play) kiegészítők feliratainak fordítása: a felirat a műsor adataiból vagy a HLS-adás feliratsávjából jön; saját kapcsoló és motorválasztás. 1.6.3: nem tölti be egy korábban nézett műsor (pl. másik TF1+-film) feliratát: a kiegészítő jelzését csak az éppen játszott adáshoz fogadja el. 1.6.2: ha ugyanaz a videó jelzi újra az indulást (TF1+ és más DASH-adások, reklámblokk), nem kezdi elölről, így a kész fordítást be is tölti. 1.6.1: a TF1+ feliratára tovább vár (a lejátszás indulása után is jöhet). 1.6.0: a TF1+ kiegészítő francia feliratainak fordítása (saját kapcsoló és motorválasztás, alapból Gemini). 1.5.1: nem tölt be oda nem illő feliratot: a filmfeliratot és a sorozatmappát csak a műsor valódi címe alapján keresi (mappa- és fájlnevek csak pontos egyezéssel számítanak); a Balaton-kiegészítő webkameráinál és az Időkép-felvételeknél nem keres feliratot. 1.5.0: a gépi fordítások neve .gepi.srt végű, és mindig a saját (pendrive-ra tett) felirat az első; azonos szinten a frissebb fájl nyer; „Gépi fordítások kezelése” a beállításokban (lista és törlés); a kész értesítés kiírja, hova mentett. 1.4.1: a lefordított feliratot elsősorban a pendrive Felirat mappájába menti, a belső tárhelyre csak akkor, ha a pendrive nem írható. 1.4.0: STVR (szlovák közmédia) feliratainak magyar fordítása, saját kapcsolóval és motorválasztással (alapból Google Fordító). 1.3.8: kis elírású sorozatmappa-nevet is megtalál (pl. dell'aqua / dell'acqua). 1.3.7: évad- és részszám nélküli fájlnevek is (Prima puntata.srt, Episodio 1, ep 4, Stagione 2 almappa). 1.3.6: Mediaset-részeknél a kiegészítő jelzéséből veszi a sorozatcímet és a részszámot, ha a lejátszó nem tudja. 1.3.5: félbeszakadt Gemini-válaszok megmentése és pótlása; a modellenként bevált beállítások megjegyzése. 1.3.4: Gemini 400-as hiba (érvénytelen paraméter) kezelése, érthető üzenet, ha az ország nem támogatott. 1.3.3: visszaállítva az 1.3.1-es feliratkezelés (az 1.3.2 átfedés-javítása visszavonva). 1.3.1: Google Fordító 400-as hibájánál kisebb darabokban próbálja újra. 1.3.0: iVysílání (cseh televízió) feliratainak fordítása, alapból Google Fordítóval. 1.2.2: letöltött feliratoknál választható, hogy a Google Fordítóval kezdjen. 1.2.1: előbb minden sima Flash-modell, csak utána Flash Lite (kikapcsolható); a kimerült modellek 3 óra múlva újra próbálhatók. 1.2.0: a letöltött (OpenSubtitles .org/.com) nem magyar feliratokat is lefordítja; filmfeliratok a Felirat/Filmek mappába. 1.1.5: a lejátszás helyétől kezd fordítani, minden darab után frissül a felirat. 1.1.4: folyamatos (stream) Gemini-kapcsolat, újrapróbálás megszakadt kapcsolatnál. 1.1.3: sorszámozott, sémával kényszerített Gemini-válasz, pontosabb hibaüzenet. 1.1.2: rugalmasabb Gemini-kulcskeresés, értesítés, ha nincs kulcs. 1.1.1: 429-es hibák kezelése (modellváltás, várakozás, részleges felirat). 1.1.0: automatikus fordítás magyarra (Gemini / Google Fordító), mentés a Felirat mappába, a következő RaiPlay-rész előfordítása.</news>
     <assets>
       <icon>icon.png</icon>
     </assets>

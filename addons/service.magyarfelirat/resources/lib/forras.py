@@ -408,7 +408,8 @@ def get_source(it, prop, since=0):
 
 
 # ---------------------------------------------------------------- DR TV (dán közmédia)
-DR_ADDON = 'plugin.video.drnu'
+DR_ADDON = 'plugin.video.drnu'          # a VPN-es saját példány (plugin.video.drnuhu) is erre illeszkedik
+DR_ADDONS = ('plugin.video.drnuhu', 'plugin.video.drnu')
 
 
 def is_dr(text):
@@ -420,21 +421,27 @@ def dr_files(since):
     """A DR TV kiegészítő a lejátszás előtt a profilmappájába menti a dán feliratot
     ('Danish (file).da.srt', idegen nyelvű beszédhez 'Foreign language text (file).da.srt').
     Mindig ugyanaz a név, ezért csak az ennél a lejátszásnál frissen írt fájl számít."""
-    folder = xbmcvfs.translatePath('special://profile/addon_data/%s/' % DR_ADDON)
-    try:
-        names = [n for n in os.listdir(folder) if n.lower().endswith('.srt')]
-    except OSError:
+    paths = []
+    for aid in DR_ADDONS:
+        folder = xbmcvfs.translatePath('special://profile/addon_data/%s/' % aid)
+        try:
+            paths += [os.path.join(folder, n) for n in os.listdir(folder) if n.lower().endswith('.srt')]
+        except OSError:
+            pass
+    if not paths:
         return []
     full = foreign = ''
-    try:
-        import xbmcaddon
-        dr = xbmcaddon.Addon(DR_ADDON)
-        full, foreign = dr.getLocalizedString(30050), dr.getLocalizedString(30051)
-    except Exception:
-        pass
+    for aid in DR_ADDONS:
+        try:
+            import xbmcaddon
+            dr = xbmcaddon.Addon(aid)
+            full, foreign = dr.getLocalizedString(30050), dr.getLocalizedString(30051)
+            break
+        except Exception:
+            pass
     out = []
-    for n in names:
-        p = os.path.join(folder, n)
+    for p in paths:
+        n = os.path.basename(p)
         try:
             mt = os.path.getmtime(p)
         except OSError:
