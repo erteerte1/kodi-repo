@@ -513,7 +513,7 @@
     <description lang="en_GB">Switches OpenVPN for Android profiles when an add-on starts and waits until the tunnel is up.</description>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
-    <news>1.2.0 – főkapcsoló (automatikus váltás mindenhol be/ki); kiegeszito_indul() a kiegészítőknek, saját be/ki beállítással
+    <news>1.2.0 – főkapcsoló (automatikus váltás mindenhol be/ki); a kiegészítők saját be/ki beállítása; csak azon a boxon vált magától, ahol a menüből már sikerült egy váltás; beállított profil nélküli országnál VPN nélkül indul
 1.1.0 – szerver kipróbálása és alapértelmezett szerver országonként; bevált országok; érthetőbb hibaüzenet hiányzó profilnál; gyorsabb ellenőrzés
 1.0.1 – a Program-kiegészítők között jelenik meg; Dánia hozzáadva
 1.0.0 – első, tesztváltozat</news>

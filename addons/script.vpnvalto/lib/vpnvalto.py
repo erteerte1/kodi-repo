@@ -31,7 +31,7 @@ MAX_TARTALEK = 6          # IT, IT-2 … IT-6 jelenik meg a szerverválasztóban
 GYORSITOTAR_MP = 120      # ennyi ideig hiszi el ellenőrzés nélkül az utolsó országot
 VARAKOZAS_MP = 20         # bevált országnál az első próbálkozás türelmi ideje
 TARTALEK_MP = 15          # bevált országnál a második módszer türelmi ideje
-UJ_ORSZAG_MP = 15         # még nem bevált országnál (lehet, hogy nincs is profil)
+UJ_ORSZAG_MP = 10         # még nem bevált országnál (lehet, hogy nincs is profil)
 
 ORSZAGOK = {
     "DE": ("német", "Németország"),
@@ -73,7 +73,7 @@ def _allapot_fajl():
 
 
 def _allapot():
-    alap = {"modszer": None, "profil": {}, "bevalt": [], "automatikus": True}
+    alap = {"modszer": None, "profil": {}, "bevalt": [], "automatikus": None}
     try:
         with open(_allapot_fajl(), encoding="utf-8") as f:
             alap.update(json.load(f))
@@ -129,8 +129,15 @@ def _siker_ment(orszag, modszer=None):
 
 
 def automatikus_be():
-    """Főkapcsoló: ha False, a kiegészítők nem váltanak VPN-t (kézi NordVPN-es mód)."""
-    return bool(_allapot().get("automatikus", True))
+    """
+    Főkapcsoló: ha False, a kiegészítők nem váltanak VPN-t (kézi NordVPN-es mód).
+    Amíg nincs kézzel beállítva, csak azon a boxon kapcsol be magától, ahol a
+    VPN-váltó menüjéből már sikerült egy váltás (vagyis az OpenVPN be van állítva).
+    """
+    a = _allapot()
+    if a.get("automatikus") is None:
+        return bool(a.get("modszer"))
+    return bool(a["automatikus"])
 
 
 def automatikus_beallit(be):
@@ -369,7 +376,19 @@ def kiegeszito_indul(orszag):
         pass
     if not automatikus_be():
         return True
-    if biztosit(orszag):
+    orszag = (orszag or OTTHON).upper()
+    bevalt = orszag == OTTHON or orszag in bevalt_orszagok()
+    nincs_prop = "vpnvalto.nincs." + orszag
+    if not bevalt and _WIN.getProperty(nincs_prop):
+        return True          # ebben a Kodi-futásban már kiderült, hogy nincs hozzá profil
+    if biztosit(orszag, csendes=not bevalt):
+        _WIN.clearProperty(nincs_prop)
+        return True
+    if not bevalt:
+        # valószínűleg nincs ilyen profil: VPN nélkül engedjük tovább
+        _WIN.setProperty(nincs_prop, "1")
+        xbmcgui.Dialog().notification("VPN-váltó",
+                                      "Ehhez nincs beállított VPN – VPN nélkül indul.", time=6000)
         return True
     try:
         import xbmcplugin
