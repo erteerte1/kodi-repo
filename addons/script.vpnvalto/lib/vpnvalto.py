@@ -377,7 +377,23 @@ def kiegeszito_indul(orszag):
     if not automatikus_be():
         return True
     orszag = (orszag or OTTHON).upper()
-    bevalt = orszag == OTTHON or orszag in bevalt_orszagok()
+    if orszag == OTTHON:
+        # magyar tartalom: megpróbáljuk kikapcsolni, de sosem akasztjuk meg a kiegészítőt
+        hiba_prop = "vpnvalto.hu_hiba"
+        try:
+            if time.time() - float(_WIN.getProperty(hiba_prop) or 0) < 600:
+                return True
+        except ValueError:
+            pass
+        if biztosit(OTTHON, csendes=True):
+            _WIN.clearProperty(hiba_prop)
+        else:
+            # pl. a NordVPN alkalmazás van bekapcsolva, azt a VPN-váltó nem tudja bontani
+            _WIN.setProperty(hiba_prop, str(time.time()))
+            xbmcgui.Dialog().notification("VPN-váltó", "A VPN-t nem sikerült kikapcsolni – így indul.",
+                                          time=6000)
+        return True
+    bevalt = orszag in bevalt_orszagok()
     nincs_prop = "vpnvalto.nincs." + orszag
     if not bevalt and _WIN.getProperty(nincs_prop):
         return True          # ebben a Kodi-futásban már kiderült, hogy nincs hozzá profil

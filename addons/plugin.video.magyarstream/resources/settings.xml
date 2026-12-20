@@ -35,4 +35,7 @@
     <setting type="action" label="Visszaállítás mentésfájlból" action="RunPlugin(plugin://plugin.video.magyarstream/?action=restore)"/>
     <setting type="action" label="Hibajelentés készítése (fájlba, elküldéshez)" action="RunPlugin(plugin://plugin.video.magyarstream/?action=bug_report)"/>
   </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-kikapcsolás magyar tartalomnál (VPN-váltó)" default="true"/>
+  </category>
 </settings>

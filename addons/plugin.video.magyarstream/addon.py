@@ -1341,4 +1341,11 @@ def main():
         xbmc.log('%s: %s: %s'%(ID,type(e).__name__,e),xbmc.LOGERROR)
         if not WIDGET: notice('A művelet nem sikerült: '+type(e).__name__)
         finish(False)
-if __name__=='__main__': main()
+if __name__ == '__main__':
+    # Automatikus VPN-váltás: magyar tartalom – a VPN kikapcsol (VPN-váltó); a beállításokban kikapcsolható
+    try:
+        import vpnvalto
+    except ImportError:
+        vpnvalto = None
+    if vpnvalto is None or vpnvalto.kiegeszito_indul('HU'):
+        main()
