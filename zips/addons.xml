@@ -635,7 +635,7 @@ Source: https://github.com/maxbambi/plugin.video.raitvhu/
     </extension>
 </addon>
 
-<addon id="script.kodimentes" name="Kodi-mentés" version="1.0.0" provider-name="Tamas">
+<addon id="script.kodimentes" name="Kodi-mentés" version="1.0.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -649,7 +649,8 @@ Source: https://github.com/maxbambi/plugin.video.raitvhu/
     <description lang="hu_HU">Beállítások, kedvencek, adatbázis és a kiegészítők beállításai – bélyegképek nélkül – egy privát GitHub-tároló kiadásaiba (Releases). Bármelyik boxon visszaállítható. Automatikus mentés is kérhető.</description>
     <platform>all</platform>
     <license>MIT</license>
-    <news>1.0.0 – első változat: mentés, visszaállítás, régi mentések törlése, automatikus mentés</news>
+    <news>1.0.1 – a GitHub-kulcs betölthető szövegfájlból (pl. pendrive-ról), gépelés nélkül
+1.0.0 – első változat: mentés, visszaállítás, régi mentések törlése, automatikus mentés</news>
     <assets>
       <icon>icon.png</icon>
     </assets>

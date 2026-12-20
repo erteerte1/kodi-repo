@@ -35,12 +35,46 @@ def beallitasok():
 
 
 def kesz_e(b):
-    if not b["tulaj"] or not b["kulcs"]:
-        if D.yesno("Kodi-mentés", "Még nincs beállítva a GitHub-felhasználónév és a kulcs.\n"
-                   "Megnyitod a beállításokat?"):
+    if not b["kulcs"]:
+        if D.yesno("Kodi-mentés", "Még nincs megadva a GitHub-kulcs.\n"
+                   "Betöltöd most egy szövegfájlból (például pendrive-ról)?"):
+            kulcs_fajlbol()
+        return False
+    if not b["tulaj"]:
+        if D.yesno("Kodi-mentés", "Hiányzik a GitHub-felhasználónév. Megnyitod a beállításokat?"):
             xbmcaddon.Addon().openSettings()
         return False
     return True
+
+
+def kulcs_fajlbol():
+    ut = D.browse(1, "Válaszd ki a kulcsot tartalmazó szövegfájlt (pl. kulcs.txt)", "files", ".txt")
+    if not ut:
+        return
+    try:
+        f = xbmcvfs.File(ut)
+        tartalom = f.read()
+        f.close()
+    except Exception as e:  # noqa: BLE001
+        D.ok("Kodi-mentés", "Nem tudom beolvasni a fájlt: %s" % e)
+        return
+    if isinstance(tartalom, bytes):
+        tartalom = tartalom.decode("utf-8", "ignore")
+    kulcs = ""
+    for sor in tartalom.replace("\ufeff", "").splitlines():
+        sor = sor.strip()
+        if sor.startswith(("github_pat_", "ghp_")):
+            kulcs = sor.split()[0]
+            break
+    if not kulcs:
+        D.ok("Kodi-mentés", "A fájlban nem találtam GitHub-kulcsot.\n"
+             "A kulcs „github_pat_” kezdetű, egy külön sorban legyen.")
+        return
+    xbmcaddon.Addon().setSetting("kulcs", kulcs)
+    mentes.L("kulcs betoltve fajlbol")
+    D.ok("Kodi-mentés", "A kulcs betöltve.\nMost ellenőrzöm a kapcsolatot.\n\n"
+         "Utána töröld a kulcsfájlt a pendrive-ról!")
+    kapcsolat_proba()
 
 
 def mentes_most():
@@ -157,6 +191,7 @@ def main():
         ("Visszaállítás egy mentésből", visszaallitas),
         ("Mentések listája / törlés", mentesek_kezelese),
         ("Kapcsolat ellenőrzése", kapcsolat_proba),
+        ("GitHub-kulcs betöltése fájlból", kulcs_fajlbol),
         ("Beállítások", lambda: xbmcaddon.Addon().openSettings()),
     ]
     while True:

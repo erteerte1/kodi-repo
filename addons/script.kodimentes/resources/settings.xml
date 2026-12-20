@@ -3,7 +3,7 @@
   <category label="GitHub">
     <setting id="tulaj" type="text" label="GitHub-felhasználónév" default="erteerte1"/>
     <setting id="tarolo" type="text" label="Privát tároló neve" default="kodi-mentes"/>
-    <setting id="kulcs" type="text" option="hidden" label="Hozzáférési kulcs (token)" default=""/>
+    <setting id="kulcs" type="text" option="hidden" label="Hozzáférési kulcs (token) – betölthető fájlból is a főmenüből" default=""/>
     <setting type="action" label="Kapcsolat ellenőrzése" action="RunScript(script.kodimentes,proba)"/>
   </category>
   <category label="Mentés">
