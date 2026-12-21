@@ -930,9 +930,15 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
                 break
     if not translation_enabled(a, kind):
         return False
+    if kind == 'yle' and prop:
+        prop = dict(prop)
+        prop['lang_order'] = ['sv', 'fi'] if sbool(a, 'yle_swedish', True) else ['fi', 'sv']
+        notify('Felirat letöltése a Yle-től…', 5000)
     src = forras.get_source(it, prop, min_ts)
     if not src:
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
+        if kind == 'yle':
+            notify('Ehhez a Yle-műsorhoz nem találtam svéd vagy finn feliratot', 7000)
         return False
     src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']

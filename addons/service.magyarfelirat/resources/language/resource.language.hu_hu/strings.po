@@ -270,3 +270,7 @@ msgstr "TVR+ (román közmédia)"
 msgctxt "#32072"
 msgid "TVR+: start with"
 msgstr "TVR+-nál kezdje ezzel"
+
+msgctxt "#32073"
+msgid "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"
+msgstr "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"

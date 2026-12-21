@@ -45,6 +45,7 @@
     <setting id="rtvslo_engine" type="enum" label="32068" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
     <setting id="tr_yle" type="bool" label="32069" default="true"/>
     <setting id="yle_engine" type="enum" label="32070" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="yle_swedish" type="bool" label="32073" default="true" visible="eq(-2,true)"/>
     <setting id="tr_tvr" type="bool" label="32071" default="true"/>
     <setting id="tvr_engine" type="enum" label="32072" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
     <setting id="tr_other" type="bool" label="32025" default="false"/>

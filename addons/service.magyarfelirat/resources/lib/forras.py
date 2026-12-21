@@ -250,21 +250,74 @@ def srg_urn(it_path, playing):
     return None
 
 
-def _vtt_segments_from_hls(master_url, want_lang):
-    """HLS-mesterlista feliratsávja (darabolt WebVTT) -> egy összefűzött felirat-szöveg."""
-    import threading
+LANG_ALIASES = {'sv': ('sv', 'sw', 'swe'), 'fi': ('fi', 'fin')}
+
+
+def _hls_sub_tracks(master_url):
+    """[(nyelv, név, lejátszási-lista-cím)] a HLS-mesterlista feliratsávjaiból."""
     master = forditas.decode(forditas.http(master_url, timeout=30))
     subs = []
     for line in master.splitlines():
         if line.startswith('#EXT-X-MEDIA') and 'TYPE=SUBTITLES' in line:
             uri = re.search(r'URI="([^"]+)"', line)
             lang = re.search(r'LANGUAGE="([^"]+)"', line)
+            name = re.search(r'NAME="([^"]+)"', line)
             if uri:
-                subs.append(((lang.group(1) if lang else '').lower(), urllib.parse.urljoin(master_url, uri.group(1))))
+                subs.append(((lang.group(1) if lang else '').lower(), name.group(1) if name else '',
+                             urllib.parse.urljoin(master_url, uri.group(1))))
+    return subs
+
+
+def _lang_of(code):
+    for k, al in LANG_ALIASES.items():
+        if (code or '').lower().startswith(al):
+            return k
+    return (code or '')[:2]
+
+
+def yle_source(prop):
+    """Yle: a feliratsávok közül a beállított sorrendben (alapból svéd, majd finn) az első nem üres."""
+    order = prop.get('lang_order') or [prop.get('lang', 'fi')[:2]]
+    try:
+        tracks = _hls_sub_tracks(prop['hls'])
+    except Exception as e:
+        log('Yle: a HLS-lista nem olvasható: %r' % e)
+        return None
+    log('Yle feliratsávok: %s' % [(l, n) for l, n, _ in tracks])
+    if not tracks:
+        return None
+    rank = {k: i for i, k in enumerate(order)}
+    # a nevükben „hörsel”/„kuulo” (hallássérülteknek szóló) sávok a sima feliratok mögé kerülnek
+    tracks.sort(key=lambda t: (rank.get(_lang_of(t[0]), len(order)),
+                               bool(re.search(r'kuulo|hörsel|horsel|sdh|cc', t[1].lower()))))
+    for code, name, url in tracks:
+        try:
+            text = _vtt_from_playlist(url)
+        except Exception as e:
+            log('Yle %s felirat hiba: %r' % (code, e))
+            continue
+        cues = forditas.parse_subs(text) if text else []
+        log('Yle %s (%s) sáv: %d sor' % (code, name, len(cues)))
+        if len(cues) >= 10:
+            return {'cues': cues, 'lang': _lang_of(code), 'series': prop.get('series', ''),
+                    'season': _int(prop.get('season')), 'episode': _int(prop.get('episode')),
+                    'title': prop.get('title', ''), 'kind': 'yle'}
+    return None
+
+
+def _vtt_segments_from_hls(master_url, want_lang):
+    """HLS-mesterlista feliratsávja (darabolt WebVTT) -> egy összefűzött felirat-szöveg."""
+    subs = [(l, u) for l, _, u in _hls_sub_tracks(master_url)]
     if not subs:
         return None, None
     subs.sort(key=lambda x: not x[0].startswith(want_lang))
     lang, pl_url = subs[0]
+    return lang, _vtt_from_playlist(pl_url)
+
+
+def _vtt_from_playlist(pl_url):
+    """Egy feliratsáv lejátszási listájának összes WebVTT-darabja -> egy felirat-szöveg."""
+    import threading
     pl = forditas.decode(forditas.http(pl_url, timeout=30))
     segs = [urllib.parse.urljoin(pl_url, l.strip()) for l in pl.splitlines() if l.strip() and not l.startswith('#')]
     res = [''] * len(segs)
@@ -282,7 +335,7 @@ def _vtt_segments_from_hls(master_url, want_lang):
                 res[i] = forditas.decode(forditas.http(segs[i], timeout=30))
             except Exception:
                 res[i] = ''
-    threads = [threading.Thread(target=work) for _ in range(8)]
+    threads = [threading.Thread(target=work) for _ in range(16)]
     for t in threads:
         t.daemon = True
         t.start()
@@ -299,7 +352,7 @@ def _vtt_segments_from_hls(master_url, want_lang):
                 continue
             seen.add(key)
             blocks.append(block.strip())
-    return lang, 'WEBVTT\n\n' + '\n\n'.join(blocks) + '\n'
+    return 'WEBVTT\n\n' + '\n\n'.join(blocks) + '\n'
 
 
 def srgssr_source(it_path):
@@ -360,6 +413,10 @@ def get_source(it, prop, since=0):
         except Exception as e:
             log('DR felirat hiba: %r' % e)
             return None
+    if prop and prop.get('kind') == 'yle' and prop.get('hls'):
+        src = yle_source(prop)                     # a Yle-nél a HLS-sávok közül a kért nyelvűt választjuk
+        if src:
+            return src
     if prop and prop.get('path'):
         try:
             f = xbmcvfs.File(prop['path'])
