@@ -373,7 +373,26 @@ def seek_when_playing(pos):
         xbmc.log('[plugin.video.hiradok] tekerés: %r' % e, xbmc.LOGWARNING)
 
 
-def play_yt(vid):
+HU_GROUPS = ('Magyarország', 'Magyar közélet', 'Kedvenc YouTube-műsorok')
+
+
+def vpn_home(group):
+    """A magyar csoportoknál kikapcsolja a VPN-t: külföldi IP-ről a YouTube bejelentkezést kér.
+    A VPN-váltó sosem akasztja meg a lejátszást, ha a kikapcsolás nem sikerül."""
+    if group not in HU_GROUPS:
+        return
+    try:
+        import vpnvalto
+    except ImportError:
+        return
+    try:
+        vpnvalto.kiegeszito_indul('HU')
+    except Exception as e:
+        xbmc.log('[plugin.video.hiradok] VPN kikapcsolás: %r' % e, xbmc.LOGWARNING)
+
+
+def play_yt(vid, group=''):
+    vpn_home(group)
     st = state()
     st['watched'][vid] = int(time.time())
     save_state()
@@ -424,6 +443,7 @@ def live_index(title):
 
 
 def country(name):
+    vpn_home(name)
     items = find_country(name)
     addons = installed_video_addons() if any(it[0] == 'official' for it in items) else []
     counts = new_counts(name, items) if has_addon(YT) else {}
@@ -479,7 +499,7 @@ def feed(name, ftitle):
         vid = e.get('vid')
         if vid and not e.get('upcoming'):
             watched = vid in st['watched']
-            url = url_for(m='play_yt', v=vid)
+            url = url_for(m='play_yt', v=vid, c=name)
             if watched:
                 label = grey(label)
                 cm = [('Megjelölés nem nézettként', 'RunPlugin(%s)' % url_for(m='watched', v=vid, on='0'))]
@@ -959,7 +979,7 @@ def run(argv):
     elif m == 'play_url':
         resolve(p['u'], hls=False)
     elif m == 'play_yt':
-        play_yt(p['v'])
+        play_yt(p['v'], p.get('c', ''))
     elif m == 'watched':
         set_watched(p['v'], p.get('on') == '1')
     elif m == 'upcoming':
