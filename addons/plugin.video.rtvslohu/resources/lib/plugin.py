@@ -94,10 +94,11 @@ def _open(url, headers, timeout):
         return body
 
 
-def request(url, timeout=30, raw=False):
+def request(url, timeout=30, raw=False, skip=()):
     if url.startswith('/'):
         url = API + url
     order = [_good[0]] + [i for i in range(len(HEADER_SETS)) if i != _good[0]]
+    order = [i for i in order if i not in skip] or order
     last = None
     for attempt, i in enumerate(order + [order[0]]):
         if attempt == len(order):
@@ -124,10 +125,23 @@ def request(url, timeout=30, raw=False):
 
 def api(path, **params):
     params['client_id'] = CID
-    d = request('%s/%s?%s' % (API, path, urllib.parse.urlencode(params)))
-    if not isinstance(d, dict) or 'response' not in d:
-        raise RuntimeError('az RTV nem válaszolt rendesen')
-    return d['response']
+    url = '%s/%s?%s' % (API, path, urllib.parse.urlencode(params))
+    tried = []
+    d = None
+    while len(tried) < len(HEADER_SETS):
+        d = request(url, skip=tuple(tried))
+        if isinstance(d, dict) and 'response' in d:
+            return d['response']
+        # válasz jött, de műsoradat nélkül (pl. elutasítás a böngészőadatok hiánya miatt):
+        # a következő kérési móddal újra, és ha az bevált, ezután azt használjuk
+        log('%s: műsoradat nélküli válasz (mód %d): %s' % (path, _good[0], str(d)[:300]), xbmc.LOGWARNING)
+        tried.append(_good[0])
+        _good[0] = next((i for i in range(len(HEADER_SETS)) if i not in tried), _good[0])
+    msg = ''
+    if isinstance(d, dict):
+        e = d.get('error') or d.get('message') or d.get('status') or ''
+        msg = e.get('message', '') if isinstance(e, dict) else str(e)
+    raise RuntimeError('az RTV nem adott műsoradatot' + (': ' + msg[:80] if msg else ''))
 
 
 def cached(name, hours, fn):
