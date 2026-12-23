@@ -270,7 +270,10 @@ def remember_focused_item():
         NAV['label'] = label
     if not label:
         return
-    LAST_ITEM.update(time=time.time(), label=label, title=lab('ListItem.Title'),
+    now = time.time()
+    if LAST_ITEM.get('label') != label or LAST_ITEM.get('container') != path:
+        LAST_ITEM['since'] = now                       # mióta van ez az elem kijelölve (≈ a kattintás előtt)
+    LAST_ITEM.update(time=now, label=label, title=lab('ListItem.Title'),
                      path=lab('ListItem.FileNameAndPath'), container=path,
                      show=lab('ListItem.TVShowTitle'), season=lab('ListItem.Season'),
                      episode=lab('ListItem.Episode'), folder=lab('Container.FolderName'),
@@ -459,7 +462,7 @@ def fill_from_plugin(info, token, state):
             return
         if info['episode'] is not None and info['show']:
             return
-        min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
+        min_ts = (it.get('since', it.get('time', 0)) - 30) if it else (time.time() - 120)
         prop = forras.read_prop(min_ts)
         for _ in range(16):                       # legfeljebb 8 mp-et várunk a jelzésre
             if prop or state['token'] != token:
@@ -914,7 +917,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     """True, ha fordítással kezeltük a részt (akkor nem kell a régi felajánló ablak)."""
     import forras
     it = fresh_item()
-    min_ts = (it.get('time', 0) - 30) if it else (time.time() - 120)
+    min_ts = (it.get('since', it.get('time', 0)) - 30) if it else (time.time() - 120)
     prop = forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
     log('forrás: %s, jelzés: %s, lejátszott: %s' % (kind or '?', 'van' if prop else 'nincs',

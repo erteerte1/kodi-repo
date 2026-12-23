@@ -100,6 +100,7 @@ def read_prop(min_ts=0):
         return {}
     ts = d.get('ts', 0)
     if time.time() - ts > 300 or ts < min_ts:       # régi jelzés: nem ehhez a részhez tartozik
+        log('a jelzés túl régi, nem használom: %s (%.0f mp)' % (d.get('title', ''), time.time() - ts))
         return {}
     stream = (d.get('stream') or '').split('|')[0]
     if stream:                                      # a kiegészítő megadta, melyik adáshoz szól
