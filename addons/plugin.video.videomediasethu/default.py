@@ -555,6 +555,8 @@ def _catalog_entry_is_fiction(entry):
 
 
 def _az_title_matches(title, letter):
+    if letter == '*':                      # „Összes sorozat együtt”: nincs betűszűrés
+        return bool(title)
     norm = _search_norm(title or '')
     first = norm[:1]
     if letter == '#':
@@ -615,26 +617,32 @@ def az_series_request(page=1, hits=80, letter='A'):
                 break
 
     # Supplement with the current series-search index.  It can contain older
-    # titles that are not featured in any current genre block.
-    pno = 1
-    while pno <= 1:
+    # titles that are not featured in any current genre block.  For the
+    # combined list ('*') every initial letter is queried, a few at a time.
+    def search_letter(q):
         try:
-            data, status = reco_request(code='searchStagioni', query=letter if letter != '#' else '',
-                                        page=pno, hits=100, auth=auth)
+            data, status = reco_request(code='searchStagioni', query=q, page=1, hits=100, auth=auth)
             items, has_more = flatten_reco(data)
-            log('A-Z v2 search letter={} page={} status={} items={} more={}'.format(
-                letter, pno, status, len(items), has_more), xbmc.LOGWARNING)
-            for entry in items:
-                keep(entry, 'searchStagioni')
-            if not has_more:
-                break
-            pno += 1
+            log('A-Z v2 search letter={} status={} items={} more={}'.format(
+                q, status, len(items), has_more), xbmc.LOGWARNING)
+            return items
         except Exception as exc:
-            log('A-Z v2 search failed: {}'.format(exc), xbmc.LOGWARNING)
-            break
+            log('A-Z v2 search failed [{}]: {}'.format(q, exc), xbmc.LOGWARNING)
+            return []
+
+    if letter == '*':
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for items in pool.map(search_letter, list('ABCDEFGHIJKLMNOPQRSTUVWXYZ')):
+                for entry in items:
+                    keep(entry, 'searchStagioni')
+    else:
+        for entry in search_letter(letter if letter != '#' else ''):
+            keep(entry, 'searchStagioni')
 
     # Last public-web fallback: useful for catalogue titles absent from reco.
-    if not found:
+    # The combined list always merges the public pages too.
+    if not found or letter == '*':
         seen_urls = set()
         sources = list(WEB_SEARCH_PAGES)
         for _, url in WEB_SERIES_PAGES:
@@ -670,13 +678,14 @@ def az_series_list(page=1, letter=''):
     # First level: no network call at all. This also avoids one huge *:* request
     # that the current Mediaset backend may reject with HTTP 500.
     if not letter:
+        add_folder('Összes sorozat együtt', 'az_series_list', {'letter': '*', 'page': '1'})
         add_folder('#', 'az_series_list', {'letter': '#', 'page': '1'})
         for ch in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ':
             add_folder(ch, 'az_series_list', {'letter': ch, 'page': '1'})
         end_dir('tvshows')
         return
     try:
-        entries, has_more = az_series_request(page=page, hits=80, letter=letter)
+        entries, has_more = az_series_request(page=page, hits=5000 if letter == '*' else 80, letter=letter)
         seen = set()
         count = 0
         for entry in entries:
@@ -2457,6 +2466,9 @@ def web_series_list(url, query=''):
             rows = [(t,u,a) for t,u,a in rows if q in t.casefold() or q in u.casefold()]
         if not rows:
             raise RuntimeError('A Mediaset weboldalán nem találtam sorozatlinket ezen az oldalon.')
+        if 'tutte-le-fiction' in url and not query:
+            # a weboldal csak az első 24 címet adja; a teljes lista a katalógusból jön
+            add_folder('[B]Összes sorozat együtt (teljes lista)[/B]', 'az_series_list', {'letter': '*', 'page': '1'})
         for title, surl, art in rows:
             add_folder(title, 'web_series_open', {'web_url': surl, 'title': title}, art)
         end_dir('tvshows')
@@ -3260,6 +3272,9 @@ def fiction_menu():
     for label, url in WEB_SERIES_PAGES:
         if label == 'Minden sorozat':
             add_folder(label + ' (A–Z)', 'az_series_list', {'page': '1'})
+        elif label == 'Összes fiction':
+            add_folder(label, 'web_series_list', {'web_url': url})
+            add_folder('Összes sorozat együtt (teljes lista)', 'az_series_list', {'letter': '*', 'page': '1'})
         else:
             add_folder(label, 'web_series_list', {'web_url': url})
     add_folder('Sorozat keresése', 'search_prompt', {'mode': 'series'})
