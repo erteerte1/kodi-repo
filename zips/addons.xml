@@ -856,7 +856,7 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
-<addon id="script.vpnvalto" name="VPN-váltó" version="1.2.1" provider-name="Tamas">
+<addon id="script.vpnvalto" name="VPN-váltó" version="1.2.2" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -871,7 +871,8 @@ v2.1.0 (2022-06-01)
     <description lang="en_GB">Switches OpenVPN for Android profiles when an add-on starts and waits until the tunnel is up.</description>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
-    <news>1.2.1 – magyar tartalomnál ha a VPN nem kapcsolható ki (pl. kézi NordVPN), értesítés után megnyílik, és 10 percig nem próbálkozik újra
+    <news>1.2.2 – 2 perc helyett 20 másodpercig emlékszik az utolsó országra, így ha közben az OmniTV bontotta a VPN-t, visszatéréskor újra bekapcsol
+1.2.1 – magyar tartalomnál ha a VPN nem kapcsolható ki (pl. kézi NordVPN), értesítés után megnyílik, és 10 percig nem próbálkozik újra
 1.2.0 – főkapcsoló (automatikus váltás mindenhol be/ki); a kiegészítők saját be/ki beállítása; csak azon a boxon vált magától, ahol a menüből már sikerült egy váltás; beállított profil nélküli országnál VPN nélkül indul
 1.1.0 – szerver kipróbálása és alapértelmezett szerver országonként; bevált országok; érthetőbb hibaüzenet hiányzó profilnál; gyorsabb ellenőrzés
 1.0.1 – a Program-kiegészítők között jelenik meg; Dánia hozzáadva

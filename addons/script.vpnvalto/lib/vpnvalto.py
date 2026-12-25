@@ -28,7 +28,8 @@ OVPN_PKG = "de.blinkt.openvpn"
 OTTHON = "HU"
 MAX_TARTALEK = 6          # IT, IT-2 … IT-6 jelenik meg a szerverválasztóban
 
-GYORSITOTAR_MP = 120      # ennyi ideig hiszi el ellenőrzés nélkül az utolsó országot
+GYORSITOTAR_MP = 20       # ennyi ideig hiszi el ellenőrzés nélkül az utolsó országot
+                          # (rövid, mert az OmniTV induláskor bonthatja a VPN-t)
 VARAKOZAS_MP = 20         # bevált országnál az első próbálkozás türelmi ideje
 TARTALEK_MP = 15          # bevált országnál a második módszer türelmi ideje
 UJ_ORSZAG_MP = 10         # még nem bevált országnál (lehet, hogy nincs is profil)
