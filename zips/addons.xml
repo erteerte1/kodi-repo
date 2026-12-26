@@ -883,6 +883,21 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
+<addon id="service.kovetkezoresz" name="Következő rész automatikusan" version="1.0.0" provider-name="Tamás">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.service" library="service.py" start="login"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Egy rész végén elindítja a következőt (DR, NRK, SVT, RÚV, Yle, iVysílání)</summary>
+    <description lang="hu_HU">Ha egy sorozatrész a végéig lement, a saját közmédia-bővítményekben (DR TV, NRK, SVT Play, RÚV, Yle Areena, iVysílání) automatikusan elindítja a következő részt. A vége előtt értesít; ha nem kéred, állítsd le a lejátszást (Stop), akkor nem indul a következő. A Kodi saját beállításait nem változtatja meg. Bővítményenként kapcsolható.</description>
+    <summary lang="en_GB">Plays the next episode automatically in Tamás's public-TV add-ons</summary>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>
+
 <addon id="service.lejatszasiora" name="Óra lejátszás közben" version="1.0.0" provider-name="Tamás">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>

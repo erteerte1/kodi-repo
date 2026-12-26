@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Következő rész">
+    <setting type="lsep" label="Melyik bővítményeknél induljon magától a következő rész"/>
+    <setting id="plugin.video.drnuhu" type="bool" label="DR TV (dán)" default="true"/>
+    <setting id="plugin.video.nrkhu" type="bool" label="NRK TV (norvég)" default="true"/>
+    <setting id="plugin.video.svtplayhu" type="bool" label="SVT Play (svéd)" default="true"/>
+    <setting id="plugin.video.ruvhu" type="bool" label="RÚV (izlandi)" default="true"/>
+    <setting id="plugin.video.yleareenahu" type="bool" label="Yle Areena (finn)" default="true"/>
+    <setting id="plugin.video.ivysilanihu" type="bool" label="iVysílání (cseh)" default="true"/>
+    <setting type="sep"/>
+    <setting id="elore" type="slider" label="Ennyi másodperccel a vége előtt szóljon" default="20" range="5,5,60" option="int"/>
+  </category>
+</settings>
