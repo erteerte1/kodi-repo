@@ -1,5 +1,34 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
+<addon id="context.letoltes" name="Letöltés (RaiPlay, iVysílání, france.tv)" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="kodi.context.item">
+    <menu id="kodi.core.main">
+      <item library="letoltes.py">
+        <label>Letöltés</label>
+        <visible>[String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.raitvhu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.ivysilanihu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.francetvhu/)] + String.IsEqual(ListItem.Property(IsPlayable),true)</visible>
+      </item>
+      <item library="leallitas.py">
+        <label>Letöltés leállítása</label>
+        <visible>!String.IsEmpty(Window(home).Property(hudl.busy))</visible>
+      </item>
+    </menu>
+  </extension>
+  <extension point="xbmc.python.module" library="lib"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Részek letöltése a RaiPlay, iVysílání és france.tv bővítményekből</summary>
+    <description lang="hu_HU">Egy rész helyi menüjében (hosszan nyomott OK / menügomb) „Letöltés”: a videót a beállított mappába (pl. pendrive) menti egy fájlba, a feliratot mellé .srt-ként. A másolásvédett (DRM) műsorokat nem lehet letölteni – ezt jelzi. A letöltés leállítható a helyi menüből.</description>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <license>GPL-3.0-only</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
+
 <addon id="plugin.program.feliratszinkron" name="Feliratszinkron" version="1.0.0" provider-name="Tamas">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -148,8 +177,9 @@
     </extension>
 </addon>
 
-<addon id="plugin.video.francetvhu" name="france.tv (francia közmédia)" version="1.1.2" provider-name="Tamas">
+<addon id="plugin.video.francetvhu" name="france.tv (francia közmédia)" version="1.2.0" provider-name="Tamas">
   <requires>
+    <import addon="context.letoltes" version="1.0.0"/>
     <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
@@ -162,7 +192,7 @@
     <description lang="hu_HU">france.tv: csatornák, kategóriák (sorozatok, dokumentumfilmek, filmek, hírek, kultúra…), műsorok évadokkal, „Összes videó”, élő adások, keresés előzményekkel. Francia VPN kell. Ha a műsorhoz van francia felirat, betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. Az API-k leírása a Catch-up TV &amp; More (GPL) france.tv moduljából származik.</description>
     <summary lang="en_GB">france.tv live and replay with French subtitles</summary>
     <description lang="en_GB">France Télévisions catalogue and live channels; French subtitles are passed to the Hungarian translator service. Requires a French IP.</description>
-    <news>1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától francia szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.2: tömörített letöltés és hosszabb várakozás a nagy katalógusoldalaknál (VPN-en lassú lehet); ha a mappa üres marad, a hibakereső megmutatja a france.tv válaszát. 1.0.1: a csatornák és kategóriák mappáiban legfelül az élő adás is. 1.0.0: első kiadás.</news>
+    <news>1.2.0: letöltés a helyi menüből („Letöltés”, context.letoltes) – a másolásvédett műsorok kivételével. 1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától francia szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.2: tömörített letöltés és hosszabb várakozás a nagy katalógusoldalaknál (VPN-en lassú lehet); ha a mappa üres marad, a hibakereső megmutatja a france.tv válaszát. 1.0.1: a csatornák és kategóriák mappáiban legfelül az élő adás is. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
     <assets>
@@ -251,8 +281,9 @@ New features:
   </extension>
 </addon>
 
-﻿<addon id="plugin.video.ivysilanihu" name="iVysílání (VPN)" provider-name="waladir" version="2.4.0+hu.2">
+﻿<addon id="plugin.video.ivysilanihu" name="iVysílání (VPN)" provider-name="waladir" version="2.4.0+hu.3">
   <requires>
+    <import addon="context.letoltes" version="1.0.0"/>
     <import addon="script.vpnvalto" version="1.2.1"/>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="script.module.inputstreamhelper" version="0.4.2"/>
@@ -268,7 +299,7 @@ New features:
 Doplněk pro iVysílání České televize
     </description>    
     <platform>all</platform>
-    <news>2.4.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 2.4.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától cseh szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+    <news>2.4.0+hu.3: letöltés a helyi menüből („Letöltés”, context.letoltes) – a másolásvédett műsorok kivételével. 2.4.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 2.4.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától cseh szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
 
 v.2.4.0 (14.11.2026)
 - oprava spouštení streamu s DRM (od asgeirr)
@@ -370,9 +401,10 @@ v1.0.4
 
 <addon id="plugin.video.raitvhu"
        name="Rai Play (VPN)"
-       version="4.6.0+hu.2"
+       version="4.6.0+hu.3"
        provider-name="Nightflyer, cttynul, maxbambi, fabpolli">
   <requires>
+    <import addon="context.letoltes" version="1.0.0"/>
     <import addon="script.vpnvalto" version="1.2.1"/>
         <import addon="xbmc.python" version="3.0.0"/>    
         <import addon="script.common.plugin.cache" version="2.6.0"/>
@@ -399,7 +431,7 @@ Source: https://github.com/maxbambi/plugin.video.raitvhu/
     <forum>https://forum.kodi.tv/showthread.php?tid=155922</forum>
     <website>https://github.com/maxbambi/plugin.video.raitvhu/</website>
     <email></email>
-    <news>4.6.0+hu.2: „Legutóbb felkerült sorozatok” és „Legutóbb felkerült filmek” mappa a főmenüben. 4.6.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+    <news>4.6.0+hu.3: letöltés a helyi menüből („Letöltés”, context.letoltes) – a másolásvédett műsorok kivételével. 4.6.0+hu.2: „Legutóbb felkerült sorozatok” és „Legutóbb felkerült filmek” mappa a főmenüben. 4.6.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
 
 [B]4.6.0[/B]
 - new news section (from raiplay home page)

@@ -5,6 +5,13 @@ import xbmc
 import xbmcgui
 import xbmcplugin
 import xbmcaddon
+# ---- Letöltés (context.letoltes): „hudl=1” esetén a lejátszás helyett letöltés
+try:
+    import hu_letolto as _hudl
+    _hudl.shim('plugin.video.raitvhu')
+except ImportError:
+    pass
+# ----
 import urllib
 import json
 

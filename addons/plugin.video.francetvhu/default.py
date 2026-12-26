@@ -3,6 +3,13 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'resources', 'lib'))
+# ---- Letöltés (context.letoltes): „hudl=1” esetén a lejátszás helyett letöltés
+try:
+    import hu_letolto as _hudl
+    _hudl.shim('plugin.video.francetvhu')
+except ImportError:
+    pass
+# ----
 
 import plugin  # noqa: E402
 

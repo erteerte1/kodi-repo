@@ -4,6 +4,13 @@ import sys
 import xbmcgui
 import xbmcplugin
 import xbmcaddon
+# ---- Letöltés (context.letoltes): „hudl=1” esetén a lejátszás helyett letöltés
+try:
+    import hu_letolto as _hudl
+    _hudl.shim('plugin.video.ivysilanihu')
+except ImportError:
+    pass
+# ----
 
 # ---- Magyar felirat előfordítás: „mfprefetch=1” esetén nincs lejátszás. A kiegészítő a feliratot a
 # szokott módon a saját mappájába menti, mi pedig a rész adatait bejelentjük (magyarfelirat.prefetch).
