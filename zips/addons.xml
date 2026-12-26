@@ -516,7 +516,7 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
-<addon id="plugin.video.rteplayerhu" name="RTÉ Player (ír közmédia)" version="1.0.1" provider-name="Tamas">
+<addon id="plugin.video.rteplayerhu" name="RTÉ Player (ír közmédia)" version="1.0.2" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.3"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -530,7 +530,7 @@ v2.1.0 (2022-06-01)
     <description lang="hu_HU">RTÉ Player: a főoldal sorai (felkapott, drámák, dokumentumfilmek…), sorozatok és filmek ábécérendben, legutóbbi adások, keresés előzményekkel. Az angol feliratot a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja; a következő rész előfordítása és automatikus lejátszása is működik. A teljes kínálathoz ír VPN kell (megnyitáskor magától átvált, VPN-váltó); nemzetközi módban VPN nélkül a kisebb, külföldön is elérhető kínálat látszik.</description>
     <summary lang="en_GB">RTÉ Player (Ireland) on demand, with English subtitles</summary>
     <description lang="en_GB">Irish public TV catalogue; English subtitles are passed to the Hungarian translator service.</description>
-    <news>1.0.1: javítva a DRM-licenc kiolvasása a szerver válaszából (lejátszási hiba). 1.0.0: első kiadás.</news>
+    <news>1.0.2: új, nyers licenckérés (getRawWidevineLicense); a régi JSON-os mód a beállításokban választható. 1.0.1: javítva a DRM-licenc kiolvasása a szerver válaszából (lejátszási hiba). 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>

@@ -511,13 +511,24 @@ def play(guid, pub, title):
     hdr = urllib.parse.urlencode({'User-Agent': UA}, quote_via=urllib.parse.quote)
     li.setProperty('inputstream.adaptive.stream_headers', hdr)
     li.setProperty('inputstream.adaptive.manifest_headers', hdr)
-    auth = 'Basic ' + base64.b64encode(('%s:%s' % (ACCOUNT, s['token'])).encode()).decode()
-    lic_url = LICENSE + '?' + urllib.parse.urlencode({'account': ACCOUNT, 'form': 'json', 'schema': '1.0'})
-    lic_hdr = urllib.parse.urlencode({'Content-Type': 'application/json', 'Authorization': auth, 'User-Agent': UA},
-                                     quote_via=urllib.parse.quote)
-    body = '{"getWidevineLicense":{"releasePid":"%s","widevineChallenge":"b{SSM}"}}' % pid
     li.setProperty('inputstream.adaptive.license_type', 'com.widevine.alpha')
-    li.setProperty('inputstream.adaptive.license_key', '%s|%s|%s|JBgetWidevineLicenseResponse/license' % (lic_url, lic_hdr, body))
+    if ADDON.getSetting('licmod') == '1':
+        # JSON-ba csomagolt kérés (a weboldal módszere)
+        auth = 'Basic ' + base64.b64encode(('%s:%s' % (ACCOUNT, s['token'])).encode()).decode()
+        lic_url = LICENSE + '?' + urllib.parse.urlencode({'account': ACCOUNT, 'form': 'json', 'schema': '1.0'})
+        lic_hdr = urllib.parse.urlencode({'Content-Type': 'application/json', 'Authorization': auth, 'User-Agent': UA},
+                                         quote_via=urllib.parse.quote)
+        body = '{"getWidevineLicense":{"releasePid":"%s","widevineChallenge":"b{SSM}"}}' % pid
+        li.setProperty('inputstream.adaptive.license_key',
+                       '%s|%s|%s|JBgetWidevineLicenseResponse/license' % (lic_url, lic_hdr, body))
+    else:
+        # nyers kérés: a jelző a címben, a kérés és a licenc is bináris
+        lic_url = LICENSE + '/getRawWidevineLicense?' + urllib.parse.urlencode(
+            {'releasePid': pid, 'account': ACCOUNT, 'schema': '1.0', 'token': s['token']})
+        lic_hdr = urllib.parse.urlencode({'Content-Type': 'application/octet-stream', 'User-Agent': UA,
+                                          'Origin': 'https://www.rte.ie', 'Referer': 'https://www.rte.ie/'},
+                                         quote_via=urllib.parse.quote)
+        li.setProperty('inputstream.adaptive.license_key', '%s|%s|R{SSM}|' % (lic_url, lic_hdr))
     tag = li.getVideoInfoTag()
     tag.setTitle(title)
     if ep:
