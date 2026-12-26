@@ -13,8 +13,25 @@ import xbmcgui
 
 ADDON = xbmcaddon.Addon()
 ADDONS = ('plugin.video.drnuhu', 'plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video.ruvhu',
-          'plugin.video.yleareenahu', 'plugin.video.ivysilanihu')
-RX = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episodio|episode|afsnit|avsnitt|episod|jakso|osa|þáttur|d[íi]l|epiz[óo]da|del|ep)'
+          'plugin.video.yleareenahu', 'plugin.video.ivysilanihu',
+          'plugin.video.raitvhu',
+          'plugin.video.videomediasethu',
+          'plugin.video.videomediaset',
+          'plugin.video.zdfsub',
+          'plugin.video.ardsub',
+          'plugin.video.artesub',
+          'plugin.video.francetvhu',
+          'plugin.video.tf1plus',
+          'plugin.video.rtsplaytvhu',
+          'plugin.video.rsiplaytvhu',
+          'plugin.video.srfplaytvhu',
+          'plugin.video.tvpvodhu',
+          'plugin.video.stvr',
+          'plugin.video.rtvslohu',
+          'plugin.video.tvrplushu',
+          'plugin.video.rts',
+          'plugin.video.rtvvojvodina')
+RX = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episodio|puntata|folge|odcinek|odc|epizoda|epizod|episode|afsnit|avsnitt|episod|jakso|osa|þáttur|d[íi]l|epiz[óo]da|del|ep)'
                 r'\.?\s*)(\d+)\b|\b(\d+)\.\s*(?:rész|díl|del)', re.I)
 
 
@@ -85,7 +102,9 @@ class Figyelo(xbmc.Player):
                      'time': time.time()}
 
     def enabled(self, container):
-        return any(a in container and ADDON.getSetting(a) != 'false' for a in ADDONS)
+        m = re.match(r'plugin://([^/?]+)', container or '')
+        aid = m.group(1) if m else ''
+        return aid in ADDONS and ADDON.getSetting(aid) != 'false'
 
     def onAVStarted(self):
         self.warned, self.nxt = False, None

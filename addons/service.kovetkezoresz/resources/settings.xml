@@ -8,6 +8,23 @@
     <setting id="plugin.video.ruvhu" type="bool" label="RÚV (izlandi)" default="true"/>
     <setting id="plugin.video.yleareenahu" type="bool" label="Yle Areena (finn)" default="true"/>
     <setting id="plugin.video.ivysilanihu" type="bool" label="iVysílání (cseh)" default="true"/>
+    <setting id="plugin.video.raitvhu" type="bool" label="RaiPlay (olasz)" default="true"/>
+    <setting id="plugin.video.videomediasethu" type="bool" label="Mediaset Infinity – Piers (VPN)" default="true"/>
+    <setting id="plugin.video.videomediaset" type="bool" label="Mediaset Infinity – Piers" default="true"/>
+    <setting id="plugin.video.zdfsub" type="bool" label="ZDF (német)" default="true"/>
+    <setting id="plugin.video.ardsub" type="bool" label="ARD (német)" default="true"/>
+    <setting id="plugin.video.artesub" type="bool" label="ARTE" default="true"/>
+    <setting id="plugin.video.francetvhu" type="bool" label="france.tv (francia)" default="true"/>
+    <setting id="plugin.video.tf1plus" type="bool" label="TF1+ (francia)" default="true"/>
+    <setting id="plugin.video.rtsplaytvhu" type="bool" label="RTS Play (svájci francia)" default="true"/>
+    <setting id="plugin.video.rsiplaytvhu" type="bool" label="RSI Play (svájci olasz)" default="true"/>
+    <setting id="plugin.video.srfplaytvhu" type="bool" label="SRF Play (svájci német)" default="true"/>
+    <setting id="plugin.video.tvpvodhu" type="bool" label="TVP VOD (lengyel)" default="true"/>
+    <setting id="plugin.video.stvr" type="bool" label="STVR (szlovák)" default="true"/>
+    <setting id="plugin.video.rtvslohu" type="bool" label="RTV Slovenija" default="true"/>
+    <setting id="plugin.video.tvrplushu" type="bool" label="TVR+ (román)" default="true"/>
+    <setting id="plugin.video.rts" type="bool" label="RTS (szerb)" default="true"/>
+    <setting id="plugin.video.rtvvojvodina" type="bool" label="RTV Vojvodina" default="true"/>
     <setting type="sep"/>
     <setting id="elore" type="slider" label="Ennyi másodperccel a vége előtt szóljon" default="20" range="5,5,60" option="int"/>
   </category>
