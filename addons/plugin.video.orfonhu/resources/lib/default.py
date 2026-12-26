@@ -36,7 +36,7 @@ if len(sys.argv) > 2 and 'mfprefetch=1' in str(sys.argv[2]):
         raise SystemExit(0)            # lejátszás nélkül kilépünk, a most futó műsorhoz nem nyúlunk
     xbmcplugin.setResolvedUrl = _mf_resolved
     sys.argv[2] = sys.argv[2].replace('&mfprefetch=1', '').replace('?mfprefetch=1', '?')
-else:
+elif '/dialog/log' not in sys.argv[0]:
     # Automatikus VPN-váltás (VPN-váltó / OpenVPN): megnyitáskor osztrák szerverre kapcsol
     try:
         import vpnvalto

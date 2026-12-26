@@ -16,6 +16,9 @@
         <setting type="sep"/>
         <setting id="action2" label="30109" type="action" action="RunPlugin(plugin://plugin.video.orfonhu/dialog/clear_search_history)"/>
     </category>
+    <category label="Napló">
+        <setting id="naplo" label="ORF napló megnyitása (hibakeresés)" type="action" action="RunPlugin(plugin://plugin.video.orfonhu/dialog/log)"/>
+    </category>
     <category label="VPN">
         <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás osztrák szerverre (OpenVPN, VPN-váltó)" default="true"/>
     </category>

@@ -360,7 +360,7 @@ v2.3.6 (8.9.2026)
   </extension>
 </addon>
 
-<addon id="plugin.video.orfonhu" name="ORF ON (VPN)" version="1.0.4+hu.1" provider-name="s0fak1ng">
+<addon id="plugin.video.orfonhu" name="ORF ON (VPN)" version="1.0.4+hu.2" provider-name="s0fak1ng">
     <requires>
         <import addon="script.vpnvalto" version="1.2.3"/>
         <import addon="xbmc.python" version="3.0.0"/>
@@ -389,7 +389,8 @@ v2.3.6 (8.9.2026)
             <icon>resources/icon.png</icon>
             <fanart>resources/fanart.jpg</fanart>
         </assets>
-        <news>1.0.4+hu.1: saját azonosítójú példány – automatikus osztrák VPN (VPN-váltó), német felirat alapból bekapcsolva és átadva a Magyar felirat fordítónak, előfordítás a következő részhez.
+        <news>1.0.4+hu.2: ORF napló a beállításokban (hibakereséshez).
+1.0.4+hu.1: saját azonosítójú példány – automatikus osztrák VPN (VPN-váltó), német felirat alapból bekapcsolva és átadva a Magyar felirat fordítónak, előfordítás a következő részhez.
 v1.0.4
             - fix timeshift drm issues
             - fix api change 'timeshift_available_livestream'

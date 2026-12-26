@@ -231,6 +231,12 @@ def get_search_dialog():
     kodi_worker.execute('Container.Update(%s, replace)' % target_url)
 
 
+@route_plugin.route('/dialog/log')
+def show_log():
+    import naplo
+    naplo.show()
+
+
 @route_plugin.route('/dialog/clear_search_history')
 def clear_search_history():
     dialog = kodi_worker.get_progress_dialog(kodi_worker.get_translation(30132, 'Clearing search history'))
