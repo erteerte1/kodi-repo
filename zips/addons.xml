@@ -273,7 +273,7 @@ v2.3.6 (8.9.2026)
 
 <addon id="plugin.video.raitvhu"
        name="Rai Play (VPN)"
-       version="4.6.0+hu.1"
+       version="4.6.0+hu.2"
        provider-name="Nightflyer, cttynul, maxbambi, fabpolli">
   <requires>
     <import addon="script.vpnvalto" version="1.2.1"/>
@@ -302,7 +302,7 @@ Source: https://github.com/maxbambi/plugin.video.raitvhu/
     <forum>https://forum.kodi.tv/showthread.php?tid=155922</forum>
     <website>https://github.com/maxbambi/plugin.video.raitvhu/</website>
     <email></email>
-    <news>4.6.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+    <news>4.6.0+hu.2: „Legutóbb felkerült sorozatok” és „Legutóbb felkerült filmek” mappa a főmenüben. 4.6.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
 
 [B]4.6.0[/B]
 - new news section (from raiplay home page)

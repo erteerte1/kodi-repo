@@ -82,6 +82,10 @@ def show_root_menu():
     addDirectoryItem({"mode": "replay", "media": "radio"}, liStyle)
     liStyle = xbmcgui.ListItem(Addon.getLocalizedString(32006))
     addDirectoryItem({"mode": "ondemand"}, liStyle)
+    liStyle = xbmcgui.ListItem("Legutóbb felkerült sorozatok")
+    addDirectoryItem({"mode": "uj_sorozatok"}, liStyle)
+    liStyle = xbmcgui.ListItem("Legutóbb felkerült filmek")
+    addDirectoryItem({"mode": "uj_filmek"}, liStyle)
     liStyle = xbmcgui.ListItem(Addon.getLocalizedString(32007))
     addDirectoryItem({"mode": "tg"}, liStyle)
     liStyle = xbmcgui.ListItem(Addon.getLocalizedString(32010))
@@ -620,6 +624,116 @@ def show_ondemand_root():
     addDirectoryItem({"mode": "ondemand_search_by_name"}, liStyle)
     xbmcplugin.endOfDirectory(handle=handle, succeeded=True)
     
+# ---------------------------------------------------------------- legutóbb felkerült (saját bővítés)
+RP = "https://www.raiplay.it"
+SERIES_PAGES = ("/tipologia/serieitaliane/index.json", "/tipologia/serieinternazionali/index.json")
+
+
+def _rp_json(path, data=None):
+    req = urllib2.Request(RP + path if path.startswith("/") else path,
+                          headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json",
+                                   "Referer": "https://www.raiplay.it/"})
+    body = urllib2.urlopen(req, data=data, timeout=20).read()
+    return json.loads(utils.checkStr(body))
+
+
+def _img_date(*paths):
+    """A borítókép címéből a feltöltés napja (/dl/img/2026/12/23/...) – ebből látszik, mi került fel nemrég."""
+    best = ""
+    for p in paths:
+        m = re.search(r"/(20\d\d)/(\d\d)/(\d\d)/", p or "")
+        if m:
+            best = max(best, "%s-%s-%s" % m.groups())
+    return best
+
+
+def _item_images(it):
+    imgs = it.get("images") or it.get("immagini") or {}
+    out = [v for v in imgs.values() if isinstance(v, str)]
+    if it.get("immagine"):
+        out.append(it["immagine"])
+    return out
+
+
+def _add_programme(name, path_id, date, thumb):
+    label = "%s  [COLOR grey]%s[/COLOR]" % (name, ".".join(reversed(date.split("-")))) if date else name
+    li = xbmcgui.ListItem(label)
+    if thumb:
+        li.setArt({"thumb": RaiPlay(Addon).getThumbnailUrl(thumb)})
+    addDirectoryItem({"mode": "ondemand", "path_id": path_id, "sub_type": "RaiPlay Programma Item"}, li)
+
+
+def show_new_series():
+    """Sorozatok (fiction és nemzetközi sorozat) a borítókép feltöltési dátuma szerint, a legújabb elöl."""
+    found, tip = {}, {}
+
+    def keep(name, path_id, imgs):
+        if not name or not path_id or "/programmi/" not in path_id:
+            return
+        t = tip.get(path_id)
+        if t is not None and t not in ("fiction", "serie tv"):
+            return                                   # gyerekműsor, film, doku, tévéműsor: kimarad
+        d = _img_date(*imgs)
+        cur = found.get(path_id)
+        if not cur or d > cur[1]:
+            found[path_id] = (name, d, (imgs or [""])[0])
+
+    cards = []
+    for word in ("fiction", "serie"):
+        try:
+            body = {"templateIn": "6470a982e4e0301afe1f81f1", "templateOut": "6516ac5d40da6c377b151642",
+                    "params": {"param": word, "from": 0, "sort": "relevance", "size": 24, "additionalSize": 800,
+                               "onlyVideoQuery": False, "onlyProgramsQuery": True}}
+            r = _rp_json(RP + "/atomatic/raiplay-search-service/api/v1/msearch", json.dumps(body).encode())
+            for c in (((r.get("agg") or {}).get("titoli") or {}).get("cards") or []):
+                tip[c.get("path_id", "")] = (c.get("tipologia") or "").lower()
+                cards.append(c)
+        except Exception as e:
+            xbmc.log("raitvhu új sorozatok (keresés): %r" % e, xbmc.LOGWARNING)
+    for c in cards:
+        keep(c.get("titolo", ""), c.get("path_id", ""), _item_images(c))
+    for page in SERIES_PAGES:
+        try:
+            for block in _rp_json(page).get("contents") or []:
+                for it in block.get("contents") or []:
+                    if it.get("type") == "RaiPlay Programma Item":
+                        keep(it.get("name", ""), it.get("path_id", ""), _item_images(it))
+        except Exception as e:
+            xbmc.log("raitvhu új sorozatok (%s): %r" % (page, e), xbmc.LOGWARNING)
+    rows = sorted(found.items(), key=lambda kv: kv[1][1], reverse=True)[:100]
+    for path_id, (name, d, thumb) in rows:
+        _add_programme(name, path_id, d, thumb)
+    if not rows:
+        xbmcgui.Dialog().notification("RaiPlay", "A RaiPlay most nem adott sorozatlistát", xbmcgui.NOTIFICATION_WARNING)
+    xbmcplugin.endOfDirectory(handle=handle, succeeded=True)
+
+
+def show_new_films():
+    """A RaiPlay filmes oldalának „Novità” listája (a RaiPlay maga frissíti)."""
+    try:
+        blocks = _rp_json("/tipologia/film/index.json").get("contents") or []
+    except Exception as e:
+        xbmc.log("raitvhu új filmek: %r" % e, xbmc.LOGWARNING)
+        blocks = []
+    block = next((b for b in blocks if (b.get("name") or "").strip().lower().startswith("novit")), None)
+    for it in (block or {}).get("contents") or []:
+        name = it.get("name") or it.get("toptitle") or ""
+        if not name:
+            continue
+        li = xbmcgui.ListItem(name)
+        li.setArt({"thumb": RaiPlay(Addon).getThumbnailUrl2(it)})
+        if it.get("type") == "RaiPlay Video Item" and it.get("video_url"):
+            li.setInfo("video", {})
+            addLinkItem({"mode": "play", "url": it["video_url"]}, li)
+        elif it.get("type") == "RaiPlay Raccolta Item":
+            addDirectoryItem({"mode": "ondemand_collection", "path_id": it.get("path_id", "")}, li)
+        else:
+            addDirectoryItem({"mode": "ondemand", "path_id": it.get("path_id", ""), "sub_type": it.get("type", "")}, li)
+    if not block:
+        xbmcgui.Dialog().notification("RaiPlay", "A RaiPlay most nem adott újdonságlistát", xbmcgui.NOTIFICATION_WARNING)
+    xbmcplugin.endOfDirectory(handle=handle, succeeded=True)
+
+
 def show_ondemand_programmes(pathId):
     xbmc.log("Raiplay.show_ondemand_programmes with PathID: %s" % pathId )
     raiplay = RaiPlay(Addon)
@@ -938,6 +1052,10 @@ elif mode == "ondemand":
         show_ondemand_programme(pathId)
     else:
         xbmc.log("Unhandled sub-type: " + subType)
+elif mode == "uj_sorozatok":
+    show_new_series()
+elif mode == "uj_filmek":
+    show_new_films()
 elif mode == "ondemand_list":
         show_ondemand_index(index, pathId)
 elif mode == "ondemand_list_all":
