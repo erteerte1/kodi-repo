@@ -58,6 +58,7 @@
     <setting type="lsep" label="32032"/>
     <setting id="model" type="text" label="32033" default=""/>
     <setting id="prefetch" type="bool" label="32034" default="true"/>
+    <setting id="prefetch_all" type="bool" label="32074" default="false"/>
   </category>
   <category label="32010">
     <setting type="lsep" label="32011"/>

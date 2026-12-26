@@ -21,6 +21,37 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
+# ---- Magyar felirat előfordítás: „mfprefetch=1” esetén nincs lejátszás, a rész feliratát csak
+# bejelentjük (magyarfelirat.prefetch), így a fordító a következő részt előre lefordíthatja.
+import sys as _mf_sys
+if len(_mf_sys.argv) > 2 and 'mfprefetch=1' in str(_mf_sys.argv[2]):
+    _MF_Window = xbmcgui.Window
+
+    class _MFWindow(object):
+        def __init__(self, *a):
+            self._w = _MF_Window(*a)
+
+        def __getattr__(self, n):
+            return getattr(self._w, n)
+
+        @staticmethod
+        def _k(k):
+            return 'magyarfelirat.prefetch' if k == 'magyarfelirat.source' else k
+
+        def setProperty(self, k, v):
+            return self._w.setProperty(self._k(k), v)
+
+        def clearProperty(self, k):
+            return self._w.clearProperty(self._k(k))
+
+        def getProperty(self, k):
+            return self._w.getProperty(self._k(k))
+
+    xbmcgui.Window = _MFWindow
+    xbmcplugin.setResolvedUrl = lambda *a, **k: None
+# ----
+
+
 ADDON = xbmcaddon.Addon()
 ADDON_ID = 'plugin.video.yleareenahu'
 ICON = ADDON.getAddonInfo('icon')

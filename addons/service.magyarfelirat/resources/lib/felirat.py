@@ -961,6 +961,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     run_translation(a, src, roots, paths, player, token, state)
     if kind == 'raiplay' and sbool(a, 'prefetch', True):
         prefetch_next(a, it, roots)
+    elif kind != 'raiplay' and sbool(a, 'prefetch_all', False):
+        prefetch_next_any(a, it, roots, src)
     return True
 
 
@@ -988,6 +990,105 @@ def prefetch_next(a, it, roots):
         idx, _ = index_episodes(paths)
         if pick(idx, src.get('season'), src.get('episode')):
             return                                         # már van magyar
+    if run_translation(a, src, roots, paths, quiet=True):
+        notify('A következő rész magyar felirata is elkészült', 4000)
+
+
+# A saját közmédia-kiegészítők (NRK, SVT, RÚV, Yle, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset):
+# ezek „mfprefetch=1” paraméterrel lejátszás nélkül csak bejelentik a rész feliratát (magyarfelirat.prefetch).
+PREFETCH_ADDONS = ('plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video.ruvhu', 'plugin.video.yleareenahu',
+                   'plugin.video.rtvslohu', 'plugin.video.tvpvodhu', 'plugin.video.francetvhu', 'plugin.video.tf1plus',
+                   'plugin.video.stvr', 'plugin.video.tvrplushu', 'plugin.video.videomediaset',
+                   'plugin.video.videomediasethu')
+
+
+def _next_episode_file(container, season, episode):
+    """A mappában a következő rész (évad/részszám alapján, a lista sorrendjétől függetlenül)."""
+    q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
+         'params': {'directory': container, 'media': 'video', 'properties': ['season', 'episode']}}
+    try:
+        r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
+        files = r.get('result', {}).get('files', []) or []
+    except Exception as e:
+        log('következő rész keresése: %r' % e)
+        return None
+    best = None
+    by_label = []
+    rx = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episode|odcinek|odc|epiz[óo]da|del|osa|þáttur|ep)\.?\s*)(\d+)\b|\b(\d+)\.\s*rész',
+                    re.I)
+    for f in files:
+        if f.get('filetype') == 'directory':
+            continue
+        if not isinstance(f.get('episode'), int) or f.get('episode', 0) <= 0:
+            m = rx.search(f.get('label', '') or '')            # nincs részszám-adat: a címből (S01E05, Épisode 5…)
+            if m and int(m.group(1) or m.group(2)) == episode + 1:
+                by_label.append(f.get('file'))
+            continue
+        ep = f.get('episode') if isinstance(f.get('episode'), int) else -1
+        sn = f.get('season') if isinstance(f.get('season'), int) else -1
+        if ep <= 0:
+            continue
+        same = season is None or sn in (-1, 0, season)
+        if same and ep == episode + 1:
+            return f.get('file')
+        if season is not None and sn == season + 1 and ep == 1:
+            best = f.get('file')
+    if not best and len(by_label) == 1:
+        best = by_label[0]
+    return best
+
+
+def prefetch_next_any(a, it, roots, cur):
+    """A következő rész magyar feliratát a háttérben előre elkészíti (a RaiPlay-féle előfordítás a többi csatornán)."""
+    if time.time() < COOLDOWN['until'] or not cur.get('episode'):
+        return
+    container = it.get('container', '')
+    if not any(x in container for x in PREFETCH_ADDONS):
+        return
+    nxt = _next_episode_file(container, cur.get('season'), int(cur['episode']))
+    if not nxt:
+        log('előfordítás: nincs következő rész a mappában')
+        return
+    win = xbmcgui.Window(10000)
+    win.clearProperty('magyarfelirat.prefetch')
+    xbmc.executebuiltin('RunPlugin(%s)' % (nxt + ('&' if '?' in nxt else '?') + 'mfprefetch=1'))
+    prop = None
+    mon = xbmc.Monitor()
+    for _ in range(90):                          # legfeljebb kb. 45 mp-et várunk a bejelentésre
+        if mon.waitForAbort(0.5):
+            return
+        raw = win.getProperty('magyarfelirat.prefetch')
+        if raw:
+            try:
+                prop = json.loads(raw)
+            except Exception:
+                prop = None
+            break
+    win.clearProperty('magyarfelirat.prefetch')
+    if not prop:
+        log('előfordítás: a következő rész nem jelentett feliratot')
+        return
+    import forras
+    src = forras.get_source({'path': nxt, 'container': container}, prop)
+    if not src:
+        return
+    src['kind'] = src.get('kind') or prop.get('kind', '')
+    if not translation_enabled(a, src['kind']):
+        return
+    src['series'] = src.get('series') or cur.get('series', '')
+    if src.get('season') is None:
+        src['season'] = cur.get('season')
+    if not src.get('episode'):
+        return
+    if existing_translation(src):
+        return                                               # már megvan
+    series = all_series_dirs(roots) if roots else {}
+    paths = match_series(series, [src.get('series', '')])
+    if paths:
+        idx, _ = index_episodes(paths)
+        if pick(idx, src.get('season'), src.get('episode')):
+            return
+    log('előfordítás: %s S%sE%s' % (src.get('series'), src.get('season'), src.get('episode')))
     if run_translation(a, src, roots, paths, quiet=True):
         notify('A következő rész magyar felirata is elkészült', 4000)
 
