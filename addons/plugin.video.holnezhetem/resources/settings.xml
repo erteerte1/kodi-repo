@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Beállítások">
+    <setting id="tmdb_key" type="text" label="TMDb API-kulcs (üresen hagyva a Magyar Stream Gyűjtőét használja)" default=""/>
+    <setting id="db" type="slider" label="Ennyi cím csatornánként az újdonságoknál" default="20" range="10,10,60" option="int"/>
+    <setting type="lsep" label="Csatornák"/>
+    <setting id="ch_raiplay" type="bool" label="RaiPlay (IT)" default="true"/>
+    <setting id="ch_mediaset" type="bool" label="Mediaset Infinity (IT)" default="true"/>
+    <setting id="ch_francetv" type="bool" label="france.tv (FR)" default="true"/>
+    <setting id="ch_tf1" type="bool" label="TF1+ (FR)" default="true"/>
+    <setting id="ch_arte" type="bool" label="ARTE (FR/DE)" default="true"/>
+    <setting id="ch_ard" type="bool" label="ARD (DE)" default="true"/>
+    <setting id="ch_zdf" type="bool" label="ZDF (DE)" default="true"/>
+    <setting id="ch_svt" type="bool" label="SVT Play (SE)" default="true"/>
+    <setting id="ch_nrk" type="bool" label="NRK (NO)" default="true"/>
+    <setting id="ch_dr" type="bool" label="DR TV (DK)" default="true"/>
+    <setting id="ch_yle" type="bool" label="Yle Areena (FI)" default="true"/>
+    <setting id="ch_ruv" type="bool" label="RÚV (IS)" default="true"/>
+    <setting id="ch_tvp" type="bool" label="TVP VOD (PL)" default="true"/>
+    <setting id="ch_ct" type="bool" label="iVysílání (CZ)" default="true"/>
+    <setting id="ch_swiss" type="bool" label="Svájci adók – Play Suisse, RTS, RSI (CH)" default="true"/>
+  </category>
+</settings>
