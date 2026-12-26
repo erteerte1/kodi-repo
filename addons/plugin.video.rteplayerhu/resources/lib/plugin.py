@@ -517,7 +517,7 @@ def play(guid, pub, title):
                                      quote_via=urllib.parse.quote)
     body = '{"getWidevineLicense":{"releasePid":"%s","widevineChallenge":"b{SSM}"}}' % pid
     li.setProperty('inputstream.adaptive.license_type', 'com.widevine.alpha')
-    li.setProperty('inputstream.adaptive.license_key', '%s|%s|%s|JBlicense' % (lic_url, lic_hdr, body))
+    li.setProperty('inputstream.adaptive.license_key', '%s|%s|%s|JBgetWidevineLicenseResponse/license' % (lic_url, lic_hdr, body))
     tag = li.getVideoInfoTag()
     tag.setTitle(title)
     if ep:
