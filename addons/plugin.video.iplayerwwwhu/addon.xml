@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.iplayerwwwhu" name="BBC iPlayer (VPN)" version="4.1.4+hu.1" provider-name="CaptainT, Cas, ihurst, primaeval, ">
+  <requires>
+    <import addon="script.vpnvalto" version="1.2.3"/>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="script.module.requests" version="2.7.0"/>
+    <import addon="inputstream.adaptive" version="2.6.0"/>
+    <import addon="script.module.pytz"/>
+    <import addon="script.module.tzlocal"/>
+    <import addon="resource.images.iplayerwww" version="1.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>audio video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">BBC iPlayer saját példány: automatikus brit VPN, angol felirat magyar fordítással</summary>
+    <description lang="hu_HU">Az iPlayer WWW kiegészítő saját példánya. Megnyitáskor magától brit VPN-szerverre kapcsol (VPN-váltó), az angol feliratot átadja a „Magyar felirat automatikusan” szolgáltatásnak, és támogatja a következő rész előfordítását és automatikus lejátszását. A műsorokhoz BBC-fiók kell (a beállításokban add meg).</description>
+    <summary lang="en_GB">TV and Radio from BBC iPlayer</summary>
+    <description lang="en_GB">This add-on enables playing of Live and Catchup TV (UK only) and Radio content (UK or international) from the BBC iPlayer website. It is not created, maintained or in any way affiliated with the BBC. The add-on only provides an interface to access the BBC iPlayer website from Kodi.</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <forum>https://forum.kodi.tv/showthread.php?tid=353349</forum>
+    <source>https://github.com/vonH/plugin.video.iplayerwww</source>
+    <disclaimer lang="en_GB">This add-on is a front end to the BBC iPlayer website. It is not an official BBC product. A UK TV Licence is required to watch the live, catch-up, or on-demand TV content.</disclaimer>
+    <assets>
+        <icon>resources/icon.png</icon>
+        <fanart>resources/fanart.jpg</fanart>
+    </assets>
+    <news>
+4.1.4+hu.1: saját azonosítójú példány – automatikus brit VPN (VPN-váltó), angol felirat alapból bekapcsolva és átadva a Magyar felirat fordítónak, előfordítás a következő részhez.
+v4.1.4
+Bug fixes:
+- Issues with watchlist/added.
+- Watch from start for HD channels.
+- Catch unhandled exceptions and log them.
+- Recommendations is no longer available on the website.
+New features:
+- Now supports Red Button content in listings.
+   </news>
+  </extension>
+</addon>

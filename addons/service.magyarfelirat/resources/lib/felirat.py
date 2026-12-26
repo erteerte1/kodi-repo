@@ -713,7 +713,10 @@ def translation_enabled(a, kind):
             'nrk': sbool(a, 'tr_nrk', True),
             'rtvslo': sbool(a, 'tr_rtvslo', True),
             'yle': sbool(a, 'tr_yle', True),
-            'tvr': sbool(a, 'tr_tvr', True)}.get(kind, False)
+            'tvr': sbool(a, 'tr_tvr', True),
+            'bbc': sbool(a, 'tr_bbc', True),
+            'rte': sbool(a, 'tr_rte', True),
+            'orf': sbool(a, 'tr_orf', True)}.get(kind, False)
 
 
 def srg_enabled(a):
@@ -768,7 +771,7 @@ def google_first(a, src):
         return (a.getSetting('ruv_engine') or '0') == '1'
     if src.get('kind') == 'nrk':
         return (a.getSetting('nrk_engine') or '0') == '1'
-    if src.get('kind') in ('rtvslo', 'yle', 'tvr'):
+    if src.get('kind') in ('rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf'):
         return (a.getSetting(src['kind'] + '_engine') or '0') == '1'
     return False
 
@@ -922,7 +925,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     kind = forras.source_kind(it.get('path', ''), prop)
     log('forrás: %s, jelzés: %s, lejátszott: %s' % (kind or '?', 'van' if prop else 'nincs',
                                                    xbmc.getInfoLabel('Player.Filenameandpath')[:120]))
-    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr') and not prop:
+    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf') and not prop:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(300 if kind in ('tf1', 'francetv') else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)
@@ -1000,7 +1003,8 @@ PREFETCH_ADDONS = ('plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video
                    'plugin.video.rtvslohu', 'plugin.video.tvpvodhu', 'plugin.video.francetvhu', 'plugin.video.tf1plus',
                    'plugin.video.stvr', 'plugin.video.tvrplushu', 'plugin.video.videomediaset',
                    'plugin.video.videomediasethu', 'plugin.video.drnuhu', 'plugin.video.ivysilanihu',
-                   'plugin.video.rtsplaytvhu', 'plugin.video.rsiplaytvhu')
+                   'plugin.video.rtsplaytvhu', 'plugin.video.rsiplaytvhu', 'plugin.video.iplayerwwwhu',
+                   'plugin.video.rteplayerhu', 'plugin.video.orfonhu')
 
 
 def _next_episode_file(container, season, episode):

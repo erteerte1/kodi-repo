@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.orfonhu" name="ORF ON (VPN)" version="1.0.4+hu.1" provider-name="s0fak1ng">
+    <requires>
+        <import addon="script.vpnvalto" version="1.2.3"/>
+        <import addon="xbmc.python" version="3.0.0"/>
+        <import addon="script.module.routing" version="0.2.3"/>
+        <import addon="script.module.inputstreamhelper" version="0.5.0"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="resources/lib/default.py">
+        <provides>video</provides>
+    </extension>
+    <extension point="xbmc.python.module" library="resources/lib/"/>
+    <extension point="xbmc.addon.metadata">
+        <platform>all</platform>
+        <language>de en</language>
+        <summary lang="hu_HU">ORF ON saját példány: automatikus osztrák VPN, német felirat magyar fordítással</summary>
+        <description lang="hu_HU">Az ORF ON kiegészítő saját példánya. Megnyitáskor magától osztrák VPN-szerverre kapcsol (VPN-váltó), a német feliratot átadja a „Magyar felirat automatikusan” szolgáltatásnak, és támogatja a következő rész előfordítását és automatikus lejátszását.</description>
+        <summary lang="de_DE">ORF ON</summary>
+        <summary lang="en_GB">ORF ON</summary>
+        <description lang="de_DE">ORF ON - Dieses Plugin ermöglicht den Zugriff auf den österreichischen Streamingdienst ORF ON</description>
+        <description lang="en_GB">ORF ON - This plugin provides access to the Austrian ORF ON streaming service</description>
+        <license>GPL-2.0-only</license>
+        <forum>https://forum.kodi.tv/showthread.php?tid=159835</forum>
+        <email>sofaking@gettingmoney.at</email>
+        <website>https://on.orf.at</website>
+        <source>https://github.com/s0faking/plugin.video.orftvthek</source>
+        <assets>
+            <icon>resources/icon.png</icon>
+            <fanart>resources/fanart.jpg</fanart>
+        </assets>
+        <news>1.0.4+hu.1: saját azonosítójú példány – automatikus osztrák VPN (VPN-váltó), német felirat alapból bekapcsolva és átadva a Magyar felirat fordítónak, előfordítás a következő részhez.
+v1.0.4
+            - fix timeshift drm issues
+            - fix api change 'timeshift_available_livestream'
+            - fix multi-segment playback for GUI
+            - up livestream timeshift limit to 720p
+        </news>
+    </extension>
+</addon>

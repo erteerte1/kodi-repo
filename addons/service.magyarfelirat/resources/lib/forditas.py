@@ -48,7 +48,7 @@ def parse_subs(text):
                 g = m.groups()
                 timing = '%s --> %s' % (_ts(*g[0:4]), _ts(*g[4:8]))
                 body = '\n'.join(x.rstrip() for x in lines[i + 1:] if x.strip())
-                body = re.sub(r'</?(?:c|v|lang|ruby|rt)[^>]*>', '', body)   # VTT címkék
+                body = re.sub(r'</?(?:c|v|lang|ruby|rt|font|span)(?:[\s.][^>]*)?>', '', body)   # VTT/TTML címkék, színek
                 body = re.sub(r'\{\\[^}]*\}', '', body)                    # ASS címkék
                 if body.strip():
                     cues.append((timing, body))

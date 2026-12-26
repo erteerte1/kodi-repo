@@ -276,5 +276,29 @@ msgid "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"
 msgstr "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"
 
 msgctxt "#32074"
-msgid "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, DR, iVysílání, RTS, RSI, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset)"
-msgstr "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, DR, iVysílání, RTS, RSI, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset)"
+msgid "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, DR, iVysílání, RTS, RSI, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset, BBC, RTÉ, ORF)"
+msgstr "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, DR, iVysílání, RTS, RSI, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset, BBC, RTÉ, ORF)"
+
+msgctxt "#32075"
+msgid "BBC iPlayer (British public TV)"
+msgstr "BBC iPlayer (brit közmédia)"
+
+msgctxt "#32076"
+msgid "BBC iPlayer: start with"
+msgstr "BBC iPlayernél kezdje ezzel"
+
+msgctxt "#32077"
+msgid "RTÉ Player (Irish public TV)"
+msgstr "RTÉ Player (ír közmédia)"
+
+msgctxt "#32078"
+msgid "RTÉ Player: start with"
+msgstr "RTÉ Playernél kezdje ezzel"
+
+msgctxt "#32079"
+msgid "ORF ON (Austrian public TV)"
+msgstr "ORF ON (osztrák közmédia)"
+
+msgctxt "#32080"
+msgid "ORF ON: start with"
+msgstr "ORF ON-nál kezdje ezzel"

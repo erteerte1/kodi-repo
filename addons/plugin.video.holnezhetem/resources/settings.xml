@@ -19,5 +19,8 @@
     <setting id="ch_tvp" type="bool" label="TVP VOD (PL)" default="true"/>
     <setting id="ch_ct" type="bool" label="iVysílání (CZ)" default="true"/>
     <setting id="ch_swiss" type="bool" label="Svájci adók – Play Suisse, RTS, RSI (CH)" default="true"/>
+    <setting id="ch_bbc" type="bool" label="BBC iPlayer (GB)" default="true"/>
+    <setting id="ch_rte" type="bool" label="RTÉ Player (IE)" default="true"/>
+    <setting id="ch_orf" type="bool" label="ORF ON (AT)" default="true"/>
   </category>
 </settings>

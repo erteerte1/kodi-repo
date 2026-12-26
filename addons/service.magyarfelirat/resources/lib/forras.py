@@ -24,7 +24,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'tvr' | 'bbc' | 'rte' | 'orf' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if is_dr(p):
         return 'dr'
@@ -54,6 +54,12 @@ def source_kind(it_path, prop):
             return 'yle'
         if 'plugin.video.tvrplushu' in addon:
             return 'tvr'
+        if 'plugin.video.iplayerwwwhu' in addon:
+            return 'bbc'
+        if 'plugin.video.rteplayerhu' in addon:
+            return 'rte'
+        if 'plugin.video.orfonhu' in addon:
+            return 'orf'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -84,6 +90,12 @@ def source_kind(it_path, prop):
         return 'yle'
     if 'plugin.video.tvrplushu' in p:
         return 'tvr'
+    if 'plugin.video.iplayerwwwhu' in p:
+        return 'bbc'
+    if 'plugin.video.rteplayerhu' in p:
+        return 'rte'
+    if 'plugin.video.orfonhu' in p:
+        return 'orf'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''

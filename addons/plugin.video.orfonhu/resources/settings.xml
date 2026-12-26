@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+    <category label="30101">
+        <setting id="useSubtitles" type="bool" label="30102" default="true" />
+        <setting id="hideOEGS" type="bool" label="30103" default="false" />
+        <setting id="hideAD" type="bool" label="30104" default="false" />
+        <setting id="useTimeshift" type="bool" label="30152" default="true" />
+        <setting id="useSegments" type="bool" label="30149" default="true" />
+        <setting id="showSegments" type="bool" label="30151" visible="eq(-1,true)" default="false" />
+        <setting id="pagerLimit" type="labelenum" values="25|50|100|150" label="30105" option="int" default="50"/>
+        <setting id="userAgent" default="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36" visible="false" />
+    </category>
+    <category label="30106">
+        <setting id="action1" label="30107" type="action" action="RunPlugin(plugin://plugin.video.orfonhu/dialog/reload_cache)"/>
+        <setting id="maxCacheAge" type="labelenum" values="1|2|3|4|5|6|7" label="30108" option="int" default="1"/>
+        <setting type="sep"/>
+        <setting id="action2" label="30109" type="action" action="RunPlugin(plugin://plugin.video.orfonhu/dialog/clear_search_history)"/>
+    </category>
+    <category label="VPN">
+        <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás osztrák szerverre (OpenVPN, VPN-váltó)" default="true"/>
+    </category>
+</settings>

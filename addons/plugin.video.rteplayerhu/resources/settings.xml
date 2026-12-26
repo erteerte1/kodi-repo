@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Lejátszás">
+    <setting id="subs" type="bool" label="Angol felirat betöltése (a magyar fordításhoz kell)" default="true"/>
+    <setting id="kinalat" type="enum" label="Kínálat" lvalues="Ír (ír VPN-nel – teljes kínálat)|Nemzetközi (VPN nélkül – kisebb kínálat)" default="0"/>
+    <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.rteplayerhu/?m=debug)"/>
+    <setting id="reset" type="action" label="Tárolt lista és hozzáférés törlése" action="RunPlugin(plugin://plugin.video.rteplayerhu/?m=reset)"/>
+  </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás ír szerverre (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
+</settings>

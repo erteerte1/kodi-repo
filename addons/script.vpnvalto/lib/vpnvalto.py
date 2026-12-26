@@ -53,6 +53,7 @@ ORSZAGOK = {
     "FI": ("finn", "Finnország"),
     "IS": ("izlandi", "Izland"),
     "GB": ("brit", "Egyesült Királyság"),
+    "IE": ("ír", "Írország"),
     "HU": ("magyar", "Magyarország (VPN ki)"),
 }
 

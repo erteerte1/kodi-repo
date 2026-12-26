@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.rteplayerhu" name="RTÉ Player (ír közmédia)" version="1.0.0" provider-name="Tamas">
+  <requires>
+    <import addon="script.vpnvalto" version="1.2.3"/>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="inputstream.adaptive" version="19.0.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">Az ír közmédia (RTÉ) archívuma angol felirattal és magyar fordítással</summary>
+    <description lang="hu_HU">RTÉ Player: a főoldal sorai (felkapott, drámák, dokumentumfilmek…), sorozatok és filmek ábécérendben, legutóbbi adások, keresés előzményekkel. Az angol feliratot a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja; a következő rész előfordítása és automatikus lejátszása is működik. A teljes kínálathoz ír VPN kell (megnyitáskor magától átvált, VPN-váltó); nemzetközi módban VPN nélkül a kisebb, külföldön is elérhető kínálat látszik.</description>
+    <summary lang="en_GB">RTÉ Player (Ireland) on demand, with English subtitles</summary>
+    <description lang="en_GB">Irish public TV catalogue; English subtitles are passed to the Hungarian translator service.</description>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <license>GPL-3.0-only</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

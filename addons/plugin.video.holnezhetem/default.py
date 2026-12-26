@@ -41,6 +41,9 @@ CHANNELS = [
     ('tvp', ['PL'], r'^tvp', 'TVP VOD', 'plugin.video.tvpvodhu'),
     ('ct', ['CZ'], r'vys[ií]l[aá]n|česk[aá] televize|ceska televize|^čt|^ct\b', 'iVysílání', 'plugin.video.ivysilanihu'),
     ('swiss', ['CH'], r'play suisse|^rts|^rsi|^srf', 'Svájci adók', 'plugin.video.rtsplaytvhu'),
+    ('bbc', ['GB'], r'^bbc', 'BBC iPlayer', 'plugin.video.iplayerwwwhu'),
+    ('rte', ['IE'], r'^rt[eé]', 'RTÉ Player', 'plugin.video.rteplayerhu'),
+    ('orf', ['AT'], r'^orf', 'ORF ON', 'plugin.video.orfonhu'),
 ]
 BY_KEY = {c[0]: c for c in CHANNELS}
 
