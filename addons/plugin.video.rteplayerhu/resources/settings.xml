@@ -4,6 +4,7 @@
     <setting id="subs" type="bool" label="Angol felirat betöltése (a magyar fordításhoz kell)" default="true"/>
     <setting id="kinalat" type="enum" label="Kínálat" lvalues="Ír (ír VPN-nel – teljes kínálat)|Nemzetközi (VPN nélkül – kisebb kínálat)" default="0"/>
     <setting id="licmod" type="enum" label="Licenckérés módja (DRM-hiba esetén próbáld a másikat)" lvalues="Nyers (getRawWidevineLicense)|JSON (a weboldal módszere)" default="0"/>
+    <setting id="lictest" type="action" label="Licencpróba (DRM-hiba esetén)" action="RunPlugin(plugin://plugin.video.rteplayerhu/?m=lictest)"/>
     <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.rteplayerhu/?m=debug)"/>
     <setting id="reset" type="action" label="Tárolt lista és hozzáférés törlése" action="RunPlugin(plugin://plugin.video.rteplayerhu/?m=reset)"/>
   </category>

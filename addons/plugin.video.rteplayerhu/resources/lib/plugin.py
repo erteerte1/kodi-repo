@@ -456,11 +456,17 @@ def announce(path, show, title, season, episode, stream):
 
 
 def smil(pub, token):
+    """-> (videó címe, [feliratok], hibaüzenet, kiadási azonosító a követési adatokból)"""
     q = urllib.parse.urlencode({'format': 'SMIL', 'formats': 'mpeg-dash', 'assetTypes': 'default:isl',
                                 'tracking': 'true', 'auth': token})
     body = request(pub.replace('http://', 'https://') + ('&' if '?' in pub else '?') + q, raw=True)
+    try:
+        with open(profile_path('utolso_smil.xml'), 'wb') as f:
+            f.write(body)
+    except Exception:
+        pass
     root_ = ET.fromstring(body)
-    video, subs, err = '', [], ''
+    video, subs, err, rpid = '', [], '', ''
     for el in root_.iter():
         tag = el.tag.replace(SMIL_NS, '')
         if tag in ('video', 'ref') and not video and 'errorFiles' not in (el.get('src') or ''):
@@ -469,7 +475,62 @@ def smil(pub, token):
             err = el.get('abstract') or el.get('title') or 'ismeretlen hiba'
         if tag == 'textstream' and el.get('src') and el.get('src') not in subs:
             subs.append(el.get('src'))
-    return video, subs, err
+        if tag == 'param' and el.get('name') == 'trackingData' and not rpid:
+            m = re.search(r'(?:^|\|)pid=([^|]+)', el.get('value') or '')
+            if m:
+                rpid = m.group(1)
+    return video, subs, err, rpid
+
+
+def lic_request(mode, pid, token, challenge):
+    """Egy licenckérés elküldése (a lejátszó is pontosan így kéri) -> (HTTP-kód, válasz eleje)."""
+    if mode == 'json':
+        auth = 'Basic ' + base64.b64encode(('%s:%s' % (ACCOUNT, token)).encode()).decode()
+        url = LICENSE + '?' + urllib.parse.urlencode({'account': ACCOUNT, 'form': 'json', 'schema': '1.0'})
+        data = json.dumps({'getWidevineLicense': {'releasePid': pid,
+                                                  'widevineChallenge': base64.b64encode(challenge).decode()}}).encode()
+        hdr = {'Content-Type': 'application/json', 'Authorization': auth}
+    else:
+        url = LICENSE + '/getRawWidevineLicense?' + urllib.parse.urlencode(
+            {'releasePid': pid, 'account': ACCOUNT, 'schema': '1.0', 'token': token})
+        data, hdr = challenge, {'Content-Type': 'application/octet-stream'}
+    hdr.update({'User-Agent': UA, 'Origin': 'https://www.rte.ie', 'Referer': 'https://www.rte.ie/'})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=hdr), timeout=20) as r:
+            return r.status, r.read()[:400].decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()[:400].decode('utf-8', 'replace')
+    except Exception as e:
+        return 0, repr(e)
+
+
+def lic_test():
+    """Licencpróba lejátszás nélkül: hamis kérést küld, a szerver válaszából kiderül, mit kifogásol."""
+    pub = ''
+    try:
+        with open(profile_path('utolso_lejatszas.json'), encoding='utf-8') as f:
+            pub = json.load(f).get('pub', '')
+    except Exception:
+        pass
+    if not pub:
+        for e in all_titles():
+            pub = public_url(e)
+            if pub and field(e, 'programType') == 'movie':
+                break
+    if not pub:
+        raise RuntimeError('nincs kipróbálható műsor – indíts el egyet, és utána próbáld újra')
+    s = session(force=True)
+    video, subs, err, rpid = smil(pub, s['token'])
+    mpid = num_id(pub.split('?')[0])
+    lines = ['Műsor: %s' % pub, 'Videó: %s' % ('van' if video else 'NINCS – ' + err),
+             'Médiaazonosító: %s, kiadási azonosító: %s' % (mpid, rpid or '(nincs a követési adatokban)'), '']
+    for pid in [x for x in (rpid, mpid) if x]:
+        for mode in ('raw', 'json'):
+            code, body = lic_request(mode, pid, s['token'], b'\x08\x04')
+            lines.append('[%s, %s] HTTP %s: %s' % (mode, pid, code, body.replace('\n', ' ')[:300]))
+    lines += ['', 'HTTP 200 = a szerver kiadja a licencet (jó); 422 „Unable to acquire license” = rossz azonosító '
+                  'vagy nincs jogosultság; 401/403 = hozzáférési vagy országhiba.']
+    xbmcgui.Dialog().textviewer('RTÉ – licencpróba', '\n'.join(lines))
 
 
 def play(guid, pub, title):
@@ -485,13 +546,14 @@ def play(guid, pub, title):
     if not pub:
         raise RuntimeError('ehhez a részhez nincs lejátszható videó')
     s = session()
-    video, subs, err = smil(pub, s['token'])
+    video, subs, err, rpid = smil(pub, s['token'])
     if not video and 'token' in err.lower():
         s = session(force=True)
-        video, subs, err = smil(pub, s['token'])
+        video, subs, err, rpid = smil(pub, s['token'])
     if not video:
         raise RuntimeError('az RTÉ nem adott videót: %s' % (err or 'ismeretlen ok'))
-    pid = num_id(pub.split('?')[0])
+    pid = rpid or num_id(pub.split('?')[0])        # a licenchez a kiadási azonosító kell (követési adatok)
+    log('licenc: kiadási azonosító %s (média: %s)' % (pid, num_id(pub.split('?')[0])))
     try:
         with open(profile_path('utolso_lejatszas.json'), 'w', encoding='utf-8') as f:
             json.dump({'guid': guid, 'pub': pub, 'video': video, 'subs': subs, 'entry': e}, f, ensure_ascii=False, indent=1)
@@ -599,6 +661,8 @@ def run(argv):
             play(p.get('g', ''), p.get('u', ''), p.get('t', ''))
         elif m == 'debug':
             show_debug()
+        elif m == 'lictest':
+            lic_test()
         elif m == 'reset':
             for f in os.listdir(xbmcvfs.translatePath(PROFILE)):
                 if f.startswith(('munkamenet', 'az_')):
@@ -609,7 +673,7 @@ def run(argv):
         notify('Hiba: %s' % str(e)[:100], 8000, err=True)
         if m == 'play':
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'reset'):
+        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'reset', 'lictest'):
             import traceback
             tb = traceback.format_exc()
             log(tb, xbmc.LOGERROR)
