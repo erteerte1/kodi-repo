@@ -883,6 +883,21 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
+<addon id="service.lejatszasiora" name="Óra lejátszás közben" version="1.0.0" provider-name="Tamás">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="xbmc.service" library="service.py" start="login"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="hu_HU">A pontos idő a kép sarkában, film nézése közben</summary>
+    <description lang="hu_HU">Videólejátszás közben a kép jobb felső sarkába kiírja a pontos időt. Percenként frissül, a Kodi beállításait nem változtatja meg. Amikor a lejátszó saját sávja (OSD) látszik, elrejti magát, hogy ne takarja a skin saját óráját.</description>
+    <summary lang="en_GB">Clock overlay during video playback</summary>
+    <news>1.0.0: első kiadás.</news>
+    <platform>all</platform>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>
+
 <addon id="service.magyarfelirat" name="Magyar felirat automatikusan" version="1.19.1" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
