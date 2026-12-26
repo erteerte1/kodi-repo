@@ -999,7 +999,8 @@ def prefetch_next(a, it, roots):
 PREFETCH_ADDONS = ('plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video.ruvhu', 'plugin.video.yleareenahu',
                    'plugin.video.rtvslohu', 'plugin.video.tvpvodhu', 'plugin.video.francetvhu', 'plugin.video.tf1plus',
                    'plugin.video.stvr', 'plugin.video.tvrplushu', 'plugin.video.videomediaset',
-                   'plugin.video.videomediasethu')
+                   'plugin.video.videomediasethu', 'plugin.video.drnuhu', 'plugin.video.ivysilanihu',
+                   'plugin.video.rtsplaytvhu', 'plugin.video.rsiplaytvhu')
 
 
 def _next_episode_file(container, season, episode):
@@ -1014,7 +1015,7 @@ def _next_episode_file(container, season, episode):
         return None
     best = None
     by_label = []
-    rx = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episode|odcinek|odc|epiz[óo]da|del|osa|þáttur|ep)\.?\s*)(\d+)\b|\b(\d+)\.\s*rész',
+    rx = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episodio|episode|puntata|afsnit|d[íi]l|odcinek|odc|epiz[óo]da|del|osa|þáttur|ep)\.?\s*)(\d+)\b|\b(\d+)\.\s*rész',
                     re.I)
     for f in files:
         if f.get('filetype') == 'directory':
@@ -1049,6 +1050,20 @@ def prefetch_next_any(a, it, roots, cur):
     if not nxt:
         log('előfordítás: nincs következő rész a mappában')
         return
+    import forras
+    import forditas
+    if 'plugin.video.rtsplaytvhu' in nxt or 'plugin.video.rsiplaytvhu' in nxt:
+        # svájci adók: a feliratot lejátszás nélkül, közvetlenül az SRG-től kérjük le
+        p = forras.plugin_params(nxt)
+        if not (p.get('name') or p.get('urn')):
+            return
+        try:
+            src = forras.srgssr_source(nxt)
+        except Exception as e:
+            log('előfordítás (SRG): %r' % e)
+            return
+        return _prefetch_translate(a, roots, cur, src)
+    t0 = time.time() - 1
     win = xbmcgui.Window(10000)
     win.clearProperty('magyarfelirat.prefetch')
     xbmc.executebuiltin('RunPlugin(%s)' % (nxt + ('&' if '?' in nxt else '?') + 'mfprefetch=1'))
@@ -1068,11 +1083,45 @@ def prefetch_next_any(a, it, roots, cur):
     if not prop:
         log('előfordítás: a következő rész nem jelentett feliratot')
         return
-    import forras
-    src = forras.get_source({'path': nxt, 'container': container}, prop)
+    src = None
+    if prop.get('kind') == 'dr':                   # a DR és az iVysílání a feliratot a saját mappájába menti
+        src = forras.dr_source(t0)
+    elif prop.get('kind') == 'ivysilani':
+        src = forras.ivysilani_source(nxt, t0)
+    elif prop.get('path'):
+        try:
+            f = xbmcvfs.File(prop['path'])
+            text = forditas.decode(f.readBytes())
+            f.close()
+            cues = forditas.parse_subs(text)
+            if cues:
+                src = {'cues': cues, 'lang': prop.get('lang', 'it'), 'kind': prop.get('kind', '')}
+        except Exception as e:
+            log('előfordítás: a felirat nem olvasható: %r' % e)
+    else:
+        src = forras.get_source({'path': '', 'container': container}, prop)
     if not src:
         return
-    src['kind'] = src.get('kind') or prop.get('kind', '')
+    for k in ('series', 'season', 'episode', 'title'):
+        if not src.get(k) and prop.get(k) not in (None, '', -1):
+            src[k] = prop.get(k)
+    _prefetch_translate(a, roots, cur, src)
+
+
+def _prefetch_translate(a, roots, cur, src):
+    if not src:
+        return
+    src['kind'] = src.get('kind') or ''
+    if src.get('season') is not None:
+        try:
+            src['season'] = int(src['season'])
+        except Exception:
+            src['season'] = None
+    if src.get('episode'):
+        try:
+            src['episode'] = int(src['episode'])
+        except Exception:
+            src['episode'] = None
     if not translation_enabled(a, src['kind']):
         return
     src['series'] = src.get('series') or cur.get('series', '')

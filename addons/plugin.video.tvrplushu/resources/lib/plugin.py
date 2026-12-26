@@ -46,7 +46,9 @@ if len(_mf_sys.argv) > 2 and 'mfprefetch=1' in str(_mf_sys.argv[2]):
             return self._w.getProperty(self._k(k))
 
     xbmcgui.Window = _MFWindow
-    xbmcplugin.setResolvedUrl = lambda *a, **k: None
+    def _mf_resolved(*a, **k):
+        raise SystemExit(0)            # lejátszás nélkül kilépünk, a most futó műsorhoz nem nyúlunk
+    xbmcplugin.setResolvedUrl = _mf_resolved
 # ----
 
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.videomediasethu" name="Mediaset Infinity – Piers (VPN)" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.26">
+<addon id="plugin.video.videomediasethu" name="Mediaset Infinity – Piers (VPN)" provider-name="phate89, aracnoz; Kodi 22 compatibility fork" version="2.3.5+piers.27">
   <requires>
     <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0" />
@@ -9,7 +9,7 @@
   </extension>
   <extension point="xbmc.addon.metadata">
     <language>it hu</language>
-    <news>2.3.5+piers.26: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 2.3.5+piers.25: „Összes sorozat együtt” – a teljes sorozatkatalógus egyetlen listában (az Összes fiction elején és a Sorozatok/fiction menüben). 2.3.5+piers.24: saját azonosító (plugin.video.videomediasethu), hogy a hivatalos tároló ne írja felül; automatikus VPN-váltás – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN), a beállításokban kikapcsolható.</news>
+    <news>2.3.5+piers.27: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 2.3.5+piers.26: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 2.3.5+piers.25: „Összes sorozat együtt” – a teljes sorozatkatalógus egyetlen listában (az Összes fiction elején és a Sorozatok/fiction menüben). 2.3.5+piers.24: saját azonosító (plugin.video.videomediasethu), hogy a hivatalos tároló ne írja felül; automatikus VPN-váltás – megnyitáskor magától olasz szerverre kapcsol (VPN-váltó, OpenVPN), a beállításokban kikapcsolható.</news>
     <platform>all</platform>
     <summary lang="hu_HU">Kodi 22 Mediaset Infinity – dinamikus többévados sorozatkezelés</summary>
     <description lang="hu_HU">Kodi 22 kompatibilis Mediaset Infinity fork v2-alapú A–Z katalógussal és dinamikus sorozatcsalád-felderítéssel. A külön videóágon publikált évadokat ugyanahhoz az SE szülőhöz köti, a teljes epizódokat egy listába fűzi, és a később megjelenő évadokat is megpróbálja automatikusan hozzáadni. A lejátszás a hivatalos v2 entitlement folyamaton történik. A Mediaset feliratait SRT-vé alakítja, betölti és bekapcsolja, kérésre mappába menti.</description>

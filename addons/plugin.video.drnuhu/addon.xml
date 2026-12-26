@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="plugin.video.drnuhu" version="7.3.0+hu.1" name="DR TV (VPN)" provider-name="TermeHansen">
+<addon id="plugin.video.drnuhu" version="7.3.0+hu.2" name="DR TV (VPN)" provider-name="TermeHansen">
     <requires>
     <import addon="script.vpnvalto" version="1.2.1"/>
         <import addon="xbmc.python" version="3.0.1"/>
@@ -33,7 +33,7 @@
             <screenshot>resources/media/screenshot3.jpg</screenshot>
             <screenshot>resources/media/screenshot4.jpg</screenshot>
        </assets>
-       <news>7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+       <news>7.3.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
 [B]Version 7.3.0 - 2026-11-27[/B]
         - Move to DR's new drtv-platform API. The old host's editorial lists
           were frozen, so "Nye programmer" and the other front page rows

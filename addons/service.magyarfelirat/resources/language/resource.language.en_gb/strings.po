@@ -276,5 +276,5 @@ msgid "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"
 msgstr "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"
 
 msgctxt "#32074"
-msgid "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset)"
-msgstr "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset)"
+msgid "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, DR, iVysílání, RTS, RSI, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset)"
+msgstr "A következő részt a többi csatornán is előre lefordítom (NRK, SVT, RÚV, Yle, DR, iVysílání, RTS, RSI, RTV SLO, TVP, france.tv, TF1+, STVR, TVR+, Mediaset)"

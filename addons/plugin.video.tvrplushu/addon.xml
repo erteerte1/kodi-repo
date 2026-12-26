@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.tvrplushu" name="TVR+ (román közmédia)" version="1.0.3" provider-name="Tamas">
+<addon id="plugin.video.tvrplushu" name="TVR+ (román közmédia)" version="1.0.4" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="inputstream.adaptive" version="19.0.0"/>
@@ -13,7 +13,7 @@
     <description lang="hu_HU">TVR+: élő adás (TVR 1–3, Info, Cultural, Kolozsvár, Marosvásárhely és a többi stúdió), a magyar adások külön csoportban, a TVR+ válogatásai (hírek, archívum, régi sorozatok, dokumentumfilmek), keresés előzményekkel. A lejátszáshoz ingyenes TVR+ fiók kell: az e-mail-címet és a jelszót a beállításokban kell megadni.</description>
     <summary lang="en_GB">TVR+ (Romanian public TV) live and on demand</summary>
     <description lang="en_GB">Romanian public TV archive and live channels; requires a free TVR+ account.</description>
-    <news>1.0.3: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.0.2: a webes lejátszóhoz hasonlóan a szervertől kér munkamenet-azonosítót, és böngészős fejlécekkel kérdez; a hibák a naplóba és a hibakereső ablakba kerülnek. 1.0.1: „required headers are missing” hiba javítása: csak a böngészőben bevált fejléceket küldi. 1.0.0: első kiadás.</news>
+    <news>1.0.4: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.0.3: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.0.2: a webes lejátszóhoz hasonlóan a szervertől kér munkamenet-azonosítót, és böngészős fejlécekkel kérdez; a hibák a naplóba és a hibakereső ablakba kerülnek. 1.0.1: „required headers are missing” hiba javítása: csak a böngészőben bevált fejléceket küldi. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>
