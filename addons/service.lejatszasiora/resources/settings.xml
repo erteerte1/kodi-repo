@@ -3,7 +3,7 @@
   <category label="Óra">
     <setting id="be" type="bool" label="Óra mutatása videó nézése közben" default="true"/>
     <setting id="hely" type="enum" label="Hely" values="Jobb felső sarok|Bal felső sarok|Jobb alsó sarok|Bal alsó sarok" default="0"/>
-    <setting id="meret" type="enum" label="Betűméret" values="Kicsi|Közepes|Nagy" default="1"/>
+    <setting id="meret" type="enum" label="Méret" values="Kicsi|Közepes|Nagy|Nagyon nagy" default="1"/>
     <setting id="hatter_mod" type="enum" label="Háttér" values="Áttetsző sötét háttér|Nincs háttér, csak az óra|Nincs háttér, a számok vékony árnyékkal" default="0"/>
     <setting id="osd" type="bool" label="Elrejtés, amikor a lejátszó sávja (OSD) látszik" default="true"/>
   </category>
