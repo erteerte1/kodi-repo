@@ -44,6 +44,30 @@ MEDIASET = ('plugin.video.videomediasethu'
 ADDON_NAMES = {ARD: 'ARD Mediathek + feliratok', ZDF: 'ZDF Mediathek + feliratok', ARTE: 'ARTE Mediathek + feliratok',
                RAI: 'Rai Play', MEDIASET: 'Mediaset Infinity – Piers', YT: 'YouTube'}
 
+ORF, BBC, RTE, NRK, SVT = ('plugin.video.orfonhu', 'plugin.video.iplayerwwwhu', 'plugin.video.rteplayerhu',
+                            'plugin.video.nrkhu', 'plugin.video.svtplayhu')
+DR, YLE, RUV, TVP = 'plugin.video.drnuhu', 'plugin.video.yleareenahu', 'plugin.video.ruvhu', 'plugin.video.tvpvodhu'
+CT, SRF, RTSCH, RSI = ('plugin.video.ivysilanihu', 'plugin.video.srfplaytvhu', 'plugin.video.rtsplaytvhu',
+                       'plugin.video.rsiplaytvhu')
+FTV, TF1, RTVSLO, TVR = ('plugin.video.francetvhu', 'plugin.video.tf1plus', 'plugin.video.rtvslohu',
+                         'plugin.video.tvrplushu')
+STVRA, RTSRS = 'plugin.video.stvr', 'plugin.video.rts'
+ADDON_NAMES.update({ORF: 'ORF ON (VPN)', BBC: 'BBC iPlayer (VPN)', RTE: 'RTÉ Player', NRK: 'NRK TV', SVT: 'SVT Play',
+                    DR: 'DR TV (VPN)', YLE: 'Yle Areena', RUV: 'RÚV', TVP: 'TVP VOD', CT: 'iVysílání (VPN)',
+                    SRF: 'SRF Play TV (VPN)', RTSCH: 'RTS Play TV (VPN)', RSI: 'RSI Play TV (VPN)',
+                    FTV: 'france.tv', TF1: 'TF1+', RTVSLO: 'RTV Slovenija', TVR: 'TVR+',
+                    STVRA: 'STVR', RTSRS: 'RTS – szerb közmédia'})
+
+
+def _ct(q):
+    return (CT, {'action': 'program_search', 'query': q, 'label': q, 'page': 1})
+
+
+def _bbc(q):
+    # a BBC kiegészítő a kulcsszót változtatás nélkül teszi a webcímbe, ezért előre kódoljuk a szóközt
+    return (BBC, {'mode': 104, 'keyword': q.replace(' ', '%20')})
+
+
 # (ország, [(típus, cím, leírás, adat), ...])
 FAV_IDS = ['UC8BRuUwMn6_ObKHR0XwqgcA', 'UCCrgn-XvnJzfITNrxnOSn_A', 'UClUvV6aoYe77KkV1hS92YiA',
            'UCIITmFAHQ4S1FMDWqhZyQKg', 'UCAEkL4yohbPpCm-HnAQ2PDQ', 'UC_fAjvoGnqySaNM6DRfFiCA',
@@ -106,10 +130,25 @@ COUNTRIES = [
         ('addon', 'ARTE Journal', 'ARTE, német–francia európai híradó', (ARTE, {'mode': 'search', 'q': 'ARTE Journal'})),
     ]),
     ('Ausztria', [
-        ('official', 'ORF ON – ZIB és a többi ORF-híradó', 'A hivatalos ORF-kiegészítő (osztrák VPN kell)', r'orf'),
+        ('addon', 'ZIB – az ORF híradói', 'ZIB 1, ZIB 2, ZIB 13 és társaik (ORF ON keresés)', (ORF, 'search/results/ZIB')),
+        ('addon', 'ORF élő csatornák', 'ORF 1, ORF 2, ORF III, ORF Sport+', (ORF, 'livestreams')),
     ]),
     ('Svájc', [
-        ('official', 'SRF – Tagesschau', 'A hivatalos SRF Play TV kiegészítő', r'srfplay|\bsrf\b'),
+        ('addon', 'SRF Tagesschau', 'Német nyelvű svájci híradó', (SRF, {'mode': 21, 'name': 'ff969c14-c5a7-44ab-ab72-14d4c9e427a9'})),
+        ('addon', 'SRF 10 vor 10', 'Esti hírmagazin', (SRF, {'mode': 21, 'name': 'c38cc259-b5cd-4ac1-b901-e3fddd901a3d'})),
+        ('addon', 'RTS 19h30', 'Francia nyelvű svájci híradó', (RTSCH, {'mode': 21, 'name': '105932'})),
+        ('addon', 'RTS 12h45', 'Déli híradó', (RTSCH, {'mode': 21, 'name': '548307'})),
+        ('addon', 'RSI Telegiornale', 'Olasz nyelvű svájci híradó', (RSI, {'mode': 21, 'name': '703571'})),
+    ]),
+    ('Nagy-Britannia', [
+        ('addon', 'BBC News at Six / at Ten', 'Keresés az iPlayeren', _bbc('BBC News')),
+        ('addon', 'Newsnight', 'BBC Two, esti hírelemző műsor', _bbc('Newsnight')),
+        ('addon', 'BBC élő csatornák (BBC News is)', 'iPlayer élő adások', (BBC, {'mode': 101})),
+    ]),
+    ('Írország', [
+        ('addon', 'Six One News', 'RTÉ, 18:01', (RTE, {'m': 'search_q', 'q': 'Six One'})),
+        ('addon', 'Nine News', 'RTÉ, 21:00', (RTE, {'m': 'search_q', 'q': 'Nine News'})),
+        ('addon', 'Prime Time', 'RTÉ közéleti magazin', (RTE, {'m': 'search_q', 'q': 'Prime Time'})),
     ]),
     ('Franciaország', [
         ('yt', 'France 2 – Le journal de 20h', 'France Télévisions, teljes adás (a franceinfo hivatalos YouTube-listája)',
@@ -120,6 +159,8 @@ COUNTRIES = [
          ('PLa2Yb4CBHpO5dmXNkms1lzziQ5E74eXHd', r"^Le 64")),
         ('yt', 'LCI – 24h Pujadas', 'A TF1-csoport hírcsatornájának esti műsora, teljes adás',
          ('PLdzIP_iC3tqvQsAmjGuMs-YZlT2kDqhCU', r'^24h Pujadas')),
+        ('addon', 'France Télévisions – 20 Heures (france.tv)', 'Keresés a france.tv-n', (FTV, {'m': 'search_q', 'q': '20 heures'})),
+        ('addon', 'TF1 – Le 20H', 'Keresés a TF1+ kínálatában', (TF1, {'m': 'search_q', 'q': 'journal de 20h'})),
         ('live', 'France 24 – élő adás (francia)', 'Hivatalos élő adás', 'France 24 Français'),
         ('live', 'France 24 – live (English)', 'Official live stream', 'France 24 English'),
     ]),
@@ -130,16 +171,41 @@ COUNTRIES = [
         ('addon', 'Rai élő csatornák (Rainews24 is)', 'Rai Play élő adások', (RAI, {'mode': 'live_tv'})),
     ]),
     ('Csehország', [
-        ('official', 'ČT – Události, ČT24', 'A hivatalos Česká televize-kiegészítő',
-         r'ivysilani|ivysílání|ceskatelevize|česká televize|ceska televize|\bct24\b|\bčt\b'),
+        ('addon', 'ČT – Události', 'A cseh közszolgálati főhíradó', _ct('Události')),
+        ('addon', 'ČT élő csatornák (ČT24)', 'Élő adások', (CT, {'action': 'list_channels', 'label': 'Živě'})),
     ]),
     ('Horvátország', [
         ('official', 'HRT – Dnevnik', 'A hivatalos HRT-kiegészítő', r'hrti|\bhrt\b'),
     ]),
     ('Szlovákia', [
         ('stvr', 'STVR Hírek (magyarul)', 'A szlovák közmédia magyar nyelvű hírműsora (STVR, Dvojka)', '16917'),
+        ('addon', 'STVR Správy (szlovákul)', 'Keresés az STVR archívumában', (STVRA, {'m': 'search_q', 'q': 'Správy'})),
+    ]),
+    ('Szlovénia', [
+        ('addon', 'RTV Slovenija – hírműsorok', 'Dnevnik, Odmevi és társaik', (RTVSLO, {'m': 'news'})),
+        ('addon', 'RTV Slovenija – magyar műsorok', 'A lendvai magyar szerkesztőség adásai', (RTVSLO, {'m': 'hun'})),
+    ]),
+    ('Lengyelország', [
+        ('addon', 'TVP „19.30”', 'A lengyel közszolgálati főhíradó (keresés a TVP VOD-on)', (TVP, {'m': 'search_q', 'q': '19.30'})),
+    ]),
+    ('Dánia', [
+        ('addon', 'DR – TV Avisen (keresés)', 'Írd be a keresőbe: TV Avisen', (DR, {'show': 'search'})),
+    ]),
+    ('Norvégia', [
+        ('addon', 'NRK hírműsorok', 'Dagsrevyen, Urix, Debatten…', (NRK, {'m': 'news'})),
+    ]),
+    ('Svédország', [
+        ('addon', 'SVT hírműsorok', 'Aktuellt, Rapport, Agenda', (SVT, {'m': 'news'})),
+    ]),
+    ('Finnország', [
+        ('addon', 'Yle hírműsorok', 'Yle Uutiset, A-studio…', (YLE, {'m': 'news'})),
+    ]),
+    ('Izland', [
+        ('addon', 'RÚV Fréttir', 'Az izlandi közszolgálati híradó', (RUV, {'m': 'search_q', 'q': 'Fréttir'})),
     ]),
     ('Románia', [
+        ('addon', 'TVR – magyar adások', 'A román közszolgálati tévé magyar nyelvű műsorai (TVR+ fiók kell)', (TVR, {'m': 'hun'})),
+        ('addon', 'TVR Telejurnal', 'Román nyelvű híradó (TVR+ fiók kell)', (TVR, {'m': 'search_q', 'q': 'Telejurnal'})),
         ('ytc', 'Erdély TV Híradó', 'Az Erdély TV hivatalos YouTube-csatornája – teljes adások',
          ('UCygomhFP-Neg4waF9hMgShQ', r'^Híradó')),
         ('ytc', 'Erdély TV – hírek (egyes tudósítások)', 'Az Erdély TV híradójának egyes riportjai',
@@ -164,6 +230,7 @@ COUNTRIES = [
          'https://media.rtv.rs/sr_lat/rss/dnevnik.xml'),
         ('pannon', 'Pannon TV Híradó (magyarul)', 'Szabadka, 17:30 / 20:00 / 22:00 (a YouTube-kiegészítő kell hozzá)',
          '/tv/hirado'),
+        ('addon', 'RTS Dnevnik 2', 'A szerb közszolgálati tévé esti főhíradója, 19:30', (RTSRS, {'m': 'rts_show', 'ch': 'rts1', 's': '34', 'n': 'Dnevnik 2'})),
         ('yt', 'N1 Dnevnik – Belgrád', 'N1, 19:00 (a YouTube-kiegészítő kell hozzá)',
          'PLtkTKfgc4b4VA7ytBRgVS1tHpQ7cC_VoT'),
     ]),
@@ -451,7 +518,9 @@ def country(name):
         if kind == 'addon':
             aid, params = data
             if has_addon(aid):
-                add_item(title, 'plugin://%s/?%s' % (aid, urllib.parse.urlencode(params)), plot)
+                # szöveg: útvonalas menüpont (ORF), szótár: paraméteres
+                target = params if isinstance(params, str) else '?' + urllib.parse.urlencode(params)
+                add_item(title, 'plugin://%s/%s' % (aid, target), plot)
             else:
                 add_item(grey('%s (nincs telepítve: %s)' % (title, ADDON_NAMES.get(aid, aid))),
                          url_for(m='missing', a=aid), plot, folder=False)
