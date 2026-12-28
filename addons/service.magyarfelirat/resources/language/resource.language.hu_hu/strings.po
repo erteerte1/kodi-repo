@@ -92,8 +92,8 @@ msgid "Fordítómotor"
 msgstr "Fordítómotor"
 
 msgctxt "#32028"
-msgid "Gemini, ha elfogy: Google Fordító"
-msgstr "Gemini, ha elfogy: Google Fordító"
+msgid "Gemini, ha elfogy: DeepSeek (ha van kulcsa), majd Google Fordító"
+msgstr "Gemini, ha elfogy: DeepSeek (ha van kulcsa), majd Google Fordító"
 
 msgctxt "#32029"
 msgid "Csak Google Fordító (kulcs nélkül)"

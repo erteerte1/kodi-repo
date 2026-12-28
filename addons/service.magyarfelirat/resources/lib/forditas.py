@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Feliratfordítás magyarra: Gemini (ingyenes API-kulcs), tartaléknak Google Fordító.
+"""Feliratfordítás magyarra: Gemini (ingyenes API-kulcs), tartaléknak DeepSeek (fizetős kulcs), majd Google Fordító.
 
 Kodi nélkül is futtatható (tesztekhez): csak a szabványos könyvtárat használja.
 """
@@ -232,7 +232,7 @@ def _parse_reply(text, lines, strict=True):
         if out is None:
             out = _salvage(text)                          # félbeszakadt válasz: ami használható
             if not out:
-                raise ValueError('Gemini: a válasz nem értelmezhető')
+                raise ValueError('a válasz nem értelmezhető')
     if isinstance(out, dict):                              # pl. {"translations": [...]}
         lists = [v for v in out.values() if isinstance(v, list)]
         out = lists[0] if lists else []
@@ -392,6 +392,93 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
     return res
 
 
+# ---------------------------------------------------------------- DeepSeek (tartalék, saját kulccsal, fizetős)
+DEEPSEEK = 'https://api.deepseek.com/chat/completions'
+DEEPSEEK_MODEL = 'deepseek-flash'
+DS_PRICE = (0.003, 0.15, 0.6)    # USD / 1M token csúcsidőn kívül: gyorstárazott bemenet, bemenet, kimenet (2026. dec.)
+DS_USED = {'in': 0, 'hit': 0, 'out': 0, 'usd': 0.0}      # az épp futó fordítás fogyasztása (naplóhoz)
+
+
+def _ds_count(u):
+    hit = int(u.get('prompt_cache_hit_tokens') or 0)
+    inp = int(u.get('prompt_tokens') or 0)
+    out = int(u.get('completion_tokens') or 0)
+    t = time.gmtime()
+    peak = t.tm_wday < 5 and (1 <= t.tm_hour < 4 or 6 <= t.tm_hour < 10)      # ilyenkor dupla ár
+    usd = (hit * DS_PRICE[0] + max(0, inp - hit) * DS_PRICE[1] + out * DS_PRICE[2]) / 1e6 * (2 if peak else 1)
+    DS_USED['in'] += inp
+    DS_USED['hit'] += hit
+    DS_USED['out'] += out
+    DS_USED['usd'] += usd
+
+
+def _deepseek_ask(prompt, key, timeout=90):
+    """Egy kérés, folyamatosan érkező válasszal (hogy a VPN ne bontsa a várakozó kapcsolatot)."""
+    body = {'model': DEEPSEEK_MODEL, 'messages': [{'role': 'user', 'content': prompt}],
+            'thinking': {'type': 'disabled'},            # alapból gondolkodna: többszörös ár
+            'temperature': 0.3, 'max_tokens': 16000, 'stream': True, 'stream_options': {'include_usage': True}}
+    req = urllib.request.Request(DEEPSEEK, data=json.dumps(body).encode('utf-8'), headers={
+        'User-Agent': UA, 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
+    texts, usage = [], {}
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            for raw in r:
+                line = raw.decode('utf-8', 'replace').strip()
+                if not line.startswith('data:'):
+                    continue
+                try:
+                    chunk = json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                usage = chunk.get('usage') or usage
+                for c in chunk.get('choices') or []:
+                    t = (c.get('delta') or {}).get('content')
+                    if t:
+                        texts.append(t)
+    finally:
+        _ds_count(usage)
+    return ''.join(texts)
+
+
+def deepseek_translate(lines, key, src='olasz', show='', heard=False, _depth=0):
+    items = [{'i': k + 1, 't': l} for k, l in enumerate(lines)]
+    prompt = PROMPT.format(heard=HEARD if heard else '', src=src, n=len(lines), lines=json.dumps(items, ensure_ascii=False),
+                           show=(' (a(z) „%s” című sorozatból)' % show) if show else '')
+    fails = 0
+    while True:
+        try:
+            text = _deepseek_ask(prompt, key)
+            break
+        except urllib.error.HTTPError as e:
+            msg = e.read()[:300].decode('utf-8', 'replace')
+            if e.code == 402:
+                raise QuotaError('elfogyott a DeepSeek-egyenleg')
+            if e.code in (401, 403):
+                raise KeyError_('a DeepSeek-kulcs nem működik')
+            fails += 1
+            if (e.code == 429 or e.code >= 500) and fails < 3:
+                time.sleep(8 * fails)
+                continue
+            raise RuntimeError('DeepSeek HTTP %d: %s' % (e.code, msg[:200]))
+        except NET_ERRORS as e:
+            fails += 1
+            LOG('DeepSeek hálózati hiba (%d.): %r' % (fails, e))
+            if fails >= 3:
+                raise RuntimeError('a DeepSeek-kapcsolat megszakadt')
+            time.sleep(4 * fails)
+    if not text.strip():
+        raise ValueError('DeepSeek: üres válasz')
+    res, missing = _parse_reply(text, lines, strict=False)
+    if missing and len(missing) > max(2, len(lines) // 20):
+        if _depth >= 2 or len(missing) == len(lines):
+            raise ValueError('DeepSeek: %d sorból %d hiányzik a válaszból' % (len(lines), len(missing)))
+        LOG('DeepSeek: %d/%d sor hiányzott, pótolom' % (len(missing), len(lines)))
+        fill = deepseek_translate([lines[i] for i in missing], key, src, show, heard, _depth + 1)
+        for i, t in zip(missing, fill):
+            res[i] = t
+    return res
+
+
 # ---------------------------------------------------------------- Google Fordító (kulcs nélkül)
 class GoogleTooBig(Exception):
     """HTTP 400: a Google Fordító túl nagynak/hibásnak találta a kérést."""
@@ -495,18 +582,20 @@ class Incomplete(Exception):
 
 
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
-                   progress=None, log=lambda m: None, start_at=0, google_first=False, heard=False):
+                   progress=None, log=lambda m: None, start_at=0, google_first=False, heard=False, deepseek=''):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
     Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
     a további munkát, Incomplete kivételt dob a részeredménnyel."""
     global LOG
     LOG = log
+    DS_USED.update({'in': 0, 'hit': 0, 'out': 0, 'usd': 0.0})
     texts = [b for _, b in cues]
     out = list(texts)
     engines = set()
     keys = [k for k in (key if isinstance(key, (list, tuple)) else [key]) if k]
     ki = 0                                            # az épp használt kulcs (0 = fő, 1.. = tartalék)
     gemini_ok = bool(keys)
+    ds_ok, ds_fails = bool(deepseek), 0
     google_ok = use_google
     parts = list(chunks(len(texts), start_at))
     sname = SRC_NAMES.get(src, src)
@@ -569,6 +658,19 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                     log('Gemini megint hibázott: %r' % e2)
                     reason = 'Gemini-hiba: %s' % str(e2)[:70]
                     break
+        if done is None and ds_ok:
+            try:
+                done = deepseek_translate(piece, deepseek, sname, show, heard=heard)
+                engines.add('DeepSeek')
+            except (QuotaError, KeyError_) as e:
+                log('DeepSeek: %s' % e)
+                reason = (reason + '; ' if reason else '') + str(e)
+                ds_ok = False
+            except Exception as e:
+                log('DeepSeek hiba: %r' % e)
+                reason = (reason + '; ' if reason else '') + 'DeepSeek-hiba'
+                ds_fails += 1
+                ds_ok = ds_fails < 2                    # másodszorra már nem várunk rá
         if done is None and google_ok:
             try:
                 done = google_translate(piece, src)
@@ -587,4 +689,6 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             progress(k + 1, len(parts), [(cues[i][0], out[i]) for i in range(len(cues))])
         if k + 1 < len(parts) and any(e.startswith('Gemini') for e in engines) and gemini_ok:
             time.sleep(4)                               # ne fussunk bele a percenkénti keretbe
+    if DS_USED['out']:
+        log('DeepSeek-fogyasztás: %d be + %d ki token, becsült ár %.3f USD' % (DS_USED['in'], DS_USED['out'], DS_USED['usd']))
     return [(cues[i][0], out[i]) for i in range(len(cues))], engines

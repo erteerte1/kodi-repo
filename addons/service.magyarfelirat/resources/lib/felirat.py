@@ -646,6 +646,36 @@ def _key_from_text(t):
     return m.group(0) if m else ''
 
 
+def key_places(roots):
+    """Ahol kulcsfájl lehet: a Felirat mappák, a saját mappa és a meghajtók gyökere."""
+    places = list(roots) + [fallback_root()]
+    for r in roots:                                     # a meghajtó gyökere is (Felirat mappa szülője)
+        parent = re.sub(r'[^\\/]+[\\/]?$', '', r.rstrip('/\\') + '/')
+        if parent and parent not in places:
+            places.append(parent)
+    return places
+
+
+def deepseek_key(roots):
+    """A tartalék DeepSeek-kulcs a Felirat/deepseek_kulcs.txt fájlból ('' ha nincs)."""
+    for r in key_places(roots):
+        for f in sorted(listdir(r)[1], key=lambda x: x.lower()):
+            if 'deepseek' not in re.sub(r'[^a-z]', '', f.lower()):
+                continue
+            try:
+                h = xbmcvfs.File(join(r, f))
+                raw = bytes(h.readBytes())
+                h.close()
+                m = re.search(r'sk-[0-9A-Za-z_\-]{16,}', raw.replace(b'\x00', b'').decode('utf-8', 'ignore'))
+                if m:
+                    log('DeepSeek-kulcs innen: %s' % join(r, f))
+                    return m.group(0)
+                log('a DeepSeek-kulcsfájlban nincs sk- kezdetű kulcs: %s' % join(r, f))
+            except Exception as e:
+                log('kulcsfájl hiba: %r' % e)
+    return ''
+
+
 def gemini_keys(a, roots):
     """Az összes Gemini-kulcs, sorrendben: a beállításbeli, majd a 'gemini' nevű szövegfájlok
     (gemini_kulcs.txt, gemini_kulcs2.txt stb.) kulcsai a Felirat mappában vagy a meghajtó
@@ -658,12 +688,7 @@ def gemini_keys(a, roots):
             keys.append(k)
 
     add(_key_from_text(a.getSetting('gemini_key')))
-    places = list(roots) + [fallback_root()]
-    for r in roots:                                     # a meghajtó gyökere is (Felirat mappa szülője)
-        parent = re.sub(r'[^\\/]+[\\/]?$', '', r.rstrip('/\\') + '/')
-        if parent and parent not in places:
-            places.append(parent)
-    for r in places:
+    for r in key_places(roots):
         for f in sorted(listdir(r)[1], key=lambda x: x.lower()):
             n = norm(f)
             if 'gemini' in n and (n.endswith('txt') or 'kulcs' in n or 'key' in n):
@@ -816,9 +841,10 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                     notify('Magyar felirat a közös tárból: %s' % short_path(saved), 6000)
                 return saved
         key = gemini_keys(a, roots)
-        use_google = a.getSetting('engine') != '2'          # 0: Gemini+Google, 1: csak Google, 2: csak Gemini
+        use_google = a.getSetting('engine') != '2'          # 0: Gemini+DeepSeek+Google, 1: csak Google, 2: csak Gemini
         if a.getSetting('engine') == '1':
             key = []
+        ds_key = deepseek_key(roots) if a.getSetting('engine') not in ('1', '2') else ''
         if not key and a.getSetting('engine') != '1':
             log('nincs Gemini-kulcs; keresett helyek: %r' % roots)
             notify('Nem találom a Gemini-kulcsot (Felirat/%s)' % KEY_FILE, 8000)
@@ -857,7 +883,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
             start_at=start_at, google_first=google_first(a, src),
-            heard=bool(src.get('heard')))
+            heard=bool(src.get('heard')), deepseek=ds_key)
         text = forditas.build_srt(hu)
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
