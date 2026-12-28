@@ -35,7 +35,7 @@ namespace Feliratgyar
 
     public class Beallitas
     {
-        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Extra = "--sentence";
+        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Extra = "--standard --vad_filter True --vad_method silero_v4 --beam_size 3";
         public int Percenkent = 2;
         public string Api = "https://api.github.com", Rai = "https://www.raiplay.it";
 
