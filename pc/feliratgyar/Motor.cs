@@ -262,6 +262,16 @@ namespace Feliratgyar
     public class Motor
     {
         public Beallitas B; public Action<string> Naplo = s => { }; public Action<string> Allapot = s => { };
+        public Action<string> Elo = s => { };      // egy elkészült feliratsor; null: új műsor kezdődik
+        public Action<int> Halad = n => { };       // 0–100; -1: nincs munka
+        volatile bool megall;
+        /// A folyamatot az esetleges gyermekfolyamataival együtt állítja le.
+        static void Ol(Process p)
+        {
+            try { using (var t = Process.Start(new ProcessStartInfo("taskkill", "/PID " + p.Id + " /T /F") { UseShellExecute = false, CreateNoWindow = true })) t.WaitForExit(5000); } catch (Exception) { }
+            try { if (!p.HasExited) p.Kill(); } catch (Exception) { }
+        }
+        public void Megallit() { lock (zar) if (fut != null) { megall = true; Ol(fut); } }
         public volatile bool Leall;
         Process fut; readonly object zar = new object();
         readonly Dictionary<string, DateTime> kesobb = new Dictionary<string, DateTime>(); readonly Dictionary<string, int> hanyszor = new Dictionary<string, int>();
@@ -279,7 +289,7 @@ namespace Feliratgyar
             try { var f = new Fojtas { Verzio = 1, Maszk = 1, Allapot = 0 }; SetProcessInformation(p.Handle, 4, ref f, 12); } catch (Exception) { }
         }
 
-        public void Megszakit() { Leall = true; lock (zar) try { if (fut != null && !fut.HasExited) fut.Kill(); } catch (Exception) { } }
+        public void Megszakit() { Leall = true; lock (zar) if (fut != null) Ol(fut); }
 
         /// Egy kör: a tárolóban váró kérések feldolgozása. Visszaadja, hány felirat készült el.
         public int Kor()
@@ -365,7 +375,7 @@ namespace Feliratgyar
                 Allapot("Hang letöltése: " + m.Cim);
                 string vege;
                 int k = Futtat(B.Ffmpeg, "-hide_banner -nostdin -y -loglevel error -stats -user_agent \"" + Net.UA + "\" -i \"" + m.Hang.Replace("\"", "%22") + "\" -map 0:a:0 -vn -ac 1 -ar 16000 -c:a pcm_s16le \"" + wav + "\"",
-                    s => { var t = Regex.Match(s, @"time=(\d+:\d+:\d+)"); if (t.Success) Allapot("Hang letöltése: " + Szazalek(TimeSpan.Parse(t.Groups[1].Value).TotalSeconds, m.Hossz) + m.Cim); }, out vege);
+                    s => { var t = Regex.Match(s, @"time=(\d+:\d+:\d+)"); if (t.Success) { double x = TimeSpan.Parse(t.Groups[1].Value).TotalSeconds; Halad(Szaz(x, m.Hossz)); Allapot("Hang letöltése: " + Szazalek(x, m.Hossz) + m.Cim); } }, out vege);
                 double mp = File.Exists(wav) ? (new FileInfo(wav).Length - 44) / 32000.0 : 0;
                 if (k != 0 || mp < 5) throw new Ujra("Nem sikerült letölteni a hangot. " + vege);
                 if (m.Hossz > 60 && mp < m.Hossz * 0.9) throw new Ujra("A hang letöltése félbeszakadt.");
@@ -373,7 +383,16 @@ namespace Feliratgyar
                 ora.Restart();
                 Allapot("Leírás: " + m.Cim);
                 string alap = "\"" + wav + "\" --language it --model " + B.Modell + " --output_format srt --output_dir \"" + dir + "\"";
-                Action<string> hal = s => { var t = Regex.Match(s, @"\[(?:(\d+):)?(\d+):(\d+)\.\d+ -->"); if (t.Success) Allapot("Leírás: " + Szazalek((t.Groups[1].Success ? int.Parse(t.Groups[1].Value) * 3600 : 0) + int.Parse(t.Groups[2].Value) * 60 + int.Parse(t.Groups[3].Value), mp, ora.Elapsed.TotalSeconds) + m.Cim); };
+                Elo(null); Halad(0);
+                Action<string> hal = s =>
+                {
+                    var t = Regex.Match(s, @"\[(?:(\d+):)?(\d+):(\d+)\.\d+ --> (?:(\d+):)?(\d+):(\d+)\.\d+\]\s*(.*)");
+                    if (!t.Success) return;
+                    Func<int, int> sz = i => t.Groups[i].Success ? int.Parse(t.Groups[i].Value) : 0;
+                    double x = sz(4) * 3600 + sz(5) * 60 + sz(6);
+                    Elo(string.Format("{0}:{1:00}:{2:00}   {3}", sz(1), sz(2), sz(3), t.Groups[7].Value.Trim()));
+                    Halad(Szaz(x, mp)); Allapot("Leírás: " + Szazalek(x, mp, ora.Elapsed.TotalSeconds) + m.Cim);
+                };
                 k = Futtat(B.Whisper, alap + " --beep_off " + B.Extra, hal, out vege);
                 if (!File.Exists(srt) && k == 2) { Naplo("A Whisper nem ismeri az egyik kapcsolót, nélküle próbálom."); k = Futtat(B.Whisper, alap, hal, out vege); }
                 // a Whisper időnként kilépéskor hibakódot ad, bár a felirat hibátlanul elkészült: a fájl dönt
@@ -382,29 +401,35 @@ namespace Feliratgyar
                 Naplo(string.Format("Leírva {0:0} perc alatt ({2:0.0}-szoros műsoridő), {1} felirat.", ora.Elapsed.TotalMinutes, Regex.Matches(ered, "-->").Count, ora.Elapsed.TotalSeconds / mp));
                 return ered;
             }
-            finally { Ebren(false); Allapot(""); try { Directory.Delete(dir, true); } catch (Exception) { } }
+            finally { Ebren(false); Halad(-1); Allapot(""); try { Directory.Delete(dir, true); } catch (Exception) { } }
         }
+        static int Szaz(double t, double ossz) { return ossz > 0 ? Math.Min(99, (int)(100 * t / ossz)) : 0; }
         static string Szazalek(double t, double ossz, double eltelt = 0)
         {
             if (ossz <= 0) return "";
             string h = eltelt > 90 && t > 60 ? ", még kb. " + Math.Max(1, Math.Round(eltelt * (ossz - t) / t / 60)) + " perc" : "";
-            return Math.Min(99, (int)(100 * t / ossz)) + "%" + h + " – ";
+            return Szaz(t, ossz) + "%" + h + " – ";
         }
+
+        // A Whisper kimenete gépenként UTF-8 vagy a Windows kódlapja: bájtonként olvassuk, és soronként döntjük el.
+        static readonly Encoding Nyers = Encoding.GetEncoding(28591), Szigoru = new UTF8Encoding(false, true);
+        static string Dekodol(string s) { var b = Nyers.GetBytes(s); try { return Szigoru.GetString(b); } catch (ArgumentException) { return Encoding.Default.GetString(b); } }
 
         int Futtat(string exe, string arg, Action<string> sor, out string vege)
         {
             string utolso = "";
-            var i = new ProcessStartInfo(exe, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(exe) };
+            var i = new ProcessStartInfo(exe, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Nyers, StandardErrorEncoding = Nyers, WorkingDirectory = Path.GetDirectoryName(exe) };
             i.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8"; i.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
-            DataReceivedEventHandler h = (s, e) => { if (string.IsNullOrWhiteSpace(e.Data)) return; if (!e.Data.Contains("time=") && !e.Data.Contains("-->")) utolso = e.Data.Trim(); try { sor(e.Data); } catch (Exception) { } };
+            DataReceivedEventHandler h = (o, e) => { if (string.IsNullOrWhiteSpace(e.Data)) return; string d = Dekodol(e.Data); if (!d.Contains("time=") && !d.Contains("-->")) utolso = d.Trim(); try { sor(d); } catch (Exception) { } };
             using (var p = new Process { StartInfo = i })
             {
                 p.OutputDataReceived += h; p.ErrorDataReceived += h;
-                lock (zar) { if (Leall) throw new Leallitva(); p.Start(); fut = p; }
+                lock (zar) { if (Leall) throw new Leallitva(); megall = false; p.Start(); fut = p; }
                 TeljesSebesseg(p);
                 p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit();
                 lock (zar) fut = null;
                 if (Leall) throw new Leallitva();
+                if (megall) { megall = false; throw new Hiba("A leírást a PC-n leállították."); }
                 vege = utolso.Length > 160 ? utolso.Substring(0, 160) : utolso;
                 return p.ExitCode;
             }
