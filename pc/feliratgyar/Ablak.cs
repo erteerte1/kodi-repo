@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Feliratgyár")]
 [assembly: AssemblyProduct("Feliratgyár")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
 
 namespace Feliratgyar
 {
@@ -34,7 +34,7 @@ namespace Feliratgyar
         public Ablak(bool rejtve)
         {
             this.rejtve = rejtve;
-            Text = "Feliratgyár 1.0.4"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(760, 580); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
+            Text = "Feliratgyár 1.0.5"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(760, 580); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
             Icon = Ikon(); talca.Icon = Icon; talca.Text = "Feliratgyár"; talca.Visible = true;
             talca.DoubleClick += (s, e) => Mutat();
             var menu = new ContextMenuStrip(); menu.Items.Add("Megnyitás", null, (s, e) => Mutat()); menu.Items.Add("Kilépés", null, (s, e) => { kilep = true; Close(); Application.Exit(); }); talca.ContextMenuStrip = menu;
@@ -93,7 +93,7 @@ namespace Feliratgyar
         }
         static bool Indul() { try { using (var k = Registry.CurrentUser.OpenSubKey(RUN)) return k != null && k.GetValue("Feliratgyar") != null; } catch (Exception) { return false; } }
 
-        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Elo = x => Ui(() => { if (x == null) elo.Clear(); else elo.AppendText(x + Environment.NewLine); }), Halad = n => Ui(() => { csik.Value = Math.Max(0, Math.Min(100, n)); allj.Enabled = n >= 0; Text = (n >= 0 ? n + "% – " : "") + "Feliratgyár 1.0.4"; }), Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
+        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Elo = x => Ui(() => { if (x == null) elo.Clear(); else elo.AppendText(x + Environment.NewLine); }), Halad = n => Ui(() => { csik.Value = Math.Max(0, Math.Min(100, n)); allj.Enabled = n >= 0; Text = (n >= 0 ? n + "% – " : "") + "Feliratgyár 1.0.5"; }), Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
         void Ment()
         {
             var u = Beallitas.Betolt(); u.Kulcs = kulcs.Text; u.Tarolo = tarolo.Text.Trim(); u.Whisper = whisper.Text.Trim(); u.Ffmpeg = ffmpeg.Text.Trim(); u.Extra = extra.Text.Trim(); u.Modell = modell.Text.Trim() == "" ? "medium" : modell.Text.Trim();

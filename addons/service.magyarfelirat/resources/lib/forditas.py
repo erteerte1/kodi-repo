@@ -191,8 +191,14 @@ PROMPT = (
     '- A sortöréseket (\\n) és a párbeszédjelet ("- ") tartsd meg.\n'
     '- Minden bemeneti elemhez pontosan egy kimeneti elem tartozzon, ugyanazzal az "i" '
     'sorszámmal; sorokat ne vonj össze és ne hagyj ki. Összesen {n} elem.\n'
+    '{heard}'
     '- Csak a JSON-tömböt add vissza: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
     'Sorok:\n{lines}'
+)
+HEARD = (
+    '- A szöveget beszédfelismerő program írta le hang után, ezért félrehallott szavak lehetnek benne '
+    '(hasonló hangzású, de oda nem illő szó, hibás név). Ha a szövegkörnyezetből egyértelmű, mi hangzott el, '
+    'azt fordítsd; ha nem egyértelmű, maradj a leírtnál, és ne találj ki semmit.\n'
 )
 SCHEMA = {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': {
     'i': {'type': 'INTEGER'}, 't': {'type': 'STRING'}}, 'required': ['i', 't']}}
@@ -267,10 +273,10 @@ def base_config(model_name):
             'maxOutputTokens': 32768, 'thinkingConfig': {'thinkingBudget': 0}}
 
 
-def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0):
+def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard=False):
     model_name = pick_model(key, model)
     items = [{'i': k + 1, 't': l} for k, l in enumerate(lines)]
-    prompt = PROMPT.format(src=src, n=len(lines), lines=json.dumps(items, ensure_ascii=False),
+    prompt = PROMPT.format(heard=HEARD if heard else '', src=src, n=len(lines), lines=json.dumps(items, ensure_ascii=False),
                            show=(' (a(z) „%s” című sorozatból)' % show) if show else '')
     body = {'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
             'generationConfig': base_config(model_name)}
@@ -377,7 +383,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0):
         fill = []
         for part in (todo[:h], todo[h:]):
             if part:
-                fill += gemini_translate(part, key, model, src, show, _depth=_depth + 1)
+                fill += gemini_translate(part, key, model, src, show, _depth=_depth + 1, heard=heard)
         for i, t in zip(missing, fill):
             res[i] = t
         return res
@@ -489,7 +495,7 @@ class Incomplete(Exception):
 
 
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
-                   progress=None, log=lambda m: None, start_at=0, google_first=False):
+                   progress=None, log=lambda m: None, start_at=0, google_first=False, heard=False):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
     Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
     a további munkát, Incomplete kivételt dob a részeredménnyel."""
@@ -531,7 +537,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
         while done is None and gemini_ok:
             cur = keys[ki]
             try:
-                done = gemini_translate(piece, cur, model, sname, show)
+                done = gemini_translate(piece, cur, model, sname, show, heard=heard)
                 engines.add(engine_name())
                 break
             except QuotaError as e:
@@ -550,8 +556,8 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                 log('Gemini hiba (%r), két részben próbálom' % e)
                 try:
                     h = len(piece) // 2
-                    done = (gemini_translate(piece[:h], cur, model, sname, show) +
-                            gemini_translate(piece[h:], cur, model, sname, show))
+                    done = (gemini_translate(piece[:h], cur, model, sname, show, heard=heard) +
+                            gemini_translate(piece[h:], cur, model, sname, show, heard=heard))
                     engines.add(engine_name())
                     break
                 except (QuotaError, KeyError_) as e2:

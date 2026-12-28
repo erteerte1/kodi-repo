@@ -845,7 +845,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         hu, engines = forditas.translate_cues(
             cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
-            start_at=start_at, google_first=google_first(a, src))
+            start_at=start_at, google_first=google_first(a, src),
+            heard=bool(src.get('heard')))
         text = forditas.build_srt(hu)
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
@@ -1105,7 +1106,7 @@ def pc_ready(a, client, iid, meta, what, text, player, state):
             notify('A PC-ről üres felirat jött: %s' % (meta['title'] or meta['series']), 7000)
             return
         log('leirat megérkezett (%d sor), fordítom: %s' % (len(cues), meta['title']))
-        src = dict(meta, cues=cues)
+        src = dict(meta, cues=cues, heard=True)
         saved = run_translation(a, src, roots, dirs, playing, token, state, quiet=playing is None)
         if not saved:                                 # pl. elfogyott a keret: később újra
             entry['retry'] = time.time() + 1800

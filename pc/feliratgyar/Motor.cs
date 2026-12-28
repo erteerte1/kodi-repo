@@ -450,6 +450,14 @@ namespace Feliratgyar
                 if (ismet >= 3) continue;                           // beragadt, ismételgetett mondat
                 ki.Add(s[i].Trim() + "\n" + szov);
             }
+            // A --standard néha az aposztrófnál töri el a szót („perché c” / „'è stata”): visszaillesztjük.
+            for (int n = 0; n < ki.Count; n++)
+            {
+                ki[n] = Regex.Replace(ki[n], @"[ \n](\p{L}+)\n(['’]\p{L})", "\n$1$2");
+                var kov = n + 1 < ki.Count ? Regex.Match(ki[n + 1], @"^([^\n]+\n)(['’]\p{L}[\s\S]*)$") : Match.Empty;
+                var veg = Regex.Match(ki[n], @"^([^\n]+\n[\s\S]*\S)[ \n]+(\p{L}+)$");
+                if (kov.Success && veg.Success) { ki[n] = veg.Groups[1].Value; ki[n + 1] = kov.Groups[1].Value + veg.Groups[2].Value + kov.Groups[2].Value; }
+            }
             return string.Concat(ki.Select((x, n) => (n + 1) + "\n" + x + "\n\n"));
         }
     }
