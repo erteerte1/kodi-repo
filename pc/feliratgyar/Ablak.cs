@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Feliratgyár")]
 [assembly: AssemblyProduct("Feliratgyár")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace Feliratgyar
 {
@@ -18,13 +18,15 @@ namespace Feliratgyar
     {
         const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
         Beallitas b = Beallitas.Betolt(); Motor motor; readonly AutoResetEvent ebreszt = new AutoResetEvent(false);
-        readonly object sorZar = new object(); readonly Queue<string> probak = new Queue<string>();
+        readonly object sorZar = new object(); readonly Queue<Func<Motor, string>> probak = new Queue<Func<Motor, string>>();
         readonly NotifyIcon talca = new NotifyIcon(); bool kilep; volatile bool dolgozik; string utolsoHiba = "";
         readonly Label allapot = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly TextBox naplo = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
         readonly TextBox elo = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
         readonly ProgressBar csik = new ProgressBar { Dock = DockStyle.Fill, Height = 18 };
         Button allj;
+        static readonly string[,] Nyelvek = { { "olasz", "it" }, { "angol", "en" }, { "francia", "fr" }, { "német", "de" }, { "spanyol", "es" }, { "portugál", "pt" }, { "holland", "nl" }, { "lengyel", "pl" }, { "cseh", "cs" }, { "szlovák", "sk" }, { "szlovén", "sl" }, { "horvát", "hr" }, { "szerb", "sr" }, { "román", "ro" }, { "svéd", "sv" }, { "dán", "da" }, { "norvég", "no" }, { "finn", "fi" }, { "izlandi", "is" }, { "orosz", "ru" }, { "ukrán", "uk" }, { "magyar", "hu" }, { "(felismeri magától)", "" } };
+        readonly ComboBox nyelv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         readonly TextBox link = new TextBox { Dock = DockStyle.Fill };
         readonly TextBox kulcs = Mezo(), tarolo = Mezo(), whisper = Mezo(), ffmpeg = Mezo(), modell = Mezo(), extra = Mezo();
         readonly CheckBox indul = new CheckBox { Text = "Induljon a Windowszal (a tálcán, a háttérben)", AutoSize = true };
@@ -34,7 +36,7 @@ namespace Feliratgyar
         public Ablak(bool rejtve)
         {
             this.rejtve = rejtve;
-            Text = "Feliratgyár 1.0.6"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(760, 580); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
+            Text = "Feliratgyár 1.1.0"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(760, 640); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
             Icon = Ikon(); talca.Icon = Icon; talca.Text = "Feliratgyár"; talca.Visible = true;
             talca.DoubleClick += (s, e) => Mutat();
             var menu = new ContextMenuStrip(); menu.Items.Add("Megnyitás", null, (s, e) => Mutat()); menu.Items.Add("Kilépés", null, (s, e) => { kilep = true; Close(); Application.Exit(); }); talca.ContextMenuStrip = menu;
@@ -42,18 +44,28 @@ namespace Feliratgyar
             var fulek = new TabControl { Dock = DockStyle.Fill }; var f1 = new TabPage("Munka") { Padding = new Padding(8) }; var f2 = new TabPage("Beállítások") { Padding = new Padding(8) };
             fulek.TabPages.Add(f1); fulek.TabPages.Add(f2); Controls.Add(fulek);
 
-            var r = Racs(8, 3); r.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var r = Racs(10, 3); r.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             r.RowStyles.Add(new RowStyle(SizeType.Absolute, 36)); r.RowStyles.Add(new RowStyle(SizeType.Absolute, 26)); r.RowStyles.Add(new RowStyle(SizeType.AutoSize)); r.RowStyles.Add(new RowStyle(SizeType.Percent, 65));
-            r.RowStyles.Add(new RowStyle(SizeType.AutoSize)); r.RowStyles.Add(new RowStyle(SizeType.Percent, 35)); r.RowStyles.Add(new RowStyle(SizeType.AutoSize)); r.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            r.RowStyles.Add(new RowStyle(SizeType.AutoSize)); r.RowStyles.Add(new RowStyle(SizeType.Percent, 35)); for (int i = 0; i < 4; i++) r.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Action<Control, int> szeles = (c, n) => { r.Controls.Add(c, 0, n); r.SetColumnSpan(c, 3); };
             Func<string, Label> cim = t => new Label { Text = t, AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
             allj = Gomb("Leállítás", () => { if (MessageBox.Show(this, "Leállítsam a mostani leírást? Az eddig elkészült rész elvész.", "Feliratgyár", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) motor.Megallit(); }); allj.Enabled = false;
             r.Controls.Add(allapot, 0, 0); r.Controls.Add(allj, 1, 0); r.Controls.Add(Gomb("Keresés most", () => ebreszt.Set()), 2, 0);
             szeles(csik, 1); szeles(cim("Az eddig elkészült felirat"), 2); szeles(elo, 3); szeles(cim("Napló"), 4); szeles(naplo, 5);
-            szeles(cim("Próba GitHub nélkül: másold ide egy RaiPlay-videó linkjét"), 6);
+            szeles(cim("RaiPlay-videó linkje"), 6);
             r.Controls.Add(link, 0, 7);
-            r.Controls.Add(Gomb("Leírás", () => { if (link.Text.Trim() == "") return; lock (sorZar) probak.Enqueue(link.Text.Trim()); link.Text = ""; Ir("A próba a sorba került."); ebreszt.Set(); }), 1, 7);
+            r.Controls.Add(Gomb("Leírás", () => { if (link.Text.Trim() == "") return; string l = link.Text.Trim(); link.Text = ""; Sorba(m => m.Proba(l), "RaiPlay-link"); }), 1, 7);
             r.Controls.Add(Gomb("Kész feliratok", () => { Directory.CreateDirectory(Beallitas.Kesz); System.Diagnostics.Process.Start(Beallitas.Kesz); }), 2, 7);
+            szeles(cim("Saját videó vagy hangfájl: válaszd ki a műsor nyelvét, majd húzd az ablakra a fájlt (egyszerre többet is lehet)"), 8);
+            for (int i = 0; i < Nyelvek.GetLength(0); i++) { nyelv.Items.Add(Nyelvek[i, 0]); if (Nyelvek[i, 1] == b.Nyelv) nyelv.SelectedIndex = i; }
+            if (nyelv.SelectedIndex < 0) nyelv.SelectedIndex = 0;
+            nyelv.SelectedIndexChanged += (s, e) => { b.Nyelv = Nyelvek[nyelv.SelectedIndex, 1]; try { b.Ment(); } catch (Exception) { } };
+            r.Controls.Add(nyelv, 0, 9);
+            var valaszt = Gomb("Fájl kiválasztása…", () => { using (var d = new OpenFileDialog { Multiselect = true, Filter = "Videó és hang|*.mp4;*.mkv;*.ts;*.m2ts;*.avi;*.mov;*.webm;*.m4v;*.mpg;*.mpeg;*.wmv;*.flv;*.mp3;*.m4a;*.aac;*.ac3;*.wav;*.flac;*.ogg;*.opus|Minden fájl|*.*" }) if (d.ShowDialog(this) == DialogResult.OK) Fajlok(d.FileNames); });
+            r.Controls.Add(valaszt, 1, 9); r.SetColumnSpan(valaszt, 2);
+            AllowDrop = true;
+            DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            DragDrop += (s, e) => Fajlok(e.Data.GetData(DataFormats.FileDrop) as string[]);
             f1.Controls.Add(r);
 
             var q = Racs(9, 3); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); q.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -93,7 +105,7 @@ namespace Feliratgyar
         }
         static bool Indul() { try { using (var k = Registry.CurrentUser.OpenSubKey(RUN)) return k != null && k.GetValue("Feliratgyar") != null; } catch (Exception) { return false; } }
 
-        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Elo = x => Ui(() => { if (x == null) elo.Clear(); else elo.AppendText(x + Environment.NewLine); }), Halad = n => Ui(() => { csik.Value = Math.Max(0, Math.Min(100, n)); allj.Enabled = n >= 0; Text = (n >= 0 ? n + "% – " : "") + "Feliratgyár 1.0.6"; }), Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
+        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Elo = x => Ui(() => { if (x == null) elo.Clear(); else elo.AppendText(x + Environment.NewLine); }), Halad = n => Ui(() => { csik.Value = Math.Max(0, Math.Min(100, n)); allj.Enabled = n >= 0; Text = (n >= 0 ? n + "% – " : "") + "Feliratgyár 1.1.0"; }), Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
         void Ment()
         {
             var u = Beallitas.Betolt(); u.Kulcs = kulcs.Text; u.Tarolo = tarolo.Text.Trim(); u.Whisper = whisper.Text.Trim(); u.Ffmpeg = ffmpeg.Text.Trim(); u.Extra = extra.Text.Trim(); u.Modell = modell.Text.Trim() == "" ? "medium" : modell.Text.Trim();
@@ -108,6 +120,12 @@ namespace Feliratgyar
             }
             catch (Exception x) { Cursor = Cursors.Default; MessageBox.Show(this, "A beállításokat elmentettem, de: " + x.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
+        void Sorba(Func<Motor, string> f, string nev) { lock (sorZar) probak.Enqueue(f); Ir("A sorba került: " + nev); ebreszt.Set(); }
+        void Fajlok(string[] utak)
+        {
+            string ny = Nyelvek[nyelv.SelectedIndex, 1];
+            foreach (var u in utak ?? new string[0]) { string ut = u; if (File.Exists(ut)) Sorba(m => m.Fajl(ut, ny), Path.GetFileName(ut) + " (" + nyelv.Text + ")"); else Ir("Mappát nem tudok leírni, csak fájlt: " + ut); }
+        }
         void Ui(Action a) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); } catch (InvalidOperationException) { } }
         void Ir(string s)
         {
@@ -121,11 +139,11 @@ namespace Feliratgyar
         {
             while (!motor.Leall)
             {
-                string p = null; lock (sorZar) if (probak.Count > 0) p = probak.Dequeue();
+                Func<Motor, string> p = null; lock (sorZar) if (probak.Count > 0) p = probak.Dequeue();
                 if (p != null)
                 {
                     dolgozik = true;
-                    try { Buborek("Elkészült: " + Path.GetFileName(motor.Proba(p))); }
+                    try { Buborek("Elkészült: " + Path.GetFileName(p(motor))); }
                     catch (Leallitva) { return; }
                     catch (Exception x) { Ir("Nem sikerült: " + x.Message); }
                     finally { dolgozik = false; }
@@ -134,7 +152,7 @@ namespace Feliratgyar
                 if (b.KulcsVedett != "")
                     try { int n = motor.Kor(); utolsoHiba = ""; if (n > 0) Buborek(n + " felirat elkészült."); }
                     catch (Exception x) { if (x.Message != utolsoHiba) Ir(utolsoHiba = x.Message); }
-                motor.Allapot(b.KulcsVedett == "" ? "Még nincs GitHub-kulcs, addig csak a lenti próba működik." : "");
+                motor.Allapot(b.KulcsVedett == "" ? "Még nincs GitHub-kulcs, addig csak a lenti linkek és saját fájlok működnek." : "");
                 ebreszt.WaitOne(b.Percenkent * 60000);
             }
         }
@@ -149,7 +167,7 @@ namespace Feliratgyar
             if (a.Length > 0 && a[0] == "--egyszer")               // egyetlen kör ablak nélkül (ellenőrzéshez)
             {
                 var m = new Motor(Beallitas.Betolt()) { Naplo = Console.WriteLine };
-                try { if (a.Length > 1) m.Proba(a[1]); else m.Kor(); return 0; } catch (Hiba x) { Console.WriteLine("HIBA: " + x.Message); return 1; }
+                try { if (a.Length > 2) m.Fajl(a[1], a[2] == "-" ? "" : a[2]); else if (a.Length > 1) m.Proba(a[1]); else m.Kor(); return 0; } catch (Hiba x) { Console.WriteLine("HIBA: " + x.Message); return 1; }
             }
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException += (o, e) => Baj(e.Exception);

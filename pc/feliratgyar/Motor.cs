@@ -35,7 +35,7 @@ namespace Feliratgyar
 
     public class Beallitas
     {
-        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Extra = "--standard --vad_filter True --vad_method silero_v4 --beam_size 3";
+        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Nyelv = "it", Extra = "--standard --vad_filter True --vad_method silero_v4 --beam_size 3";
         public int Percenkent = 2;
         public string Api = "https://api.github.com", Rai = "https://www.raiplay.it";
 
@@ -67,7 +67,7 @@ namespace Feliratgyar
         public void Ment()
         {
             Directory.CreateDirectory(Mappa);
-            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai } };
+            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Nyelv", Nyelv }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai } };
             File.WriteAllText(Fajl, J.Ki(d));
         }
         /// A Subtitle Edit által letöltött példányt keresi meg.
@@ -186,7 +186,7 @@ namespace Feliratgyar
         }
     }
 
-    public class Musor { public string Id, PathId, Cim, Hang; public double Hossz; }
+    public class Musor { public string Id, PathId, Cim, Hang, Nyelv = "it"; public double Hossz; public int Sav; public bool Helyi; }
 
     public class RaiPlay
     {
@@ -322,6 +322,7 @@ namespace Feliratgyar
                 var k = J.Obj(J.Be(ker)); cim = J.Szov(k, "title");
                 if (J.Szov(k, "source") != "raiplay" || RaiPlay.Azonosito(J.Szov(k, "path_id")) != id) throw new Hiba("Ismeretlen kérés.");
                 var m = new RaiPlay(B).Megold(J.Szov(k, "path_id"));
+                string ny = J.Szov(k, "lang"); if (Regex.IsMatch(ny, "^[a-z]{2}$")) m.Nyelv = ny;
                 cim = m.Cim; Naplo("Kérés érkezett: " + cim);
                 Jelez(g, id, "dolgozik", "");
                 string srt = Leir(m);
@@ -358,12 +359,39 @@ namespace Feliratgyar
             Naplo("Kész: " + ut);
             return ut;
         }
+        // a hangsáv kiválasztásához: a fájlokban a nyelv hárombetűs jele szerepel
+        static readonly Dictionary<string, string> Harom = new Dictionary<string, string> {
+            { "it", "ita" }, { "en", "eng" }, { "fr", "fre|fra" }, { "de", "ger|deu" }, { "es", "spa" }, { "pt", "por" }, { "nl", "dut|nld" }, { "pl", "pol" }, { "cs", "cze|ces" }, { "sk", "slo|slk" },
+            { "sl", "slv" }, { "hr", "hrv" }, { "sr", "srp" }, { "ro", "rum|ron" }, { "sv", "swe" }, { "da", "dan" }, { "no", "nor|nob" }, { "fi", "fin" }, { "is", "ice|isl" }, { "ru", "rus" }, { "uk", "ukr" }, { "hu", "hun" } };
+
+        /// Saját videó- vagy hangfájl leirata; nyelv: kétbetűs kód, üres = a Whisper ismeri fel.
+        public string Fajl(string ut, string nyelv)
+        {
+            if (!File.Exists(ut)) throw new Hiba("Nem találom a fájlt: " + ut);
+            if (!File.Exists(B.Ffmpeg)) throw new Hiba("Nem találom az ffmpeg.exe-t (Beállítások).");
+            var m = new Musor { Cim = Path.GetFileNameWithoutExtension(ut), Hang = ut, Nyelv = nyelv, Helyi = true };
+            using (var h = SHA1.Create()) m.Id = "f" + string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes(ut)).Take(8).Select(x => x.ToString("x2")));
+            var savok = new List<string>(); string v; double hossz = 0;
+            Futtat(B.Ffmpeg, "-hide_banner -nostdin -i \"" + ut + "\"", sor =>
+            {
+                var a = Regex.Match(sor, @"Stream #0:\d+(?:\[[^\]]*\])?(?:\((\w+)\))?.*?: Audio:"); if (a.Success) lock (savok) savok.Add(a.Groups[1].Value.ToLowerInvariant() + (Regex.IsMatch(sor, "visual impaired|descri", RegexOptions.IgnoreCase) ? "-ad" : ""));
+                var d = Regex.Match(sor, @"Duration: (\d+):(\d+):(\d+)"); if (d.Success) hossz = int.Parse(d.Groups[1].Value) * 3600 + int.Parse(d.Groups[2].Value) * 60 + int.Parse(d.Groups[3].Value);
+            }, out v);
+            if (savok.Count == 0) throw new Hiba("Ebben a fájlban nincs hang, vagy nem lehet megnyitni.");
+            string jel; if (Harom.TryGetValue(nyelv, out jel)) { int i = savok.FindIndex(x => jel.Split('|').Contains(x) || x == nyelv); if (i > 0) { m.Sav = i; Naplo("Több hangsáv van, a(z) " + (i + 1) + ". lesz jó (" + savok[i] + ")."); } }
+            m.Hossz = hossz;
+            Naplo("Saját fájl: " + m.Cim);
+            string ki = Helyben(m, Leir(m));
+            Naplo("Kész: " + ki);
+            return ki;
+        }
+
         /// Másolat a Dokumentumok\Feliratgyar mappába (a Kész feliratok gomb ezt nyitja).
         static string Helyben(Musor m, string srt)
         {
             Directory.CreateDirectory(Beallitas.Kesz);
             string nev = Regex.Replace(m.Cim, "[\\\\/:*?\"<>|]", "."); if (nev.Length > 100) nev = nev.Substring(0, 100);
-            string ut = Path.Combine(Beallitas.Kesz, nev.Trim(' ', '.') + ".it.srt");
+            string ut = Path.Combine(Beallitas.Kesz, nev.Trim(' ', '.') + (m.Nyelv == "" ? "" : "." + m.Nyelv) + ".srt");
             File.WriteAllText(ut, srt, new UTF8Encoding(true));
             return ut;
         }
@@ -379,17 +407,19 @@ namespace Feliratgyar
             var ora = Stopwatch.StartNew();
             try
             {
-                Allapot("Hang letöltése: " + m.Cim);
+                string lep = m.Helyi ? "Hang kinyerése: " : "Hang letöltése: ";
+                Allapot(lep + m.Cim);
                 string vege;
-                int k = Futtat(B.Ffmpeg, "-hide_banner -nostdin -y -loglevel error -stats -user_agent \"" + Net.UA + "\" -i \"" + m.Hang.Replace("\"", "%22") + "\" -map 0:a:0 -vn -ac 1 -ar 16000 -c:a pcm_s16le \"" + wav + "\"",
-                    s => { var t = Regex.Match(s, @"time=(\d+:\d+:\d+)"); if (t.Success) { double x = TimeSpan.Parse(t.Groups[1].Value).TotalSeconds; Halad(Szaz(x, m.Hossz)); Allapot("Hang letöltése: " + Szazalek(x, m.Hossz) + m.Cim); } }, out vege);
+                int k = Futtat(B.Ffmpeg, "-hide_banner -nostdin -y -loglevel error -stats" + (m.Helyi ? "" : " -user_agent \"" + Net.UA + "\"") + " -i \"" + m.Hang.Replace("\"", "%22") + "\" -map 0:a:" + m.Sav + " -vn -ac 1 -ar 16000 -c:a pcm_s16le \"" + wav + "\"",
+                    s => { var t = Regex.Match(s, @"time=(\d+:\d+:\d+)"); if (t.Success) { double x = TimeSpan.Parse(t.Groups[1].Value).TotalSeconds; Halad(Szaz(x, m.Hossz)); Allapot(lep + Szazalek(x, m.Hossz) + m.Cim); } }, out vege);
                 double mp = File.Exists(wav) ? (new FileInfo(wav).Length - 44) / 32000.0 : 0;
-                if (k != 0 || mp < 5) throw new Ujra("Nem sikerült letölteni a hangot. " + vege);
-                if (m.Hossz > 60 && mp < m.Hossz * 0.9) throw new Ujra("A hang letöltése félbeszakadt.");
-                Naplo(string.Format("Hang letöltve ({0:0} perc műsor, {1:0} mp alatt). Leírás…", mp / 60, ora.Elapsed.TotalSeconds));
+                if (mp < 5 && m.Helyi) throw new Hiba("Nem sikerült kinyerni a hangot. " + vege);
+                if (!m.Helyi && (k != 0 || mp < 5)) throw new Ujra("Nem sikerült letölteni a hangot. " + vege);
+                if (!m.Helyi && m.Hossz > 60 && mp < m.Hossz * 0.9) throw new Ujra("A hang letöltése félbeszakadt.");
+                Naplo(string.Format((m.Helyi ? "Hang kinyerve" : "Hang letöltve") + " ({0:0} perc műsor, {1:0} mp alatt). Leírás…", mp / 60, ora.Elapsed.TotalSeconds));
                 ora.Restart();
                 Allapot("Leírás: " + m.Cim);
-                string alap = "\"" + wav + "\" --language it --model " + B.Modell + " --output_format srt --output_dir \"" + dir + "\"";
+                string alap = "\"" + wav + "\"" + (m.Nyelv == "" ? "" : " --language " + m.Nyelv) + " --model " + B.Modell + " --output_format srt --output_dir \"" + dir + "\"";
                 Elo(null); Halad(0);
                 Action<string> hal = s =>
                 {
@@ -443,7 +473,7 @@ namespace Feliratgyar
         }
 
         // A Whisper zenénél, csendnél ezeket a sosem elhangzott sorokat szokta kitalálni.
-        static readonly Regex Kitalalt = new Regex(@"amara\.org|qtss|sottotitoli (?:creati|e revisione|a cura)|^\W*(?:sottotitoli|musica)\W*$", RegexOptions.IgnoreCase);
+        static readonly Regex Kitalalt = new Regex(@"amara\.org|qtss|sottotitoli (?:creati|e revisione|a cura)|sous-titrage (?:société radio-canada|st)|untertitel (?:im auftrag|von|der)|subtitles by|subtítulos (?:por|realizados)|^\W*(?:sottotitoli|musica)\W*$", RegexOptions.IgnoreCase);
         public static string Tisztit(string srt)
         {
             var ki = new List<string>(); string elozo = null; int ismet = 0;
