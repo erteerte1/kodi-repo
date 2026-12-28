@@ -4,7 +4,8 @@ A doboz és a PC egy PRIVÁT GitHub-tárolón át üzen egymásnak (videó és h
   keresek/<id>.json    a doboz kérése
   allapot/<id>.json    a PC jelzése (dolgozik / var / hiba)
   kesz/<id>.srt        a hangból leírt, eredeti nyelvű felirat
-  kesz/<id>.hu.srt     a már lefordított magyar felirat, hogy a többi doboznak ne kelljen újra fordítani"""
+  kesz/<id>.hu.srt     a már lefordított magyar felirat, hogy a többi doboznak ne kelljen újra fordítani
+  magyar/<csatorna>/<sorozat>/<rész>.srt   a csatorna saját feliratából készült fordítások közös tára"""
 import base64
 import hashlib
 import json
@@ -12,7 +13,9 @@ import os
 import re
 import threading
 import time
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import xbmcvfs
@@ -45,20 +48,40 @@ def key_from_text(text):
     return m.group(0) if m else ''
 
 
+def _slug(s):
+    s = unicodedata.normalize('NFKD', s or '')
+    return re.sub(r'[^A-Za-z0-9]+', '-', ''.join(c for c in s if not unicodedata.combining(c))).strip('-').lower()
+
+
+def shared_path(src):
+    """A fordítás helye a közös tárban; '' ha nem azonosítható egyértelműen."""
+    kind, title = _slug(src.get('kind')), _slug(src.get('title'))
+    if not kind or kind == 'other' or src.get('downloaded') or src.get('heard'):
+        return ''
+    if src.get('film') or not src.get('episode'):
+        return 'magyar/%s/filmek/%s.srt' % (kind, title[:100]) if len(title) >= 3 else ''
+    series = _slug(src.get('series'))
+    if not series:
+        return ''
+    return 'magyar/%s/%s/s%02de%02d.srt' % (kind, series[:80], int(src.get('season') or 1), int(src['episode']))
+
+
 class Posta(object):
+    timeout = 30
+
     def __init__(self, key, repo=''):
         self.key = key
         self.repo = (repo or '').strip().strip('/') or REPO
 
     def _call(self, method, path, data=None):
-        req = urllib.request.Request('%s/repos/%s%s' % (API, self.repo, path), method=method,
+        req = urllib.request.Request('%s/repos/%s%s' % (API, self.repo, urllib.parse.quote(path)), method=method,
                                      data=json.dumps(data).encode('utf-8') if data is not None else None)
         req.add_header('Authorization', 'Bearer ' + self.key)
         req.add_header('Accept', 'application/vnd.github+json')
         req.add_header('X-GitHub-Api-Version', '2022-11-28')
         req.add_header('User-Agent', 'magyarfelirat')
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 raw = r.read()
                 return json.loads(raw.decode('utf-8')) if raw else {}
         except urllib.error.HTTPError as e:

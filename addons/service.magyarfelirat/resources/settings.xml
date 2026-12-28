@@ -69,7 +69,9 @@
   <category label="32081">
     <setting type="lsep" label="32082"/>
     <setting id="pc_whisper" type="bool" label="32083" default="true"/>
-    <setting id="pc_repo" type="text" label="32084" default="erteerte1/felirat-posta" visible="eq(-1,true)"/>
+    <setting id="pc_ask" type="bool" label="32085" default="true" visible="eq(-1,true)"/>
+    <setting id="share" type="bool" label="32086" default="true"/>
+    <setting id="pc_repo" type="text" label="32084" default="erteerte1/felirat-posta"/>
   </category>
   <category label="32010">
     <setting type="lsep" label="32011"/>

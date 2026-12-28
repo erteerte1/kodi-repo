@@ -804,6 +804,17 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if forditas.looks_hungarian(cues):
             log('a forrásfelirat már magyar, nem fordítom')
             return None
+        shared = shared_get(a, src, roots)
+        if shared:
+            saved = forras.save(shared, series_dirs, roots, series_name, src.get('season'),
+                                src.get('episode'), src.get('title', ''), fallback_root())
+            if saved:
+                token = holder['token']
+                if player is not None and state['token'] == token and player.isPlayingVideo():
+                    _apply_async(player, saved, token, state)
+                if not quiet:
+                    notify('Magyar felirat a közös tárból: %s' % short_path(saved), 6000)
+                return saved
         key = gemini_keys(a, roots)
         use_google = a.getSetting('engine') != '2'          # 0: Gemini+Google, 1: csak Google, 2: csak Gemini
         if a.getSetting('engine') == '1':
@@ -851,6 +862,9 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
+        # szükségből (elfogyott keret miatt) Google-lel készült fordítást nem osztunk meg: a többi doboz készíthet jobbat
+        if google_first(a, src) or not any(e.startswith('Google') for e in engines):
+            shared_put(a, src, roots, text)
         token = holder['token']                   # ha közben újraindult a rész, az új lejátszás kapja
         if player is not None and (state['token'] != token or not player.isPlayingVideo()):
             log('a fordítás kész, de közben másik lejátszás indult, ezért nem töltöm be (token %s/%s)'
@@ -972,6 +986,56 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     return True
 
 
+# ---------------------------------------------------------------- közös tár: amit egy doboz lefordított, a többi megkapja
+def shared_fits(text, cues):
+    """Csak akkor használjuk a közös fordítást, ha ugyanehhez a felirathoz készült (egyezik az időzítés)."""
+    import forditas
+    got = {t for t, _ in forditas.parse_subs(text)}
+    own = {t for t, _ in cues}
+    return bool(own) and len(got & own) >= 0.95 * max(len(got), len(own))
+
+
+def shared_get(a, src, roots):
+    try:
+        import posta
+        path = posta.shared_path(src)
+        client = posta_client(a, roots, 'share') if path else None
+        if not client:
+            return None
+        client.timeout = 8                             # ha a GitHub lassú, inkább fordítunk
+        client.check()
+        text = client.read(path)
+        if not text:
+            return None
+        if not shared_fits(text, src['cues']):
+            log('a közös tárban lévő fordítás más változathoz készült, nem használom: %s' % path)
+            return None
+        log('a közös tárból: %s' % path)
+        return text
+    except Exception as e:
+        log('közös tár (olvasás): %s' % e)
+        return None
+
+
+def shared_put(a, src, roots, text):
+    def work():
+        try:
+            client = posta_client(a, roots, 'share')
+            if client:
+                client.check()
+                name = '%s %s' % (src.get('series') or '', src.get('title') or '')
+                if client.write(path, text, 'Fordítás: %s' % name.strip()[:60], overwrite=False):
+                    log('feltéve a közös tárba: %s' % path)
+        except Exception as e:                         # csak kényelem: hiba esetén a saját példány megvan
+            log('közös tár (írás): %s' % e)
+    import posta
+    path = posta.shared_path(src)
+    if path:
+        t = threading.Thread(target=work)
+        t.daemon = True
+        t.start()
+
+
 # ---------------------------------------------------------------- felirat a PC-ről (hangból leírva)
 NOW = {'id': None, 'token': None}      # az éppen lejátszott, felirat nélküli rész
 DECLINED = set()                       # amire ebben a munkamenetben nemet mondott
@@ -985,10 +1049,10 @@ def sub_roots(a):
     return find_subtitle_roots(a.getSetting('folder_name'), sbool(a, 'auto_scan', True), custom)
 
 
-def posta_client(a, roots):
+def posta_client(a, roots, setting='pc_whisper'):
     """A GitHub-posta, ha a doboznak van kulcsa hozzá (Felirat/github_felirat.txt); különben None."""
     import posta
-    if not sbool(a, 'pc_whisper', True):
+    if not sbool(a, setting, True):
         return None
     places = list(roots) + [fallback_root()]
     for r in roots:
@@ -1058,6 +1122,9 @@ def pc_transcribe(player, token, state, a, it, roots):
             notify('Ehhez a részhez már készül a felirat a PC-n', 6000)
             return True
         if iid in DECLINED or state['token'] != token:
+            return False
+        if not sbool(a, 'pc_ask', True):
+            log('nincs kész felirat a PC-ről, és a rákérdezés ki van kapcsolva')
             return False
         if not xbmcgui.Dialog().yesno('Magyar felirat', 'Ehhez a műsorhoz nincs felirat a RaiPlayen.[CR]'
                                       'Leírja a PC a hangból?', nolabel='Nem', yeslabel='Igen', autoclose=20000):

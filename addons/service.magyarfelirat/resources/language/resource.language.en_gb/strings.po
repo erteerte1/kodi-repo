@@ -318,3 +318,11 @@ msgstr ""
 msgctxt "#32084"
 msgid "Private GitHub repository"
 msgstr ""
+
+msgctxt "#32085"
+msgid "Ask before requesting (off: only use finished ones)"
+msgstr ""
+
+msgctxt "#32086"
+msgid "Share translations between my boxes"
+msgstr ""

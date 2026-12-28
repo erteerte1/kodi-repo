@@ -305,7 +305,7 @@ msgstr "ORF ON-nál kezdje ezzel"
 
 msgctxt "#32081"
 msgid "Subtitles from the PC"
-msgstr "Felirat a PC-ről"
+msgstr "PC és közös tár"
 
 msgctxt "#32082"
 msgid "Key: Felirat/github_felirat.txt on the drive"
@@ -313,8 +313,16 @@ msgstr "Kulcs: a pendrive-on a Felirat/github_felirat.txt fájlban"
 
 msgctxt "#32083"
 msgid "Offer transcription when RaiPlay has no subtitles"
-msgstr "RaiPlay: ha nincs felirat, ajánlja fel, hogy a PC leírja a hangból"
+msgstr "RaiPlay: a PC által hangból leírt feliratok használata"
 
 msgctxt "#32084"
 msgid "Private GitHub repository"
 msgstr "Privát GitHub-tároló"
+
+msgctxt "#32085"
+msgid "Ask before requesting (off: only use finished ones)"
+msgstr "Kérdezzen rá, ha nincs kész felirat (kikapcsolva: csak a már készeket tölti le)"
+
+msgctxt "#32086"
+msgid "Share translations between my boxes"
+msgstr "Közös tár: a lefordított feliratokat a többi dobozom is megkapja"
