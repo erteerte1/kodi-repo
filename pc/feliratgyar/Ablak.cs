@@ -9,7 +9,8 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Feliratgyár")]
 [assembly: AssemblyProduct("Feliratgyár")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
+[assembly: AssemblyVersion("1.0.2.0")]
 
 namespace Feliratgyar
 {
@@ -30,7 +31,7 @@ namespace Feliratgyar
         public Ablak(bool rejtve)
         {
             this.rejtve = rejtve;
-            Text = "Feliratgyár 1.0.1"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(720, 460); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
+            Text = "Feliratgyár 1.0.2"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(720, 460); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
             Icon = Ikon(); talca.Icon = Icon; talca.Text = "Feliratgyár"; talca.Visible = true;
             talca.DoubleClick += (s, e) => Mutat();
             var menu = new ContextMenuStrip(); menu.Items.Add("Megnyitás", null, (s, e) => Mutat()); menu.Items.Add("Kilépés", null, (s, e) => { kilep = true; Close(); Application.Exit(); }); talca.ContextMenuStrip = menu;
