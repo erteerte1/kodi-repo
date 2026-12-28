@@ -196,9 +196,10 @@ PROMPT = (
     '{before}Sorok:\n{lines}'
 )
 HEARD = (
-    '- A szöveget beszédfelismerő program írta le hang után, ezért félrehallott szavak lehetnek benne '
-    '(hasonló hangzású, de oda nem illő szó, hibás név). Ha a szövegkörnyezetből egyértelmű, mi hangzott el, '
-    'azt fordítsd; ha nem egyértelmű, maradj a leírtnál, és ne találj ki semmit.\n'
+    '- A szöveget beszédfelismerő program (Whisper) írta le hang után, ezért félrehallott szavak lehetnek benne '
+    '(hasonló hangzású, de oda nem illő szó, hibás név). If the text contains Whisper ASR errors, reconstruct the '
+    'most plausible meaning from context. A magyar mondat legyen értelmes, de olyan nevet, tényt vagy részletet '
+    'ne tegyél hozzá, amelyre sem a szöveg, sem a környezete nem utal.\n'
 )
 JOINED = (
     '- Ahol egy elemnél "k": 1 áll, ott a mondat a következő elemben folytatódik. Az így összetartozó, egymás '
