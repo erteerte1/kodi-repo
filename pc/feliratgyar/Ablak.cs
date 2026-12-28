@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Net;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+[assembly: AssemblyTitle("Feliratgyár")]
+[assembly: AssemblyProduct("Feliratgyár")]
+[assembly: AssemblyVersion("1.0.0.0")]
+
+namespace Feliratgyar
+{
+    class Ablak : Form
+    {
+        const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        Beallitas b = Beallitas.Betolt(); Motor motor; readonly AutoResetEvent ebreszt = new AutoResetEvent(false);
+        readonly object sorZar = new object(); readonly Queue<string> probak = new Queue<string>();
+        readonly NotifyIcon talca = new NotifyIcon(); bool kilep; string utolsoHiba = "";
+        readonly Label allapot = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
+        readonly TextBox naplo = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
+        readonly TextBox link = new TextBox { Dock = DockStyle.Fill };
+        readonly TextBox kulcs = Mezo(), tarolo = Mezo(), whisper = Mezo(), ffmpeg = Mezo(), modell = Mezo();
+        readonly CheckBox indul = new CheckBox { Text = "Induljon a Windowszal (a tálcán, a háttérben)", AutoSize = true };
+        static TextBox Mezo() { return new TextBox { Dock = DockStyle.Fill }; }
+        readonly bool rejtve;
+
+        public Ablak(bool rejtve)
+        {
+            this.rejtve = rejtve;
+            Text = "Feliratgyár 1.0"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(720, 460); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
+            Icon = Ikon(); talca.Icon = Icon; talca.Text = "Feliratgyár"; talca.Visible = true;
+            talca.DoubleClick += (s, e) => Mutat();
+            var menu = new ContextMenuStrip(); menu.Items.Add("Megnyitás", null, (s, e) => Mutat()); menu.Items.Add("Kilépés", null, (s, e) => { kilep = true; Close(); }); talca.ContextMenuStrip = menu;
+
+            var fulek = new TabControl { Dock = DockStyle.Fill }; var f1 = new TabPage("Munka") { Padding = new Padding(8) }; var f2 = new TabPage("Beállítások") { Padding = new Padding(8) };
+            fulek.TabPages.Add(f1); fulek.TabPages.Add(f2); Controls.Add(fulek);
+
+            var r = Racs(4, 3); r.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            r.RowStyles.Add(new RowStyle(SizeType.Absolute, 34)); r.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); r.RowStyles.Add(new RowStyle(SizeType.AutoSize)); r.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            r.Controls.Add(allapot, 0, 0); r.Controls.Add(Gomb("Keresés most", () => ebreszt.Set()), 2, 0);
+            r.Controls.Add(naplo, 0, 1); r.SetColumnSpan(naplo, 3);
+            var c = new Label { Text = "Próba GitHub nélkül: másold ide egy RaiPlay-videó linkjét", AutoSize = true, Margin = new Padding(3, 10, 3, 3) }; r.Controls.Add(c, 0, 2); r.SetColumnSpan(c, 3);
+            r.Controls.Add(link, 0, 3);
+            r.Controls.Add(Gomb("Leírás", () => { if (link.Text.Trim() == "") return; lock (sorZar) probak.Enqueue(link.Text.Trim()); link.Text = ""; Ir("A próba a sorba került."); ebreszt.Set(); }), 1, 3);
+            r.Controls.Add(Gomb("Kész feliratok", () => { Directory.CreateDirectory(Beallitas.Kesz); System.Diagnostics.Process.Start(Beallitas.Kesz); }), 2, 3);
+            f1.Controls.Add(r);
+
+            var q = Racs(8, 3); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); q.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            kulcs.UseSystemPasswordChar = true;
+            Sor(q, 0, "GitHub-kulcs", kulcs, null); Sor(q, 1, "Privát tároló", tarolo, null); Sor(q, 2, "Whisper", whisper, "faster-whisper-xxl.exe|*.exe"); Sor(q, 3, "ffmpeg", ffmpeg, "ffmpeg.exe|*.exe"); Sor(q, 4, "Modell", modell, null);
+            q.Controls.Add(indul, 1, 5); q.Controls.Add(Gomb("Mentés és kapcsolat ellenőrzése", Ment), 1, 6);
+            f2.Controls.Add(q);
+            kulcs.Text = b.Kulcs; tarolo.Text = b.Tarolo; whisper.Text = b.Whisper; ffmpeg.Text = b.Ffmpeg; modell.Text = b.Modell; indul.Checked = Indul();
+
+            FormClosing += (s, e) => { if (!kilep && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); talca.ShowBalloonTip(4000, "Feliratgyár", "A háttérben tovább figyelek. Kilépés: jobb gomb a tálcaikonon.", ToolTipIcon.Info); } };
+            FormClosed += (s, e) => { motor.Megszakit(); ebreszt.Set(); talca.Visible = false; };
+            Uj(b);
+            Ir(b.Whisper == "" ? "A Whispert nem találom – a Beállításokban add meg, hol van." : "Whisper: " + b.Whisper);
+            Ir(b.Ffmpeg == "" ? "Az ffmpeget nem találom – a Beállításokban add meg, hol van." : "ffmpeg: " + b.Ffmpeg);
+            var h = Handle;                                         // rejtett induláskor is legyen hova üzenni
+            new Thread(Munka) { IsBackground = true }.Start();
+        }
+        protected override void SetVisibleCore(bool v) { base.SetVisibleCore(v && !(rejtve && !mutatva)); }
+        bool mutatva;
+        void Mutat() { mutatva = true; Show(); WindowState = FormWindowState.Normal; Activate(); }
+
+        static TableLayoutPanel Racs(int sor, int oszlop) { return new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = sor, ColumnCount = oszlop }; }
+        static Button Gomb(string t, Action a) { var g = new Button { Text = t, AutoSize = true }; g.Click += (s, e) => a(); return g; }
+        void Sor(TableLayoutPanel q, int n, string cim, TextBox m, string szuro)
+        {
+            q.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            q.Controls.Add(new Label { Text = cim, AutoSize = true, Margin = new Padding(3, 7, 10, 3) }, 0, n); q.Controls.Add(m, 1, n);
+            if (szuro != null) q.Controls.Add(Gomb("Tallózás…", () => { using (var d = new OpenFileDialog { Filter = szuro }) if (d.ShowDialog(this) == DialogResult.OK) m.Text = d.FileName; }), 2, n);
+        }
+        static Icon Ikon()
+        {
+            var k = new Bitmap(32, 32);
+            using (var g = Graphics.FromImage(k)) { g.Clear(Color.FromArgb(24, 78, 119)); g.FillRectangle(Brushes.White, 5, 17, 22, 4); g.FillRectangle(Brushes.Gold, 9, 24, 14, 4); }
+            return Icon.FromHandle(k.GetHicon());
+        }
+        static bool Indul() { try { using (var k = Registry.CurrentUser.OpenSubKey(RUN)) return k != null && k.GetValue("Feliratgyar") != null; } catch (Exception) { return false; } }
+
+        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
+        void Ment()
+        {
+            var u = Beallitas.Betolt(); u.Kulcs = kulcs.Text; u.Tarolo = tarolo.Text.Trim(); u.Whisper = whisper.Text.Trim(); u.Ffmpeg = ffmpeg.Text.Trim(); u.Modell = modell.Text.Trim() == "" ? "medium" : modell.Text.Trim();
+            if (u.Modell.IndexOfAny(new[] { ' ', '"' }) >= 0) { MessageBox.Show(this, "A modell neve egyetlen szó legyen, például: medium", Text); return; }
+            try
+            {
+                u.Ment();
+                using (var k = Registry.CurrentUser.CreateSubKey(RUN)) if (indul.Checked) k.SetValue("Feliratgyar", "\"" + Application.ExecutablePath + "\" --talca"); else k.DeleteValue("Feliratgyar", false);
+                motor.B = u; b = u; utolsoHiba = "";
+                Cursor = Cursors.WaitCursor; new GitHub(u).Ellenoriz(); Cursor = Cursors.Default;
+                MessageBox.Show(this, "Minden rendben: elérem a privát tárolót.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); ebreszt.Set();
+            }
+            catch (Exception x) { Cursor = Cursors.Default; MessageBox.Show(this, "A beállításokat elmentettem, de: " + x.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+        void Ui(Action a) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); } catch (InvalidOperationException) { } }
+        void Ir(string s)
+        {
+            string t = DateTime.Now.ToString("MM.dd. HH:mm  ") + s;
+            try { Directory.CreateDirectory(Beallitas.Mappa); File.AppendAllText(Path.Combine(Beallitas.Mappa, "naplo.txt"), t + Environment.NewLine); } catch (Exception) { }
+            if (IsHandleCreated) Ui(() => naplo.AppendText(t + Environment.NewLine)); else naplo.AppendText(t + Environment.NewLine);
+        }
+        void Buborek(string s) { Ui(() => talca.ShowBalloonTip(6000, "Feliratgyár", s, ToolTipIcon.Info)); }
+
+        void Munka()
+        {
+            while (!motor.Leall)
+            {
+                string p = null; lock (sorZar) if (probak.Count > 0) p = probak.Dequeue();
+                if (p != null)
+                {
+                    try { Buborek("Elkészült: " + Path.GetFileName(motor.Proba(p))); }
+                    catch (Leallitva) { return; }
+                    catch (Exception x) { Ir("Nem sikerült: " + x.Message); }
+                    continue;
+                }
+                if (b.KulcsVedett != "")
+                    try { int n = motor.Kor(); utolsoHiba = ""; if (n > 0) Buborek(n + " felirat elkészült."); }
+                    catch (Exception x) { if (x.Message != utolsoHiba) Ir(utolsoHiba = x.Message); }
+                motor.Allapot(b.KulcsVedett == "" ? "Még nincs GitHub-kulcs, addig csak a lenti próba működik." : "");
+                ebreszt.WaitOne(b.Percenkent * 60000);
+            }
+        }
+    }
+
+    static class Indito
+    {
+        [STAThread]
+        static int Main(string[] a)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; ServicePointManager.DefaultConnectionLimit = 10;
+            if (a.Length > 0 && a[0] == "--egyszer")               // egyetlen kör ablak nélkül (ellenőrzéshez)
+            {
+                var m = new Motor(Beallitas.Betolt()) { Naplo = Console.WriteLine };
+                try { if (a.Length > 1) m.Proba(a[1]); else m.Kor(); return 0; } catch (Hiba x) { Console.WriteLine("HIBA: " + x.Message); return 1; }
+            }
+            bool elso; using (var mx = new Mutex(true, "Feliratgyar_egy_peldany", out elso))
+            {
+                if (!elso) { MessageBox.Show("A Feliratgyár már fut: keresd a tálcán, az óra mellett.", "Feliratgyár"); return 0; }
+                Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new Ablak(a.Length > 0 && a[0] == "--talca"));
+            }
+            return 0;
+        }
+    }
+}

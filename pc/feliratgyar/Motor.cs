@@ -1,0 +1,417 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using D = System.Collections.Generic.Dictionary<string, object>;
+
+namespace Feliratgyar
+{
+    public class Hiba : Exception { public Hiba(string m) : base(m) { } }
+    /// Most nem megy, de később sikerülhet (pl. nincs olasz VPN): a kérés a sorban marad.
+    public class Varakozas : Hiba { public Varakozas(string m) : base(m) { } }
+    /// Átmeneti hiba, amely drága munkát ismételne: néhány próba után feladjuk.
+    public class Ujra : Varakozas { public Ujra(string m) : base(m) { } }
+    public class Leallitva : Exception { }
+
+    static class J
+    {
+        static JavaScriptSerializer S() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; }
+        public static object Be(string s) { try { return S().DeserializeObject(s); } catch (Exception) { throw new Hiba("Értelmezhetetlen válasz érkezett."); } }
+        public static string Ki(object o) { return S().Serialize(o); }
+        public static D Obj(object o) { return o as D ?? new D(); }
+        public static object Ert(D d, string k) { object v; return d.TryGetValue(k, out v) ? v : null; }
+        public static string Szov(D d, string k) { var v = Ert(d, k); return v == null || v is D || v is object[] ? "" : Convert.ToString(v, CultureInfo.InvariantCulture); }
+    }
+
+    public class Beallitas
+    {
+        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Extra = "--sentence";
+        public int Percenkent = 2;
+        public string Api = "https://api.github.com", Rai = "https://www.raiplay.it";
+
+        public static string Mappa { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Feliratgyar"); } }
+        static string Fajl { get { return Path.Combine(Mappa, "beallitasok.json"); } }
+        public static string Kesz { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Feliratgyar"); } }
+
+        public string Kulcs
+        {
+            get
+            {
+                if (KulcsVedett == "") return "";
+                try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(KulcsVedett), null, DataProtectionScope.CurrentUser)); }
+                catch (Exception) { return ""; }
+            }
+            set { KulcsVedett = string.IsNullOrWhiteSpace(value) ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), null, DataProtectionScope.CurrentUser)); }
+        }
+
+        public static Beallitas Betolt()
+        {
+            Beallitas b = null;
+            try { b = new JavaScriptSerializer().Deserialize<Beallitas>(File.ReadAllText(Fajl)); } catch (Exception) { }
+            b = b ?? new Beallitas();
+            if (b.Percenkent < 1) b.Percenkent = 2;
+            if (!File.Exists(b.Whisper)) b.Whisper = Keres("faster-whisper-xxl.exe", "whisper-faster.exe");
+            if (!File.Exists(b.Ffmpeg)) b.Ffmpeg = Keres("ffmpeg.exe");
+            return b;
+        }
+        public void Ment()
+        {
+            Directory.CreateDirectory(Mappa);
+            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai } };
+            File.WriteAllText(Fajl, J.Ki(d));
+        }
+        /// A Subtitle Edit által letöltött példányt keresi meg.
+        static string Keres(params string[] nevek)
+        {
+            var gyokerek = new List<string> {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Subtitle Edit"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Subtitle Edit"),
+                AppDomain.CurrentDomain.BaseDirectory };
+            foreach (var n in nevek)
+                foreach (var g in gyokerek)
+                    try { var t = Directory.Exists(g) ? Directory.GetFiles(g, n, SearchOption.AllDirectories).FirstOrDefault() : null; if (t != null) return t; } catch (Exception) { }
+            foreach (var n in nevek)
+                foreach (var p in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+                    try { var t = Path.Combine(p.Trim('"'), n); if (File.Exists(t)) return t; } catch (Exception) { }
+            return "";
+        }
+    }
+
+    static class Net
+    {
+        public const string UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36";
+        public static string Szoveg(string url)
+        {
+            try
+            {
+                var r = (HttpWebRequest)WebRequest.Create(url);
+                r.UserAgent = UA; r.Timeout = 30000; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+                using (var v = r.GetResponse()) using (var s = new StreamReader(v.GetResponseStream(), Encoding.UTF8)) return s.ReadToEnd();
+            }
+            catch (WebException x)
+            {
+                var h = x.Response as HttpWebResponse;
+                if (h != null && h.StatusCode == HttpStatusCode.NotFound) throw new Hiba("Ez a műsor már nincs fent a RaiPlayen.");
+                throw new Varakozas("A PC nem éri el a RaiPlayt" + (h != null ? " (HTTP " + (int)h.StatusCode + ")." : "."));
+            }
+            catch (IOException) { throw new Varakozas("Megszakadt a kapcsolat a RaiPlayjel."); }
+        }
+    }
+
+    public class GitHub
+    {
+        readonly Beallitas b; readonly string kulcs; bool privat;
+        public GitHub(Beallitas b) { this.b = b; kulcs = b.Kulcs; }
+
+        object Hiv(string mod, string ut, object adat, out int kod)
+        {
+            var r = (HttpWebRequest)WebRequest.Create(b.Api.TrimEnd('/') + "/repos/" + b.Tarolo.Trim().Trim('/') + ut);
+            r.Method = mod; r.UserAgent = "Feliratgyar"; r.Accept = "application/vnd.github+json"; r.Timeout = 30000;
+            r.Headers["Authorization"] = "Bearer " + kulcs; r.Headers["X-GitHub-Api-Version"] = "2022-11-28";
+            try
+            {
+                if (adat != null)
+                {
+                    var t = Encoding.UTF8.GetBytes(J.Ki(adat)); r.ContentType = "application/json"; r.ContentLength = t.Length;
+                    using (var s = r.GetRequestStream()) s.Write(t, 0, t.Length);
+                }
+                using (var v = (HttpWebResponse)r.GetResponse()) using (var s = new StreamReader(v.GetResponseStream(), Encoding.UTF8))
+                { kod = (int)v.StatusCode; var x = s.ReadToEnd(); return x == "" ? null : J.Be(x); }
+            }
+            catch (WebException x)
+            {
+                var h = x.Response as HttpWebResponse;
+                kod = h == null ? 0 : (int)h.StatusCode;
+                if (kod == 404 || kod == 409 || kod == 422) return null;
+                if (kod == 401) throw new Hiba("A GitHub-kulcs lejárt vagy hibás.");
+                if (kod == 403) throw new Hiba("A GitHub-kulcsnak nincs joga a tárolóhoz (Contents: Read and write kell).");
+                throw new Varakozas("Nem érem el a GitHubot" + (kod > 0 ? " (HTTP " + kod + ")." : "."));
+            }
+            catch (IOException) { throw new Varakozas("Megszakadt a kapcsolat a GitHubbal."); }
+        }
+
+        public void Ellenoriz()
+        {
+            if (privat) return;
+            if (kulcs == "") throw new Hiba("Még nincs megadva a GitHub-kulcs (Beállítások).");
+            int k; var d = Hiv("GET", "", null, out k) as D;
+            if (d == null) throw new Hiba("Nem találom a(z) " + b.Tarolo + " tárolót, vagy a kulcs nem ehhez való.");
+            if (!(J.Ert(d, "private") is bool) || !(bool)J.Ert(d, "private")) throw new Hiba("A(z) " + b.Tarolo + " tároló nyilvános. Privátnak kell lennie.");
+            privat = true;
+        }
+        public List<string> Lista(string mappa)
+        {
+            int k; var l = Hiv("GET", "/contents/" + mappa, null, out k) as object[];
+            return l == null ? new List<string>() : l.Select(x => J.Szov(J.Obj(x), "name")).Where(x => x != "").ToList();
+        }
+        public string Olvas(string ut)
+        {
+            int k; var d = Hiv("GET", "/contents/" + ut, null, out k) as D;
+            return d == null ? null : Encoding.UTF8.GetString(Convert.FromBase64String(J.Szov(d, "content").Replace("\n", "")));
+        }
+        public void Ir(string ut, string szoveg, string uzenet)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int k; var regi = Hiv("GET", "/contents/" + ut, null, out k) as D;
+                var t = new D { { "message", uzenet }, { "content", Convert.ToBase64String(Encoding.UTF8.GetBytes(szoveg)) } };
+                if (regi != null) t["sha"] = J.Szov(regi, "sha");
+                Hiv("PUT", "/contents/" + ut, t, out k);
+                if (k == 200 || k == 201) return;
+                if (k == 404) throw new Hiba("A kulccsal nem lehet írni a tárolóba (Contents: Read and write kell).");
+                Thread.Sleep(1000 * (i + 1));                       // közben más is írt a tárolóba
+            }
+            throw new Varakozas("Nem sikerült feltölteni a feliratot a GitHubra.");
+        }
+        public void Torol(string ut)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int k; var regi = Hiv("GET", "/contents/" + ut, null, out k) as D;
+                if (regi == null) return;
+                Hiv("DELETE", "/contents/" + ut, new D { { "message", "Feldolgozva" }, { "sha", J.Szov(regi, "sha") } }, out k);
+                if (k == 200 || k == 404) return;
+                Thread.Sleep(1000 * (i + 1));
+            }
+        }
+    }
+
+    public class Musor { public string Id, PathId, Cim, Hang; public double Hossz; }
+
+    public class RaiPlay
+    {
+        readonly string alap;
+        public RaiPlay(Beallitas b) { alap = b.Rai.TrimEnd('/'); }
+
+        /// Ugyanaz az azonosító, amelyet a dobozon futó bővítmény (posta.item_id) is számol.
+        public static string Azonosito(string pathId)
+        {
+            string p = Tisztit(pathId);
+            using (var h = SHA1.Create()) return string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes("raiplay:" + p)).Select(x => x.ToString("x2"))).Substring(0, 16);
+        }
+        static string Tisztit(string p)
+        {
+            p = Regex.Replace((p ?? "").Trim(), @"[?#].*$", "");
+            p = Regex.Replace(p, @"^(?:https?:)?//(?:www\.)?raiplay\.it", "");
+            p = Regex.Replace(p, @"^/raiplay/", "/");
+            return Regex.Replace(p, @"\.(?:html|json)$", "");
+        }
+
+        public Musor Megold(string pathId)
+        {
+            string p = Tisztit(pathId);
+            if (!Regex.IsMatch(p, @"^/video/[^\s:\\]+$")) throw new Hiba("Ez nem egy RaiPlay-videó linkje (…raiplay.it/video/… kell).");
+            var d = J.Obj(J.Be(Net.Szoveg(alap + p + ".json")));
+            var v = J.Obj(J.Ert(d, "video"));
+            string cim = J.Szov(J.Obj(J.Ert(d, "program_info")), "name"), nev = J.Szov(d, "name");
+            var m = new Musor { Id = Azonosito(p), PathId = p, Cim = cim == "" || nev.Contains(cim) ? nev : cim + " – " + nev, Hossz = Mp(J.Szov(v, "duration")) };
+            string cu = J.Szov(v, "content_url");
+            if (cu == "") throw new Hiba("Ehhez a műsorhoz nincs lejátszható videó.");
+            if (cu.StartsWith("http://") && cu.Contains("rai.it/")) cu = "https" + cu.Substring(4);
+            string x = Net.Szoveg(Regex.Replace(cu, @"&output=\d+", "") + "&output=56");
+            var u = Regex.Match(x, @"<url type=""content"">\s*<!\[CDATA\[(.*?)\]\]>", RegexOptions.Singleline);
+            string url = u.Success ? u.Groups[1].Value.Trim() : "";
+            if (url == "" || url.Contains("video_no_available"))
+            {
+                bool geo = J.Obj(J.Ert(J.Obj(J.Ert(J.Obj(J.Ert(d, "rights_management")), "rights")), "geoprotection")).Count > 0;
+                if (geo) throw new Varakozas("Csak Olaszországból érhető el: kapcsold be a PC-n az olasz VPN-t.");
+                throw new Hiba("A RaiPlay most nem adja ki ezt a videót.");
+            }
+            if (Regex.IsMatch(x, @"<license_url>.*?licen[cs]eUrl", RegexOptions.Singleline)) throw new Hiba("Másolásvédett műsor, a hangja nem érhető el.");
+            m.Hang = url.Contains(".m3u8") ? HangSav(url) : url;
+            return m;
+        }
+        static double Mp(string s) { TimeSpan t; return TimeSpan.TryParse(s, CultureInfo.InvariantCulture, out t) ? t.TotalSeconds : 0; }
+
+        /// Külön hangsáv, ha van (az audiodeszkripciót kihagyva), különben a legkisebb kép+hang változat.
+        static string HangSav(string mester)
+        {
+            string m = Net.Szoveg(mester), legjobb = null;
+            if (m.Contains("#EXT-X-KEY") && m.Contains("SAMPLE-AES")) throw new Hiba("Másolásvédett műsor, a hangja nem érhető el.");
+            foreach (var s in m.Split('\n').Where(s => s.StartsWith("#EXT-X-MEDIA:") && s.Contains("TYPE=AUDIO")))
+            {
+                var u = Regex.Match(s, "URI=\"([^\"]+)\"");
+                if (!u.Success) continue;
+                bool ita = Regex.IsMatch(s, "LANGUAGE=\"it", RegexOptions.IgnoreCase) && !Regex.IsMatch(s, "NAME=\"[^\"]*descri", RegexOptions.IgnoreCase);
+                if (ita) { legjobb = u.Groups[1].Value; break; }
+                if (legjobb == null && s.Contains("DEFAULT=YES")) legjobb = u.Groups[1].Value;
+            }
+            if (legjobb == null)
+            {
+                var sorok = m.Split('\n').Select(s => s.Trim()).ToArray(); long min = long.MaxValue;
+                for (int i = 0; i + 1 < sorok.Length; i++)
+                {
+                    var bw = Regex.Match(sorok[i], @"^#EXT-X-STREAM-INF:.*?BANDWIDTH=(\d+)");
+                    if (bw.Success && !sorok[i + 1].StartsWith("#") && long.Parse(bw.Groups[1].Value) < min) { min = long.Parse(bw.Groups[1].Value); legjobb = sorok[i + 1]; }
+                }
+            }
+            return legjobb == null ? mester : new Uri(new Uri(mester), legjobb).AbsoluteUri;
+        }
+    }
+
+    public class Motor
+    {
+        public Beallitas B; public Action<string> Naplo = s => { }; public Action<string> Allapot = s => { };
+        public volatile bool Leall;
+        Process fut; readonly object zar = new object();
+        readonly Dictionary<string, DateTime> kesobb = new Dictionary<string, DateTime>(); readonly Dictionary<string, int> hanyszor = new Dictionary<string, int>();
+        public Motor(Beallitas b) { B = b; }
+
+        [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint f);
+        static void Ebren(bool be) { try { SetThreadExecutionState(be ? 0x80000001u : 0x80000000u); } catch (Exception) { } }
+
+        public void Megszakit() { Leall = true; lock (zar) try { if (fut != null && !fut.HasExited) fut.Kill(); } catch (Exception) { } }
+
+        /// Egy kör: a tárolóban váró kérések feldolgozása. Visszaadja, hány felirat készült el.
+        public int Kor()
+        {
+            var g = new GitHub(B); g.Ellenoriz();
+            int kesz = 0;
+            foreach (var f in g.Lista("keresek").Where(x => Regex.IsMatch(x, @"^[0-9a-f]{16}\.json$")))
+            {
+                if (Leall) break;
+                string id = f.Substring(0, 16); DateTime t;
+                if (kesobb.TryGetValue(id, out t) && t > DateTime.UtcNow) continue;
+                if (Egy(g, id)) kesz++;
+            }
+            return kesz;
+        }
+
+        bool Egy(GitHub g, string id)
+        {
+            string ker = g.Olvas("keresek/" + id + ".json");
+            if (ker == null) return false;
+            var all = g.Olvas("allapot/" + id + ".json");
+            if (all != null)
+            {
+                var a = J.Obj(J.Be(all)); double ido; double.TryParse(J.Szov(a, "ido"), NumberStyles.Any, CultureInfo.InvariantCulture, out ido);
+                if (J.Szov(a, "allapot") == "dolgozik" && J.Szov(a, "gep") != Environment.MachineName && Most() - ido < 6 * 3600) return false;   // a másik gép már csinálja
+            }
+            string cim = id;
+            try
+            {
+                var k = J.Obj(J.Be(ker)); cim = J.Szov(k, "title");
+                if (J.Szov(k, "source") != "raiplay" || RaiPlay.Azonosito(J.Szov(k, "path_id")) != id) throw new Hiba("Ismeretlen kérés.");
+                var m = new RaiPlay(B).Megold(J.Szov(k, "path_id"));
+                cim = m.Cim; Naplo("Kérés érkezett: " + cim);
+                Jelez(g, id, "dolgozik", "");
+                string srt = Leir(m);
+                g.Ir("kesz/" + id + ".srt", srt, "Leirat: " + (cim.Length > 60 ? cim.Substring(0, 60) : cim));
+                g.Torol("keresek/" + id + ".json"); g.Torol("allapot/" + id + ".json");
+                Naplo("Kész, feltöltve: " + cim);
+                return true;
+            }
+            catch (Leallitva) { return false; }
+            catch (Exception x)
+            {
+                bool dragan = x is Ujra || !(x is Hiba); int n = 0;
+                if (dragan) { hanyszor.TryGetValue(id, out n); hanyszor[id] = ++n; }
+                if ((x is Varakozas || dragan) && n < 5) { kesobb[id] = DateTime.UtcNow.AddMinutes(10); Naplo("Várakozik – " + cim + ": " + x.Message); try { Jelez(g, id, "var", x.Message); } catch (Hiba) { } return false; }
+                Naplo("Nem sikerült – " + cim + ": " + x.Message); Jelez(g, id, "hiba", x.Message); g.Torol("keresek/" + id + ".json"); return false;
+            }
+        }
+        static double Most() { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds; }
+        static void Jelez(GitHub g, string id, string a, string u)
+        {
+            string ut = "allapot/" + id + ".json", regi = a == "var" ? g.Olvas(ut) : null;
+            if (regi != null) { var r = J.Obj(J.Be(regi)); if (J.Szov(r, "allapot") == a && J.Szov(r, "uzenet") == u) return; }   // ne írjuk tele a tárolót
+            g.Ir(ut, J.Ki(new D { { "allapot", a }, { "uzenet", u }, { "gep", Environment.MachineName }, { "ido", (long)Most() } }), "Állapot");
+        }
+
+        /// Próba GitHub nélkül: egy RaiPlay-link leirata a Dokumentumok\Feliratgyar mappába.
+        public string Proba(string link)
+        {
+            var m = new RaiPlay(B).Megold(link);
+            Naplo("Próba: " + m.Cim);
+            string srt = Leir(m);
+            Directory.CreateDirectory(Beallitas.Kesz);
+            string nev = Regex.Replace(m.Cim, "[\\\\/:*?\"<>|]", "."); if (nev.Length > 100) nev = nev.Substring(0, 100);
+            string ut = Path.Combine(Beallitas.Kesz, nev.Trim(' ', '.') + ".it.srt");
+            File.WriteAllText(ut, srt, new UTF8Encoding(true));
+            Naplo("Kész: " + ut);
+            return ut;
+        }
+
+        string Leir(Musor m)
+        {
+            if (!File.Exists(B.Ffmpeg)) throw new Varakozas("Nem találom az ffmpeg.exe-t (a PC-n: Beállítások).");
+            if (!File.Exists(B.Whisper)) throw new Varakozas("Nem találom a faster-whisper-xxl.exe-t (a PC-n: Beállítások).");
+            string dir = Path.Combine(Beallitas.Mappa, "munka", m.Id), wav = Path.Combine(dir, "hang.wav"), srt = Path.Combine(dir, "hang.srt");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            Ebren(true);
+            var ora = Stopwatch.StartNew();
+            try
+            {
+                Allapot("Hang letöltése: " + m.Cim);
+                string vege;
+                int k = Futtat(B.Ffmpeg, "-hide_banner -nostdin -y -loglevel error -stats -user_agent \"" + Net.UA + "\" -i \"" + m.Hang.Replace("\"", "%22") + "\" -map 0:a:0 -vn -ac 1 -ar 16000 -c:a pcm_s16le \"" + wav + "\"",
+                    s => { var t = Regex.Match(s, @"time=(\d+:\d+:\d+)"); if (t.Success) Allapot("Hang letöltése: " + Szazalek(TimeSpan.Parse(t.Groups[1].Value).TotalSeconds, m.Hossz) + m.Cim); }, out vege);
+                double mp = File.Exists(wav) ? (new FileInfo(wav).Length - 44) / 32000.0 : 0;
+                if (k != 0 || mp < 5) throw new Ujra("Nem sikerült letölteni a hangot. " + vege);
+                if (m.Hossz > 60 && mp < m.Hossz * 0.9) throw new Ujra("A hang letöltése félbeszakadt.");
+                Naplo(string.Format("Hang letöltve ({0:0} perc műsor, {1:0} mp alatt). Leírás…", mp / 60, ora.Elapsed.TotalSeconds));
+                ora.Restart();
+                Allapot("Leírás: " + m.Cim);
+                string alap = "\"" + wav + "\" --language it --model " + B.Modell + " --output_format srt --output_dir \"" + dir + "\"";
+                Action<string> hal = s => { var t = Regex.Match(s, @"\[(?:(\d+):)?(\d+):(\d+)\.\d+ -->"); if (t.Success) Allapot("Leírás: " + Szazalek((t.Groups[1].Success ? int.Parse(t.Groups[1].Value) * 3600 : 0) + int.Parse(t.Groups[2].Value) * 60 + int.Parse(t.Groups[3].Value), mp) + m.Cim); };
+                k = Futtat(B.Whisper, alap + " --beep_off " + B.Extra, hal, out vege);
+                if (!File.Exists(srt) && k == 2) { Naplo("A Whisper nem ismeri az egyik kapcsolót, nélküle próbálom."); k = Futtat(B.Whisper, alap, hal, out vege); }
+                // a Whisper időnként kilépéskor hibakódot ad, bár a felirat hibátlanul elkészült: a fájl dönt
+                string ered = File.Exists(srt) ? Tisztit(File.ReadAllText(srt, Encoding.UTF8)) : "";
+                if (ered == "") throw new Hiba(File.Exists(srt) ? "A Whisper nem talált beszédet a műsorban." : "A Whisper hibával leállt. " + vege);
+                Naplo(string.Format("Leírva {0:0} perc alatt, {1} felirat.", ora.Elapsed.TotalMinutes, Regex.Matches(ered, "-->").Count));
+                return ered;
+            }
+            finally { Ebren(false); Allapot(""); try { Directory.Delete(dir, true); } catch (Exception) { } }
+        }
+        static string Szazalek(double t, double ossz) { return ossz > 0 ? Math.Min(99, (int)(100 * t / ossz)) + "% – " : ""; }
+
+        int Futtat(string exe, string arg, Action<string> sor, out string vege)
+        {
+            string utolso = "";
+            var i = new ProcessStartInfo(exe, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(exe) };
+            i.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8"; i.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+            DataReceivedEventHandler h = (s, e) => { if (string.IsNullOrWhiteSpace(e.Data)) return; if (!e.Data.Contains("time=") && !e.Data.Contains("-->")) utolso = e.Data.Trim(); try { sor(e.Data); } catch (Exception) { } };
+            using (var p = new Process { StartInfo = i })
+            {
+                p.OutputDataReceived += h; p.ErrorDataReceived += h;
+                lock (zar) { if (Leall) throw new Leallitva(); p.Start(); fut = p; }
+                try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { }
+                p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit();
+                lock (zar) fut = null;
+                if (Leall) throw new Leallitva();
+                vege = utolso.Length > 160 ? utolso.Substring(0, 160) : utolso;
+                return p.ExitCode;
+            }
+        }
+
+        // A Whisper zenénél, csendnél ezeket a sosem elhangzott sorokat szokta kitalálni.
+        static readonly Regex Kitalalt = new Regex(@"amara\.org|qtss|sottotitoli (?:creati|e revisione|a cura)|^\W*(?:sottotitoli|musica)\W*$", RegexOptions.IgnoreCase);
+        public static string Tisztit(string srt)
+        {
+            var ki = new List<string>(); string elozo = null; int ismet = 0;
+            foreach (var blokk in Regex.Split(srt.Replace("\r", "").Trim('\uFEFF', '\n', ' '), @"\n\s*\n"))
+            {
+                var s = blokk.Split('\n').ToList(); int i = s.FindIndex(x => x.Contains("-->"));
+                if (i < 0) continue;
+                string szov = string.Join("\n", s.Skip(i + 1).Select(x => x.Trim()).Where(x => x != ""));
+                if (szov == "" || Kitalalt.IsMatch(szov)) continue;
+                ismet = szov == elozo ? ismet + 1 : 0; elozo = szov;
+                if (ismet >= 3) continue;                           // beragadt, ismételgetett mondat
+                ki.Add(s[i].Trim() + "\n" + szov);
+            }
+            return string.Concat(ki.Select((x, n) => (n + 1) + "\n" + x + "\n\n"));
+        }
+    }
+}

@@ -66,6 +66,11 @@
     <setting id="prefetch" type="bool" label="32034" default="true"/>
     <setting id="prefetch_all" type="bool" label="32074" default="false"/>
   </category>
+  <category label="32081">
+    <setting type="lsep" label="32082"/>
+    <setting id="pc_whisper" type="bool" label="32083" default="true"/>
+    <setting id="pc_repo" type="text" label="32084" default="erteerte1/felirat-posta" visible="eq(-1,true)"/>
+  </category>
   <category label="32010">
     <setting type="lsep" label="32011"/>
     <setting id="custom1" type="folder" label="32012" default=""/>

@@ -945,6 +945,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
         if kind == 'yle':
             notify('Ehhez a Yle-műsorhoz nem találtam svéd vagy finn feliratot', 7000)
+        if kind == 'raiplay':
+            return pc_transcribe(player, token, state, a, it, roots)
         return False
     src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']
@@ -967,6 +969,196 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     elif kind != 'raiplay' and sbool(a, 'prefetch_all', False):
         prefetch_next_any(a, it, roots, src)
     return True
+
+
+# ---------------------------------------------------------------- felirat a PC-ről (hangból leírva)
+NOW = {'id': None, 'token': None}      # az éppen lejátszott, felirat nélküli rész
+DECLINED = set()                       # amire ebben a munkamenetben nemet mondott
+POLL_SECONDS = 120
+POSTA_ERR = {'text': '', 'time': 0.0}
+READY_LOCK = threading.Lock()
+
+
+def sub_roots(a):
+    custom = [a.getSetting('custom%d' % i) for i in (1, 2, 3)]
+    return find_subtitle_roots(a.getSetting('folder_name'), sbool(a, 'auto_scan', True), custom)
+
+
+def posta_client(a, roots):
+    """A GitHub-posta, ha a doboznak van kulcsa hozzá (Felirat/github_felirat.txt); különben None."""
+    import posta
+    if not sbool(a, 'pc_whisper', True):
+        return None
+    places = list(roots) + [fallback_root()]
+    for r in roots:
+        parent = re.sub(r'[^\\/]+[\\/]?$', '', r.rstrip('/\\') + '/')
+        if parent and parent not in places:
+            places.append(parent)
+    for r in places:
+        for f in listdir(r)[1]:
+            n = f.lower()
+            if n.startswith('github') and 'felirat' in n:
+                try:
+                    h = xbmcvfs.File(join(r, f))
+                    raw = h.readBytes()
+                    h.close()
+                    key = posta.key_from_text(bytes(raw).decode('utf-8', 'ignore'))
+                except Exception as e:
+                    log('GitHub-kulcsfájl hiba: %r' % e)
+                    continue
+                if key:
+                    return posta.Posta(key, a.getSetting('pc_repo'))
+    return None
+
+
+def posta_error(e):
+    """A hibát naplózza, de ugyanazt óránként legfeljebb egyszer írja ki a képernyőre."""
+    log('felirat-posta: %s' % e)
+    if str(e) != POSTA_ERR['text'] or time.time() - POSTA_ERR['time'] > 3600:
+        POSTA_ERR.update(text=str(e), time=time.time())
+        notify('Felirat-posta: %s' % e, 8000)
+
+
+def pc_transcribe(player, token, state, a, it, roots):
+    """Felirat nélküli RaiPlay-rész: a kész leirat letöltése, vagy kérés a PC-nek. True, ha kezeltük."""
+    import forras
+    import posta
+    path_id = forras.plugin_params(it.get('path', '')).get('path_id') if it else ''
+    if not path_id or 'plugin.video.raitv' not in it.get('path', ''):
+        return False
+    client = posta_client(a, roots)
+    if not client:
+        return False
+    try:
+        meta = forras.rai_without_subs(path_id)
+    except Exception as e:
+        log('RaiPlay adatok hiba: %r' % e)
+        return False
+    if not meta:
+        return False
+    if not meta['series'] and not meta['title']:
+        return False
+    done = existing_translation(meta)
+    if done:
+        apply_subtitle(player, done, token, state)
+        if sbool(a, 'notify', True):
+            notify('Magyar felirat betöltve: %s' % basename(done))
+        return True
+    iid = posta.item_id('raiplay', path_id)
+    NOW.update(id=iid, token=token)
+    waiting = iid in posta.pending()
+    try:
+        what, data = client.fetch(iid)
+        if what in ('hu', 'src'):                     # egy másik doboz már kérte: rögtön használható
+            posta.remember(iid, meta)
+            pc_ready(a, client, iid, meta, what, data, player, state)
+            return True
+        if waiting and not (what == 'status' and data.get('allapot') == 'hiba'):
+            notify('Ehhez a részhez már készül a felirat a PC-n', 6000)
+            return True
+        if iid in DECLINED or state['token'] != token:
+            return False
+        if not xbmcgui.Dialog().yesno('Magyar felirat', 'Ehhez a műsorhoz nincs felirat a RaiPlayen.[CR]'
+                                      'Leírja a PC a hangból?', nolabel='Nem', yeslabel='Igen', autoclose=20000):
+            DECLINED.add(iid)
+            return False
+        ask = dict(meta, v=1, box=xbmc.getInfoLabel('System.FriendlyName') or 'Kodi', time=int(time.time()))
+        client.request(iid, ask)
+        posta.remember(iid, meta)
+        log('kérés elküldve a PC-nek: %s (%s)' % (meta['title'], iid))
+        notify('Elküldtem a kérést. Szólok, ha kész a felirat.', 7000)
+        return True
+    except posta.PostaHiba as e:
+        posta_error(e)
+        return False
+
+
+def pc_ready(a, client, iid, meta, what, text, player, state):
+    """Megérkezett a felirat: ha kell, lefordítjuk, elmentjük, és betöltjük, ha épp ezt a részt nézi."""
+    import forditas
+    import forras
+    import posta
+    with READY_LOCK:                                  # a figyelő és a lejátszás ne dolgozza fel kétszer
+        entry = posta.pending().get(iid)
+        if entry is None:
+            return
+        roots = sub_roots(a)
+        token = NOW['token'] if NOW['id'] == iid and NOW['token'] == state['token'] else None
+        playing = player if token is not None and player.isPlayingVideo() else None
+        dirs = []
+        if not meta.get('film') and roots:
+            dirs = match_series(all_series_dirs(roots), [meta['series']], [meta['series']])
+        if what == 'hu':
+            saved = forras.save(text, dirs, roots, FILM_DIR if meta.get('film') else meta['series'],
+                                meta.get('season'), meta.get('episode'), meta.get('title', ''), fallback_root())
+            if not saved:
+                notify('A magyar feliratot nem tudtam elmenteni', 6000)
+                return
+            posta.forget(iid)
+            if playing:
+                _apply_async(playing, saved, token, state)
+            notify('Megjött a magyar felirat: %s' % (meta['title'] or meta['series']), 7000)
+            return
+        cues = forditas.parse_subs(text)
+        if not cues:
+            posta.forget(iid)
+            notify('A PC-ről üres felirat jött: %s' % (meta['title'] or meta['series']), 7000)
+            return
+        log('leirat megérkezett (%d sor), fordítom: %s' % (len(cues), meta['title']))
+        src = dict(meta, cues=cues)
+        saved = run_translation(a, src, roots, dirs, playing, token, state, quiet=playing is None)
+        if not saved:                                 # pl. elfogyott a keret: később újra
+            entry['retry'] = time.time() + 1800
+            posta.remember(iid, {'retry': entry['retry']})
+            return
+        posta.forget(iid)
+        if playing is None:
+            notify('Elkészült a magyar felirat: %s' % (meta['title'] or meta['series']), 8000)
+    try:
+        f = xbmcvfs.File(saved)
+        hu = forditas.decode(bytes(f.readBytes()))
+        f.close()
+        client.share_hungarian(iid, hu)
+    except Exception as e:                            # csak a többi doboznak kényelem, nem baj, ha kimarad
+        log('a magyar felirat megosztása nem sikerült: %r' % e)
+
+
+def pc_poll(player):
+    """Megnézi, elkészült-e valamelyik kért felirat. Kérés nélkül semmit nem tölt le."""
+    import posta
+    waiting = posta.pending()
+    if not waiting:
+        return
+    a = addon()
+    client = posta_client(a, sub_roots(a))
+    if not client:
+        return
+    for iid, meta in sorted(waiting.items(), key=lambda kv: kv[0] != NOW['id']):
+        if meta.get('retry', 0) > time.time():
+            continue
+        try:
+            what, data = client.fetch(iid)
+        except posta.PostaHiba as e:
+            posta_error(e)
+            return
+        if what in ('hu', 'src'):
+            pc_ready(a, client, iid, meta, what, data, player, player.state)
+        elif what == 'status':
+            text = data.get('uzenet') or ''
+            if data.get('allapot') == 'hiba':
+                posta.forget(iid)
+                notify('Nem készült felirat (%s): %s' % (meta.get('title', ''), text), 9000)
+            elif data.get('allapot') == 'var' and text != meta.get('told'):
+                posta.remember(iid, {'told': text})
+                notify('%s: %s' % (meta.get('title', ''), text), 9000)
+
+
+def pc_watch(player, monitor):
+    while not monitor.waitForAbort(POLL_SECONDS):
+        try:
+            pc_poll(player)
+        except Exception as e:
+            log('felirat-posta figyelő hiba: %r' % e)
 
 
 def prefetch_next(a, it, roots):
@@ -1169,6 +1361,9 @@ def find_film_subtitle(roots, titles, strong=None):
                 return join(d, f)
             for w in main:
                 short, long_ = sorted((stem, w), key=len)
+                rest = long_.replace(short, '', 1)
+                if rest.isdigit() and len(rest) <= 2:          # „Cím” és „Cím 2”: nem ugyanaz a film
+                    continue
                 if len(short) >= 8 and short in long_ and len(short) >= 0.75 * len(long_):
                     return join(d, f)
     return None
@@ -1274,6 +1469,9 @@ def run():
     log('elindult')
     monitor = xbmc.Monitor()
     player = Player()
+    t = threading.Thread(target=pc_watch, args=(player, monitor))
+    t.daemon = True
+    t.start()
     while not monitor.abortRequested():
         try:
             if not player.isPlayingVideo() and \

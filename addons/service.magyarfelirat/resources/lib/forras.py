@@ -200,6 +200,29 @@ def rai_episode(path_id):
     return None
 
 
+def rai_without_subs(path_id):
+    """Egy felirat nélküli RaiPlay-videó adatai a PC-s leíráshoz; None, ha van felirata vagy nem videó."""
+    if '/video/' not in (path_id or ''):
+        return None
+    data = json.loads(forditas.http(rai_url(path_id), timeout=30))
+    video = data.get('video') or {}
+    if video.get('subtitlesArray') or video.get('subtitleList') or data.get('subtitlesArray') or \
+            video.get('subtitles') or video.get('subtitlesUrl') or not video.get('content_url'):
+        return None
+    pi = data.get('program_info') or {}
+    episode = _int(data.get('episode'))
+    meta = {'source': 'raiplay', 'path_id': path_id, 'lang': 'it', 'kind': 'raiplay',
+            'series': pi.get('name') or data.get('program_name') or '',
+            'season': _int(data.get('season')), 'episode': episode,
+            'title': (data.get('episode_title') if episode else '') or data.get('name') or ''}
+    if not episode:
+        meta['film'] = True
+        meta['title'] = meta['title'].replace('/', '.')      # „… 27/12/2026” fájlnévben is olvasható legyen
+        if len(meta['title']) > 78:                          # a végén gyakran dátum van: az is maradjon meg
+            meta['title'] = meta['title'][:55].rstrip() + ' - ' + meta['title'][-18:].lstrip(' -')
+    return meta
+
+
 IVY_LANG = {'cze': 'cs', 'ces': 'cs', 'slk': 'sk', 'slo': 'sk', 'eng': 'en', 'ger': 'de', 'deu': 'de'}
 
 
