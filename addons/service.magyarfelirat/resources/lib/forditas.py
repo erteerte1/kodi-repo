@@ -222,6 +222,7 @@ FIXER = (
     '- Ha hosszú, tömörítsd a lényeg megtartásával; legfeljebb két sor, soronként kb. 42 karakter (sortörés: \\n).\n'
     '- A tegezés/magázás egyezzen a szomszédos kiírásokéval; neveket ne fordíts. Ne találj ki semmit.\n'
     '- Ahol "k": 1 áll, ott a mondat a következő kiírásban folytatódik: a kettő együtt adjon ki egy mondatot.\n'
+    '{heard}'
     '- Csak a JSON-tömböt add vissza, minden elemhez egyet: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
     'Kiírások:\n{items}'
 )
@@ -789,7 +790,7 @@ def problems(timings, src_texts, hu_texts, cont, src=''):
     return bad
 
 
-def review(cues, out, cont, src, show, ask, log, only=None, limit=40):
+def review(cues, out, cont, src, show, ask, log, only=None, limit=40, heard=False):
     """A gyanús kiírásokat egyetlen kéréssel újrafordíttatja. Csak azt fogadja el, ami után a gyanú megszűnik.
     ask(kérés, mostani_szövegek) -> javított szövegek. Visszaadja, hány kiírás javult."""
     tim, texts = [t for t, _ in cues], [b for _, b in cues]
@@ -814,7 +815,7 @@ def review(cues, out, cont, src, show, ask, log, only=None, limit=40):
             it['k'] = 1
         items.append(it)
     prompt = FIXER.format(src=SRC_NAMES.get(src, src), show=(' („%s”)' % show) if show else '',
-                          items=json.dumps(items, ensure_ascii=False))
+                          heard=HEARD if heard else '', items=json.dumps(items, ensure_ascii=False))
     new = ask(prompt, [out[i] for i in idx])
     trial = list(out)
     for i, t in zip(idx, new):
@@ -974,7 +975,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                 return gemini_translate(now, keys[ki], model, sname, prompt=prompt)
             return deepseek_translate(now, deepseek, sname, prompt=prompt)
         try:
-            review(cues, out, cont, src, show, ask, log, only=smart)
+            review(cues, out, cont, src, show, ask, log, only=smart, heard=heard)
         except Exception as e:                          # az ellenőrzés sosem ronthatja el a kész fordítást
             log('az ellenőrzés kimaradt: %s' % str(e)[:120])
     if DS_USED['out']:
