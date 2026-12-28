@@ -51,6 +51,7 @@ namespace Feliratgyar
             var q = Racs(8, 3); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); q.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             kulcs.UseSystemPasswordChar = true;
             Sor(q, 0, "GitHub-kulcs", kulcs, null); Sor(q, 1, "Privát tároló", tarolo, null); Sor(q, 2, "Whisper", whisper, "faster-whisper-xxl.exe|*.exe"); Sor(q, 3, "ffmpeg", ffmpeg, "ffmpeg.exe|*.exe"); Sor(q, 4, "Modell", modell, null);
+            q.RowStyles.Add(new RowStyle(SizeType.AutoSize)); q.RowStyles.Add(new RowStyle(SizeType.AutoSize)); q.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             q.Controls.Add(indul, 1, 5); q.Controls.Add(Gomb("Mentés és kapcsolat ellenőrzése", Ment), 1, 6);
             f2.Controls.Add(q);
             kulcs.Text = b.Kulcs; tarolo.Text = b.Tarolo; whisper.Text = b.Whisper; ffmpeg.Text = b.Ffmpeg; modell.Text = b.Modell; indul.Checked = Indul();
