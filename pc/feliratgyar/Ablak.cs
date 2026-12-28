@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Feliratgyár")]
 [assembly: AssemblyProduct("Feliratgyár")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
 
 namespace Feliratgyar
 {
@@ -23,7 +23,7 @@ namespace Feliratgyar
         readonly Label allapot = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly TextBox naplo = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
         readonly TextBox link = new TextBox { Dock = DockStyle.Fill };
-        readonly TextBox kulcs = Mezo(), tarolo = Mezo(), whisper = Mezo(), ffmpeg = Mezo(), modell = Mezo();
+        readonly TextBox kulcs = Mezo(), tarolo = Mezo(), whisper = Mezo(), ffmpeg = Mezo(), modell = Mezo(), extra = Mezo();
         readonly CheckBox indul = new CheckBox { Text = "Induljon a Windowszal (a tálcán, a háttérben)", AutoSize = true };
         static TextBox Mezo() { return new TextBox { Dock = DockStyle.Fill }; }
         readonly bool rejtve;
@@ -31,7 +31,7 @@ namespace Feliratgyar
         public Ablak(bool rejtve)
         {
             this.rejtve = rejtve;
-            Text = "Feliratgyár 1.0.2"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(720, 460); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
+            Text = "Feliratgyár 1.0.3"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(720, 460); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
             Icon = Ikon(); talca.Icon = Icon; talca.Text = "Feliratgyár"; talca.Visible = true;
             talca.DoubleClick += (s, e) => Mutat();
             var menu = new ContextMenuStrip(); menu.Items.Add("Megnyitás", null, (s, e) => Mutat()); menu.Items.Add("Kilépés", null, (s, e) => { kilep = true; Close(); Application.Exit(); }); talca.ContextMenuStrip = menu;
@@ -49,13 +49,13 @@ namespace Feliratgyar
             r.Controls.Add(Gomb("Kész feliratok", () => { Directory.CreateDirectory(Beallitas.Kesz); System.Diagnostics.Process.Start(Beallitas.Kesz); }), 2, 3);
             f1.Controls.Add(r);
 
-            var q = Racs(8, 3); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); q.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var q = Racs(9, 3); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); q.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); q.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             kulcs.UseSystemPasswordChar = true;
-            Sor(q, 0, "GitHub-kulcs", kulcs, null); Sor(q, 1, "Privát tároló", tarolo, null); Sor(q, 2, "Whisper", whisper, "faster-whisper-xxl.exe|*.exe"); Sor(q, 3, "ffmpeg", ffmpeg, "ffmpeg.exe|*.exe"); Sor(q, 4, "Modell", modell, null);
+            Sor(q, 0, "GitHub-kulcs", kulcs, null); Sor(q, 1, "Privát tároló", tarolo, null); Sor(q, 2, "Whisper", whisper, "faster-whisper-xxl.exe|*.exe"); Sor(q, 3, "ffmpeg", ffmpeg, "ffmpeg.exe|*.exe"); Sor(q, 4, "Modell", modell, null); Sor(q, 5, "Whisper-kapcsolók", extra, null);
             q.RowStyles.Add(new RowStyle(SizeType.AutoSize)); q.RowStyles.Add(new RowStyle(SizeType.AutoSize)); q.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            q.Controls.Add(indul, 1, 5); q.Controls.Add(Gomb("Mentés és kapcsolat ellenőrzése", Ment), 1, 6);
+            q.Controls.Add(indul, 1, 6); q.Controls.Add(Gomb("Mentés és kapcsolat ellenőrzése", Ment), 1, 7);
             f2.Controls.Add(q);
-            kulcs.Text = b.Kulcs; tarolo.Text = b.Tarolo; whisper.Text = b.Whisper; ffmpeg.Text = b.Ffmpeg; modell.Text = b.Modell; indul.Checked = Indul();
+            kulcs.Text = b.Kulcs; tarolo.Text = b.Tarolo; whisper.Text = b.Whisper; ffmpeg.Text = b.Ffmpeg; modell.Text = b.Modell; extra.Text = b.Extra; indul.Checked = Indul();
 
             FormClosing += (s, e) => { if (!kilep && e.CloseReason == CloseReason.UserClosing && (b.KulcsVedett != "" || dolgozik)) { e.Cancel = true; Hide(); talca.ShowBalloonTip(4000, "Feliratgyár", "A háttérben tovább figyelek. Kilépés: jobb gomb a tálcaikonon.", ToolTipIcon.Info); } };
             FormClosed += (s, e) => { motor.Megszakit(); ebreszt.Set(); talca.Visible = false; };
@@ -89,7 +89,7 @@ namespace Feliratgyar
         void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
         void Ment()
         {
-            var u = Beallitas.Betolt(); u.Kulcs = kulcs.Text; u.Tarolo = tarolo.Text.Trim(); u.Whisper = whisper.Text.Trim(); u.Ffmpeg = ffmpeg.Text.Trim(); u.Modell = modell.Text.Trim() == "" ? "medium" : modell.Text.Trim();
+            var u = Beallitas.Betolt(); u.Kulcs = kulcs.Text; u.Tarolo = tarolo.Text.Trim(); u.Whisper = whisper.Text.Trim(); u.Ffmpeg = ffmpeg.Text.Trim(); u.Extra = extra.Text.Trim(); u.Modell = modell.Text.Trim() == "" ? "medium" : modell.Text.Trim();
             if (u.Modell.IndexOfAny(new[] { ' ', '"' }) >= 0) { MessageBox.Show(this, "A modell neve egyetlen szó legyen, például: medium", Text); return; }
             try
             {
