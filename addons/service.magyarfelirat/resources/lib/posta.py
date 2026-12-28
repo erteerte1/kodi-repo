@@ -74,7 +74,7 @@ class Posta(object):
         self.repo = (repo or '').strip().strip('/') or REPO
 
     def _call(self, method, path, data=None):
-        req = urllib.request.Request('%s/repos/%s%s' % (API, self.repo, urllib.parse.quote(path)), method=method,
+        req = urllib.request.Request('%s/repos/%s%s' % (API, self.repo, urllib.parse.quote(path, safe='/?=')), method=method,
                                      data=json.dumps(data).encode('utf-8') if data is not None else None)
         req.add_header('Authorization', 'Bearer ' + self.key)
         req.add_header('Accept', 'application/vnd.github+json')
@@ -139,6 +139,57 @@ class Posta(object):
                 return
             except FileExistsError:
                 time.sleep(1 + attempt)
+
+    def names(self, path):
+        """Egy mappa bejegyzéseinek neve (üres lista, ha nincs ilyen mappa)."""
+        d = self._call('GET', '/contents/' + path)
+        return [x.get('name', '') for x in d] if isinstance(d, list) else []
+
+    def upload_many(self, files, progress=lambda done, total: True, batch=30):
+        """Sok fájl feltöltése kevés kéréssel. A „sajat” feliratot frissíti, a többit csak pótolja.
+        Visszaadja a feltöltött fájlok számát; progress False értékével megszakítható."""
+        self.check()
+        branch = (self._call('GET', '') or {}).get('default_branch') or 'main'
+        done, todo, total, tries = 0, None, 0, 0
+        while todo is None or todo:
+            head = self._call('GET', '/git/ref/heads/' + branch)
+            if not head:
+                raise PostaHiba('a tároló üres: hozz létre benne egy README fájlt')
+            parent = head['object']['sha']
+            tree = self._call('GET', '/git/commits/' + parent)['tree']['sha']
+            if todo is None:
+                have = {x['path']: x['sha'] for x in self._call('GET', '/git/trees/%s?recursive=1' % tree)['tree']}
+                todo = []
+                for p, text in sorted(files.items()):
+                    raw = text.encode('utf-8')
+                    sha = hashlib.sha1(b'blob %d\0' % len(raw) + raw).hexdigest()
+                    if p not in have or (p.startswith('magyar/sajat/') and have[p] != sha):
+                        todo.append(p)
+                total = len(todo)
+                if not todo:
+                    break
+            if not progress(done, total):
+                break
+            part = todo[:batch]
+            try:
+                new = self._call('POST', '/git/trees', {'base_tree': tree, 'tree': [
+                    {'path': p, 'mode': '100644', 'type': 'blob', 'content': files[p]} for p in part]})
+                if not new:
+                    raise PostaHiba('a GitHub-kulccsal nem lehet írni a tárolóba')
+                c = self._call('POST', '/git/commits', {'message': 'Meglévő feliratok (%d)' % len(part),
+                                                        'tree': new['sha'], 'parents': [parent]})
+                self._call('PATCH', '/git/refs/heads/' + branch, {'sha': c['sha'], 'force': False})
+            except FileExistsError:                    # közben más is írt a tárolóba: friss állapotról újra
+                tries += 1
+                if tries > 6:
+                    raise PostaHiba('nem sikerült írni a tárolóba')
+                time.sleep(tries)
+                continue
+            tries = 0
+            todo = todo[len(part):]
+            done += len(part)
+        progress(done, total)
+        return done
 
     # ------------------------------------------------------------ üzenetek
     def request(self, iid, meta):

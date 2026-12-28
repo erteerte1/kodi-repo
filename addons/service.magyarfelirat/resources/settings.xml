@@ -71,6 +71,7 @@
     <setting id="pc_whisper" type="bool" label="32083" default="true"/>
     <setting id="pc_ask" type="bool" label="32085" default="true" visible="eq(-1,true)"/>
     <setting id="share" type="bool" label="32086" default="true"/>
+    <setting id="action3" label="32087" type="action" action="RunScript(service.magyarfelirat,feltoltes)"/>
     <setting id="pc_repo" type="text" label="32084" default="erteerte1/felirat-posta"/>
   </category>
   <category label="32010">

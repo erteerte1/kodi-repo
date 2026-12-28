@@ -960,6 +960,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
         if kind == 'yle':
             notify('Ehhez a Yle-műsorhoz nem találtam svéd vagy finn feliratot', 7000)
+        if shared_by_name(player, token, state, a, info, prop, roots):
+            return True
         if kind == 'raiplay':
             return pc_transcribe(player, token, state, a, it, roots)
         return False
@@ -1002,19 +1004,59 @@ def shared_get(a, src, roots):
         client = posta_client(a, roots, 'share') if path else None
         if not client:
             return None
+        import megosztas
         client.timeout = 8                             # ha a GitHub lassú, inkább fordítunk
         client.check()
+
+        def old(base):
+            return megosztas.find(client, base, [src.get('series')], src.get('season'), src.get('episode'),
+                                  src.get('title'), src['cues'])
+        text = old(megosztas.DIRS[0])                  # a kézzel készített a legjobb
+        if text:
+            return text
         text = client.read(path)
-        if not text:
-            return None
-        if not shared_fits(text, src['cues']):
+        if text and shared_fits(text, src['cues']):
+            log('a közös tárból: %s' % path)
+            return text
+        if text:
             log('a közös tárban lévő fordítás más változathoz készült, nem használom: %s' % path)
-            return None
-        log('a közös tárból: %s' % path)
-        return text
+        return old(megosztas.DIRS[1])
     except Exception as e:
         log('közös tár (olvasás): %s' % e)
         return None
+
+
+def shared_by_name(player, token, state, a, info, prop, roots):
+    """Nincs forrásfelirat (pl. Mediaset): kézzel feltett magyar felirat a közös tárból, sorozat és rész alapján."""
+    try:
+        import forras
+        import megosztas
+        prop = prop or {}
+        names = [prop.get('series')] if prop.get('series') else ([info['show']] if info['show'] else info.get('strong') or [])
+        episode = prop.get('episode') or info['episode']
+        season = prop.get('season') if prop.get('season') is not None else info['season']
+        if not names or not episode:
+            return False
+        client = posta_client(a, roots, 'share')
+        if not client:
+            return False
+        client.timeout = 8
+        client.check()
+        text = None
+        for base in megosztas.DIRS:
+            text = text or megosztas.find(client, base, names, season, episode)
+        if not text:
+            return False
+        dirs = match_series(all_series_dirs(roots), [names[0]], [names[0]]) if roots else []
+        saved = forras.save(text, dirs, roots, names[0], season, int(episode), '', fallback_root())
+        if not saved or state['token'] != token:
+            return bool(saved)
+        apply_subtitle(player, saved, token, state)
+        notify('Magyar felirat a közös tárból: %s' % short_path(saved), 6000)
+        return True
+    except Exception as e:
+        log('közös tár (név szerint): %s' % e)
+        return False
 
 
 def shared_put(a, src, roots, text):

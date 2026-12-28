@@ -326,3 +326,7 @@ msgstr "Kérdezzen rá, ha nincs kész felirat (kikapcsolva: csak a már készek
 msgctxt "#32086"
 msgid "Share translations between my boxes"
 msgstr "Közös tár: a lefordított feliratokat a többi dobozom is megkapja"
+
+msgctxt "#32087"
+msgid "Upload existing Hungarian subtitles to the shared store"
+msgstr "Meglévő magyar feliratok feltöltése a közös tárba"

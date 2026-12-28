@@ -326,3 +326,7 @@ msgstr ""
 msgctxt "#32086"
 msgid "Share translations between my boxes"
 msgstr ""
+
+msgctxt "#32087"
+msgid "Upload existing Hungarian subtitles to the shared store"
+msgstr ""

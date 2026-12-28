@@ -69,6 +69,49 @@ def manage():
     xbmcgui.Dialog().notification('Magyar felirat', '%d gépi fordítás törölve' % n)
 
 
+def upload():
+    """A pendrive-on lévő magyar feliratok feltöltése a közös tárba (dobozonként elég egyszer)."""
+    import megosztas
+    import posta
+    a = xbmcaddon.Addon()
+    dlg = xbmcgui.Dialog()
+    roots = felirat.sub_roots(a)
+    if not felirat.sbool(a, 'share', True):
+        dlg.ok('Magyar felirat', 'A közös tár ki van kapcsolva a beállításokban.')
+        return
+    client = felirat.posta_client(a, roots, 'share')
+    if not client:
+        dlg.ok('Magyar felirat', 'Nem találom a GitHub-kulcsot (Felirat/%s).' % posta.KEY_FILE)
+        return
+    fb = felirat.fallback_root()
+    if xbmcvfs.exists(fb) and fb not in roots:
+        roots.append(fb)
+    bar = xbmcgui.DialogProgress()
+    bar.create('Magyar felirat', 'Feliratok keresése…')
+    try:
+        files, skipped = megosztas.collect(roots, lambda name: bar.update(0, 'Feliratok olvasása: %s' % name))
+        own = sum(1 for p in files if p.startswith(megosztas.DIRS[0]))
+        felirat.log('feltöltésre: %d saját, %d gépi; kihagyva: %d' % (own, len(files) - own, skipped))
+
+        def progress(done, total):
+            bar.update(int(100 * done / total) if total else 100, 'Feltöltés: %d / %d' % (done, total))
+            return not bar.iscanceled()
+        n = client.upload_many(files, progress) if files else 0
+    except posta.PostaHiba as e:
+        bar.close()
+        dlg.ok('Magyar felirat', 'A feltöltés megszakadt: %s.[CR]Később nyugodtan újraindíthatod, folytatja.' % e)
+        return
+    except Exception as e:
+        bar.close()
+        felirat.log('feltöltési hiba: %r' % e)
+        dlg.ok('Magyar felirat', 'A feltöltés hibával leállt. A részletek a naplóban vannak.')
+        return
+    bar.close()
+    dlg.ok('Magyar felirat', 'Magyar felirat a meghajtókon: %d (saját: %d, gépi: %d).[CR]Most feltöltve: %d. A többi már fent volt.[CR]'
+           'Kihagyva (nem magyar vagy nem olvasható): %d.' % (len(files), own, len(files) - own, n, skipped)
+           if not (n < len(files) and bar.iscanceled()) else 'Megszakítva. Eddig feltöltve: %d.' % n)
+
+
 def show_log():
     import naplo
     text = naplo.read()
@@ -80,5 +123,7 @@ def show_log():
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'naplo':
         show_log()
+    elif len(sys.argv) > 1 and sys.argv[1] == 'feltoltes':
+        upload()
     else:
         manage()
