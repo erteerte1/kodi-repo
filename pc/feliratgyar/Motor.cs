@@ -186,7 +186,7 @@ namespace Feliratgyar
         }
     }
 
-    public class Musor { public string Id, PathId, Cim, Hang, Nyelv = "it"; public double Hossz; public int Sav; public bool Helyi; }
+    public class Musor { public string Id, PathId, Cim, Hang, Nyelv = "it", Nevek = ""; public double Hossz; public int Sav; public bool Helyi; }
 
     public class RaiPlay
     {
@@ -214,7 +214,7 @@ namespace Feliratgyar
             var d = J.Obj(J.Be(Net.Szoveg(alap + p + ".json")));
             var v = J.Obj(J.Ert(d, "video"));
             string cim = J.Szov(J.Obj(J.Ert(d, "program_info")), "name"), nev = J.Szov(d, "name");
-            var m = new Musor { Id = Azonosito(p), PathId = p, Cim = cim == "" || nev.Contains(cim) ? nev : cim + " – " + nev, Hossz = Mp(J.Szov(v, "duration")) };
+            var m = new Musor { Id = Azonosito(p), PathId = p, Cim = cim == "" || nev.Contains(cim) ? nev : cim + " – " + nev, Hossz = Mp(J.Szov(v, "duration")), Nevek = NevLista(d) };
             string cu = J.Szov(v, "content_url");
             if (cu == "") throw new Hiba("Ehhez a műsorhoz nincs lejátszható videó.");
             if (cu.StartsWith("http://") && cu.Contains("rai.it/")) cu = "https" + cu.Substring(4);
@@ -230,6 +230,38 @@ namespace Feliratgyar
             if (Regex.IsMatch(x, @"<license_url>.*?licen[cs]eUrl", RegexOptions.Singleline)) throw new Hiba("Másolásvédett műsor, a hangja nem érhető el.");
             m.Hang = url.Contains(".m3u8") ? HangSav(url) : url;
             return m;
+        }
+        const string NemNev = "|il|lo|la|i|gli|le|un|uno|una|in|nel|nella|nei|con|per|da|dal|dalla|di|del|della|a|al|alla|ai|e|ed|ma|se|su|sul|sulla|tra|fra|dopo|prima|durante|ospite|ospiti|questa|questo|quando|come|chi|che|torna|intervista|regia|conduce|puntata|stagione|episodio|";
+        /// A műsor címe, szereplői és a leírásokban szereplő nevek, vesszővel: a Whisper ezekre figyel, így ritkábban hallja félre őket.
+        public static string NevLista(D d)
+        {
+            var pi = J.Obj(J.Ert(d, "program_info")); var ki = new List<string>();
+            ki.Add(J.Szov(pi, "name"));
+            ki.AddRange(J.Szov(pi, "actors").Split(','));
+            foreach (var t in new[] { J.Szov(d, "episode_title"), J.Szov(d, "description"), J.Szov(pi, "description") }) ki.AddRange(Nevek(t));
+            return Osszefuz(ki);
+        }
+        /// Legalább kéttagú tulajdonnevek egy szövegből (Stefano De Martino, Giovanni di Lorenzo).
+        public static IEnumerable<string> Nevek(string t)
+        {
+            foreach (Match m in Regex.Matches(Regex.Replace(t ?? "", "<[^>]+>", " "), @"(?<![\p{L}'’])\p{Lu}[\p{L}'’]*(?:[ ]+(?:(?:de|di|da|del|della|dello|van|von|el)[ ]+)?\p{Lu}[\p{L}'’]+)+"))
+            {
+                var sz = m.Value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+                while (sz.Count > 0 && NemNev.Contains("|" + sz[0].ToLowerInvariant() + "|")) sz.RemoveAt(0);
+                if (sz.Count >= 2 && sz.Count <= 5 && !sz.All(x => x.ToUpperInvariant() == x)) yield return string.Join(" ", sz);
+            }
+        }
+        public static string Osszefuz(IEnumerable<string> nevek)
+        {
+            var ki = new List<string>(); int h = 0;
+            foreach (var n in nevek)
+            {
+                string x = Regex.Replace(Regex.Replace(n ?? "", @"[""\\\r\n\t%<>|]", " "), " +", " ").Trim(' ', '.', ';', '-');
+                if (x.Length < 3 || x.Length > 40 || ki.Any(y => y.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+                if (h + x.Length > 220) break;                      // a túl hosszú lista már zavarja a felismerést
+                ki.Add(x); h += x.Length + 2;
+            }
+            return string.Join(", ", ki);
         }
         static double Mp(string s) { TimeSpan t; return TimeSpan.TryParse(s, CultureInfo.InvariantCulture, out t) ? t.TotalSeconds : 0; }
 
@@ -379,7 +411,7 @@ namespace Feliratgyar
             }, out v);
             if (savok.Count == 0) throw new Hiba("Ebben a fájlban nincs hang, vagy nem lehet megnyitni.");
             string jel; if (Harom.TryGetValue(nyelv, out jel)) { int i = savok.FindIndex(x => jel.Split('|').Contains(x) || x == nyelv); if (i > 0) { m.Sav = i; Naplo("Több hangsáv van, a(z) " + (i + 1) + ". lesz jó (" + savok[i] + ")."); } }
-            m.Hossz = hossz;
+            m.Hossz = hossz; m.Nevek = RaiPlay.Osszefuz(RaiPlay.Nevek(m.Cim));
             Naplo("Saját fájl: " + m.Cim);
             string ki = Helyben(m, Leir(m));
             Naplo("Kész: " + ki);
@@ -430,10 +462,13 @@ namespace Feliratgyar
                     Elo(string.Format("{0}:{1:00}:{2:00}   {3}", sz(1), sz(2), sz(3), t.Groups[7].Value.Trim()));
                     Halad(Szaz(x, mp)); Allapot("Leírás: " + Szazalek(x, mp, ora.Elapsed.TotalSeconds) + m.Cim);
                 };
-                k = Futtat(B.Whisper, alap + " --beep_off " + B.Extra, hal, out vege);
+                string nevek = m.Nevek != "" && !B.Extra.Contains("--hotwords") && !B.Extra.Contains("--prefix") ? " --hotwords \"" + m.Nevek + "\"" : "";
+                if (nevek != "") Naplo("A Whisper ezekre a nevekre figyel: " + m.Nevek);
+                k = Futtat(B.Whisper, alap + " --beep_off " + B.Extra + nevek, hal, out vege);
+                if (!File.Exists(srt) && k != 0 && nevek != "" && ora.Elapsed.TotalSeconds < 60) { Naplo("A nevek megadása ezzel a Whisperrel nem megy, nélküle próbálom."); nevek = ""; k = Futtat(B.Whisper, alap + " --beep_off " + B.Extra, hal, out vege); }
                 if (!File.Exists(srt) && k == 2) { Naplo("A Whisper nem ismeri az egyik kapcsolót, nélküle próbálom."); k = Futtat(B.Whisper, alap, hal, out vege); }
                 // a Whisper időnként kilépéskor hibakódot ad, bár a felirat hibátlanul elkészült: a fájl dönt
-                string ered = File.Exists(srt) ? Tisztit(File.ReadAllText(srt, Encoding.UTF8)) : "";
+                string ered = File.Exists(srt) ? Tisztit(File.ReadAllText(srt, Encoding.UTF8), nevek == "" ? "" : m.Nevek) : "";
                 if (ered == "") throw new Hiba(File.Exists(srt) ? "A Whisper nem talált beszédet a műsorban." : "A Whisper hibával leállt. " + vege);
                 Naplo(string.Format("Leírva {0:0} perc alatt ({2:0.0}-szoros műsoridő), {1} felirat.", ora.Elapsed.TotalMinutes, Regex.Matches(ered, "-->").Count, ora.Elapsed.TotalSeconds / mp));
                 return ered;
@@ -474,7 +509,8 @@ namespace Feliratgyar
 
         // A Whisper zenénél, csendnél ezeket a sosem elhangzott sorokat szokta kitalálni.
         static readonly Regex Kitalalt = new Regex(@"amara\.org|qtss|sottotitoli (?:creati|e revisione|a cura)|sous-titrage (?:société radio-canada|st)|untertitel (?:im auftrag|von|der)|subtitles by|subtítulos (?:por|realizados)|^\W*(?:sottotitoli|musica)\W*$", RegexOptions.IgnoreCase);
-        public static string Tisztit(string srt)
+        static string Csupasz(string s) { return Regex.Replace(s.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim(); }
+        public static string Tisztit(string srt, string nevek = "")
         {
             var ki = new List<string>(); string elozo = null; int ismet = 0;
             foreach (var blokk in Regex.Split(srt.Replace("\r", "").Trim('\uFEFF', '\n', ' '), @"\n\s*\n"))
@@ -483,6 +519,7 @@ namespace Feliratgyar
                 if (i < 0) continue;
                 string szov = string.Join("\n", s.Skip(i + 1).Select(x => x.Trim()).Where(x => x != ""));
                 if (szov == "" || Kitalalt.IsMatch(szov)) continue;
+                if (nevek != "" && szov.Contains(",") && Csupasz(szov).Contains(" ") && (" " + Csupasz(nevek) + " ").Contains(" " + Csupasz(szov) + " ")) continue;   // csendnél a megadott névsort is „hallhatja”
                 ismet = szov == elozo ? ismet + 1 : 0; elozo = szov;
                 if (ismet >= 3) continue;                           // beragadt, ismételgetett mondat
                 ki.Add(s[i].Trim() + "\n" + szov);

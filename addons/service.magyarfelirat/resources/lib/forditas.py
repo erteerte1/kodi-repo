@@ -193,7 +193,7 @@ PROMPT = (
     'sorszámmal; sorokat ne vonj össze és ne hagyj ki. Összesen {n} elem.\n'
     '{heard}{joined}'
     '- Csak a JSON-tömböt add vissza: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
-    'Sorok:\n{lines}'
+    '{before}Sorok:\n{lines}'
 )
 HEARD = (
     '- A szöveget beszédfelismerő program írta le hang után, ezért félrehallott szavak lehetnek benne '
@@ -207,11 +207,38 @@ JOINED = (
     'ne kezdődjön nagybetűvel (csak ha név), és a félbehagyott elem végére ne tegyél pontot. Egyik elem se maradjon '
     'üres. A válaszban csak "i" és "t" szerepeljen.\n'
 )
+BEFORE = (
+    'Részlet ugyanebből a műsorból ("e": eredeti, "m": a már elkészült magyar). Csak a megértéshez és az egységes '
+    'hangnemhez kell: ugyanúgy tegezz vagy magázz, a neveket és a visszatérő szavakat ugyanígy írd. Ezt NE fordítsd '
+    'újra, és ne add vissza:\n{items}\n\n'
+)
+CONTEXT = 12              # ennyi korábbi kiírást kap előzménynek a fordító
+FIXER = (
+    'Te egy profi magyar filmfelirat-lektor vagy. Egy {src} nyelvű műsor{show} magyar feliratában az alábbi kiírások '
+    'gyanúsak. Mindegyiknél: "e" az eredeti, "m" a mostani magyar, "hiba" a gyanú oka, "elotte" és "utana" a '
+    'szomszédos magyar kiírás.\n'
+    'Szabályok:\n'
+    '- Adj mindegyikre javított, természetes magyar feliratot. Ha a mostani jó, add vissza változatlanul.\n'
+    '- Ha hosszú, tömörítsd a lényeg megtartásával; legfeljebb két sor, soronként kb. 42 karakter (sortörés: \\n).\n'
+    '- A tegezés/magázás egyezzen a szomszédos kiírásokéval; neveket ne fordíts. Ne találj ki semmit.\n'
+    '- Ahol "k": 1 áll, ott a mondat a következő kiírásban folytatódik: a kettő együtt adjon ki egy mondatot.\n'
+    '- Csak a JSON-tömböt add vissza, minden elemhez egyet: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
+    'Kiírások:\n{items}'
+)
 SCHEMA = {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': {
     'i': {'type': 'INTEGER'}, 't': {'type': 'STRING'}}, 'required': ['i', 't']}}
 
 
 RE_OBJ = re.compile(r'\{\s*"i"\s*:\s*(\d+)\s*,\s*"t"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}')
+
+
+def edge(timing, side):
+    """A kiírás kezdete (0) vagy vége (1) másodpercben; None, ha nem olvasható."""
+    g = re.findall(r'(\d+):(\d+):(\d+)[,.](\d+)', timing or '')
+    if len(g) < 2:
+        return None
+    h, m, sec, ms = g[side]
+    return int(h) * 3600 + int(m) * 60 + int(sec) + int(ms) / 1000.0
 
 
 def continuations(cues):
@@ -223,13 +250,6 @@ def continuations(cues):
 
     def head(b):
         return re.sub(r'^(?:</?[a-z][^>]*>|["«„“\s])+', '', b)
-
-    def edge(t, side):
-        g = re.findall(r'(\d+):(\d+):(\d+)[,.](\d+)', t or '')
-        if len(g) < 2:
-            return None
-        h, m, sec, ms = g[side]
-        return int(h) * 3600 + int(m) * 60 + int(sec) + int(ms) / 1000.0
 
     unended = [not re.search(r'[.!?…:;♪\])]$', tail(b)) for _, b in cues]
     # ha a felirat egyáltalán nem használ mondatvégi írásjeleket, csak a kisbetűs folytatásnak hiszünk
@@ -268,7 +288,7 @@ def _sub(cont, idx):
     return [bool(cont[i]) and k + 1 < len(idx) and idx[k + 1] == i + 1 for k, i in enumerate(idx)]
 
 
-def build_prompt(lines, src, show, heard, cont):
+def build_prompt(lines, src, show, heard, cont, before=None):
     items = []
     for k, l in enumerate(lines):
         it = {'i': k + 1, 't': l}
@@ -277,6 +297,7 @@ def build_prompt(lines, src, show, heard, cont):
         items.append(it)
     return PROMPT.format(heard=HEARD if heard else '', joined=JOINED if any('k' in x for x in items) else '',
                          src=src, n=len(lines), lines=json.dumps(items, ensure_ascii=False),
+                         before=BEFORE.format(items=json.dumps(before, ensure_ascii=False)) if before else '',
                          show=(' (a(z) „%s” című sorozatból)' % show) if show else '')
 
 
@@ -346,9 +367,11 @@ def base_config(model_name):
             'maxOutputTokens': 32768, 'thinkingConfig': {'thinkingBudget': 0}}
 
 
-def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard=False, cont=None):
+def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard=False, cont=None,
+                     before=None, prompt=''):
     model_name = pick_model(key, model)
-    prompt = build_prompt(lines, src, show, heard, cont)
+    fixed = bool(prompt)                                # kész kérés (lektorálás): a hiányzó sor marad, ami volt
+    prompt = prompt or build_prompt(lines, src, show, heard, cont, before)
     body = {'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
             'generationConfig': base_config(model_name)}
     hdr = {'x-goog-api-key': key}
@@ -445,6 +468,8 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
     parts = cands[0]['content']['parts']
     text = ''.join(p.get('text', '') for p in parts if not p.get('thought'))
     res, missing = _parse_reply(text, lines, strict=False)
+    if fixed:
+        return res
     if missing and len(missing) <= max(2, len(lines) // 20):
         return res
     if missing and _depth < 4 and len(missing) < len(lines):
@@ -455,7 +480,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
         for part, idx in ((todo[:h], missing[:h]), (todo[h:], missing[h:])):
             if part:
                 fill += gemini_translate(part, key, model, src, show, _depth=_depth + 1, heard=heard,
-                                         cont=_sub(cont, idx))
+                                         cont=_sub(cont, idx), before=before)
         for i, t in zip(missing, fill):
             res[i] = t
         return res
@@ -512,8 +537,9 @@ def _deepseek_ask(prompt, key, timeout=90):
     return ''.join(texts)
 
 
-def deepseek_translate(lines, key, src='olasz', show='', heard=False, _depth=0, cont=None):
-    prompt = build_prompt(lines, src, show, heard, cont)
+def deepseek_translate(lines, key, src='olasz', show='', heard=False, _depth=0, cont=None, before=None, prompt=''):
+    fixed = bool(prompt)                                # kész kérés (lektorálás): a hiányzó sor marad, ami volt
+    prompt = prompt or build_prompt(lines, src, show, heard, cont, before)
     fails = 0
     while True:
         try:
@@ -539,12 +565,14 @@ def deepseek_translate(lines, key, src='olasz', show='', heard=False, _depth=0, 
     if not text.strip():
         raise ValueError('DeepSeek: üres válasz')
     res, missing = _parse_reply(text, lines, strict=False)
+    if fixed:
+        return res
     if missing and len(missing) > max(2, len(lines) // 20):
         if _depth >= 2 or len(missing) == len(lines):
             raise ValueError('DeepSeek: %d sorból %d hiányzik a válaszból' % (len(lines), len(missing)))
         LOG('DeepSeek: %d/%d sor hiányzott, pótolom' % (len(missing), len(lines)))
         fill = deepseek_translate([lines[i] for i in missing], key, src, show, heard, _depth + 1,
-                                  cont=_sub(cont, missing))
+                                  cont=_sub(cont, missing), before=before)
         for i, t in zip(missing, fill):
             res[i] = t
     return res
@@ -709,6 +737,104 @@ def chunks(n, start=0, cont=None):
         i = end
 
 
+FOREIGN = {'it': 'che non sono della perché questo questa anche più cosa sei', 'de': 'nicht und ist ich sie wir aber für auch',
+           'fr': 'est pas vous nous dans pour avec mais cette', 'en': 'the and you that with this what have are',
+           'es': 'que los las para pero como está esto'}
+
+
+def _plain(t):
+    return re.sub(r'[\W_]+', ' ', re.sub(r'<[^>]+>', '', t).lower()).strip()
+
+
+def problems(timings, src_texts, hu_texts, cont, src=''):
+    """Gyanús kiírások: {sorszám: ok}. Az átnyúló mondat kiírásait együtt méri, mert a szavak átkerülhetnek."""
+    bad = {}
+    stop = set(FOREIGN.get(src, '').split())
+    i, n = 0, len(hu_texts)
+    while i < n:
+        j = i
+        while cont[j] and j + 1 < n:
+            j += 1
+        grp = range(i, j + 1)
+        s, h = ' '.join(src_texts[i:j + 1]), ' '.join(hu_texts[i:j + 1])
+        ps, ph = _plain(s), _plain(h)
+        why = ''
+        if stop and len([w for w in ph.split() if w in stop]) >= 2:
+            why = 'idegen szavak maradtak benne'
+        elif len(ps) > 40 and len(ph) < 0.3 * len(ps):
+            why = 'hiányos: sokkal rövidebb az eredetinél'
+        elif len(ph) > 2.2 * len(ps) + 15:
+            why = 'sokkal hosszabb az eredetinél'
+        else:
+            a, b = edge(timings[i], 0), edge(timings[j], 1)
+            if a is not None and b is not None and b > a and len(h) / (b - a) > 24 and len(h) > 1.25 * len(s) + 5:
+                why = 'túl hosszú ahhoz, hogy el lehessen olvasni'
+        if why:
+            for k in grp:
+                bad[k] = why
+        for k in grp:
+            words = re.sub(r'[^\w\s]', ' ', src_texts[k]).split()
+            if len(words) >= 3 and _plain(src_texts[k]) == _plain(hu_texts[k]) and \
+                    sum(w[0].isupper() for w in words) <= 0.6 * len(words):      # a puszta névsor maradhat
+                bad[k] = 'lefordítatlan maradt'
+            if k in bad:
+                continue
+            ls, lh = src_texts[k].split('\n'), hu_texts[k].split('\n')
+            if len(lh) > max(2, len(ls)) or max(len(x) for x in lh) > max(55, 1.2 * max(len(x) for x in ls)):
+                bad[k] = 'túl hosszú sor vagy túl sok sor'
+            elif sum(bool(re.match(r'\s*[-–—]', x)) for x in ls) >= 2 and \
+                    sum(bool(re.match(r'\s*[-–—]', x)) for x in lh) < 2:
+                bad[k] = 'elveszett a két beszélő párbeszédjele („- ”)'
+        i = j + 1
+    return bad
+
+
+def review(cues, out, cont, src, show, ask, log, only=None, limit=40):
+    """A gyanús kiírásokat egyetlen kéréssel újrafordíttatja. Csak azt fogadja el, ami után a gyanú megszűnik.
+    ask(kérés, mostani_szövegek) -> javított szövegek. Visszaadja, hány kiírás javult."""
+    tim, texts = [t for t, _ in cues], [b for _, b in cues]
+    bad = problems(tim, texts, out, cont, src)
+    idx = [i for i in sorted(bad) if only is None or i in only]
+    if not idx:
+        return 0
+    if len(idx) > limit:
+        log('ellenőrzés: %d gyanús kiírás, az első %d-at javíttatom' % (len(idx), limit))
+        end = limit
+        while end < len(idx) and cont[idx[end - 1]]:       # átnyúló mondatot nem vágunk ketté
+            end += 1
+        idx = idx[:end]
+    items = []
+    for k, i in enumerate(idx):
+        it = {'i': k + 1, 'e': texts[i], 'm': out[i], 'hiba': bad[i]}
+        if i:
+            it['elotte'] = out[i - 1]
+        if i + 1 < len(out):
+            it['utana'] = out[i + 1]
+        if cont[i]:
+            it['k'] = 1
+        items.append(it)
+    prompt = FIXER.format(src=SRC_NAMES.get(src, src), show=(' („%s”)' % show) if show else '',
+                          items=json.dumps(items, ensure_ascii=False))
+    new = ask(prompt, [out[i] for i in idx])
+    trial = list(out)
+    for i, t in zip(idx, new):
+        trial[i] = t
+    still = problems(tim, texts, trial, cont, src)
+    fixed, k = 0, 0
+    while k < len(idx):                                    # összetartozó kiírásokat együtt fogadunk el
+        m = k
+        while m + 1 < len(idx) and cont[idx[m]] and idx[m + 1] == idx[m] + 1:
+            m += 1
+        grp = idx[k:m + 1]
+        if not any(i in still for i in grp) and any(trial[i] != out[i] for i in grp):
+            for i in grp:
+                fixed += out[i] != trial[i]
+                out[i] = trial[i]
+        k = m + 1
+    log('ellenőrzés: %d gyanús kiírás, %d javítva' % (len(idx), fixed))
+    return fixed
+
+
 class Incomplete(Exception):
     """Csak részben sikerült: .cues a részben magyar felirat, .engines a használt motorok."""
     def __init__(self, msg, cues, engines):
@@ -736,6 +862,12 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     parts = list(chunks(len(texts), start_at, cont))
     sname = SRC_NAMES.get(src, src)
     reason = ''
+    smart = set()                                     # a Gemini vagy a DeepSeek által fordított kiírások
+
+    def context(a):
+        """Előzmény: a közvetlenül megelőző kiírások; ha nincs előttük semmi, egy már kész részlet."""
+        ids = list(range(max(0, a - CONTEXT), a)) or sorted(smart)[:CONTEXT]
+        return [dict({'e': texts[i]}, **({'m': out[i]} if i in smart else {})) for i in ids]
 
     def next_key(why):
         """A mostani kulcs kerete elfogyott / nem működik: a következőre váltunk, ha van."""
@@ -750,8 +882,8 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
         return 'Gemini' if ki == 0 else 'Gemini (tartalékkulcs)'
 
     for k, (a, b) in enumerate(parts):
-        piece, pc = texts[a:b], cont[a:b]
-        done = None
+        piece, pc, before = texts[a:b], cont[a:b], context(a)
+        done, by_ai = None, False
         if google_first and google_ok:                # pl. letöltött feliratnál: a Gemini-keret kímélése
             try:
                 done = google_translate(piece, src, tries=1, cont=pc)     # ha tilt, rögtön Geminire váltunk
@@ -762,7 +894,8 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
         while done is None and gemini_ok:
             cur = keys[ki]
             try:
-                done = gemini_translate(piece, cur, model, sname, show, heard=heard, cont=pc)
+                done = gemini_translate(piece, cur, model, sname, show, heard=heard, cont=pc, before=before)
+                by_ai = True
                 engines.add(engine_name())
                 break
             except QuotaError as e:
@@ -784,8 +917,11 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                     halves = []                         # csak akkor lesz belőle „done”, ha mindkét fele sikerült
                     for x, y in ((0, h), (h, len(piece))):
                         if y > x:
-                            halves += gemini_translate(piece[x:y], cur, model, sname, show, heard=heard, cont=pc[x:y])
-                    done = halves
+                            near = before if not halves else \
+                                [{'e': e, 'm': m} for e, m in list(zip(piece[:x], halves))[-CONTEXT:]]
+                            halves += gemini_translate(piece[x:y], cur, model, sname, show, heard=heard,
+                                                       cont=pc[x:y], before=near)
+                    done, by_ai = halves, True
                     engines.add(engine_name())
                     break
                 except (QuotaError, KeyError_) as e2:
@@ -799,7 +935,8 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                     break
         if done is None and ds_ok:
             try:
-                done = deepseek_translate(piece, deepseek, sname, show, heard=heard, cont=pc)
+                done = deepseek_translate(piece, deepseek, sname, show, heard=heard, cont=pc, before=before)
+                by_ai = True
                 engines.add('DeepSeek')
             except (QuotaError, KeyError_) as e:
                 log('DeepSeek: %s' % e)
@@ -824,10 +961,22 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                 raise RuntimeError(reason or 'Nincs működő fordító')
             raise Incomplete(reason or 'Nincs működő fordító', partial, engines)
         out[a:b] = done
+        if by_ai:
+            smart.update(range(a, b))
         if progress:
             progress(k + 1, len(parts), [(cues[i][0], out[i]) for i in range(len(cues))])
         if k + 1 < len(parts) and any(e.startswith('Gemini') for e in engines) and gemini_ok:
             time.sleep(4)                               # ne fussunk bele a percenkénti keretbe
+    if smart and (gemini_ok or ds_ok):
+        def ask(prompt, now):
+            if gemini_ok:
+                time.sleep(4)
+                return gemini_translate(now, keys[ki], model, sname, prompt=prompt)
+            return deepseek_translate(now, deepseek, sname, prompt=prompt)
+        try:
+            review(cues, out, cont, src, show, ask, log, only=smart)
+        except Exception as e:                          # az ellenőrzés sosem ronthatja el a kész fordítást
+            log('az ellenőrzés kimaradt: %s' % str(e)[:120])
     if DS_USED['out']:
         log('DeepSeek-fogyasztás: %d be + %d ki token, becsült ár %.3f USD' % (DS_USED['in'], DS_USED['out'], DS_USED['usd']))
     return [(cues[i][0], out[i]) for i in range(len(cues))], engines
