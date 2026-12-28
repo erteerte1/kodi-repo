@@ -325,9 +325,10 @@ namespace Feliratgyar
                 cim = m.Cim; Naplo("Kérés érkezett: " + cim);
                 Jelez(g, id, "dolgozik", "");
                 string srt = Leir(m);
+                try { Naplo("Az olasz felirat másolata: " + Helyben(m, srt)); } catch (Exception x) { Naplo("A helyi másolat nem sikerült: " + x.Message); }
                 g.Ir("kesz/" + id + ".srt", srt, "Leirat: " + (cim.Length > 60 ? cim.Substring(0, 60) : cim));
                 g.Torol("keresek/" + id + ".json"); g.Torol("allapot/" + id + ".json");
-                Naplo("Kész, feltöltve: " + cim);
+                Naplo("Feltöltve, a doboz pár percen belül letölti és lefordítja: " + cim);
                 return true;
             }
             catch (Leallitva) { return false; }
@@ -353,11 +354,17 @@ namespace Feliratgyar
             var m = new RaiPlay(B).Megold(link);
             Naplo("Próba: " + m.Cim);
             string srt = Leir(m);
+            string ut = Helyben(m, srt);
+            Naplo("Kész: " + ut);
+            return ut;
+        }
+        /// Másolat a Dokumentumok\Feliratgyar mappába (a Kész feliratok gomb ezt nyitja).
+        static string Helyben(Musor m, string srt)
+        {
             Directory.CreateDirectory(Beallitas.Kesz);
             string nev = Regex.Replace(m.Cim, "[\\\\/:*?\"<>|]", "."); if (nev.Length > 100) nev = nev.Substring(0, 100);
             string ut = Path.Combine(Beallitas.Kesz, nev.Trim(' ', '.') + ".it.srt");
             File.WriteAllText(ut, srt, new UTF8Encoding(true));
-            Naplo("Kész: " + ut);
             return ut;
         }
 
