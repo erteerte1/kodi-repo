@@ -198,9 +198,14 @@ class Posta(object):
         self.write('keresek/%s.json' % iid, json.dumps(meta, ensure_ascii=False, indent=1),
                    'Kérés: %s' % (meta.get('title') or iid)[:60], overwrite=False)
 
-    def fetch(self, iid):
-        """('hu', szöveg) | ('src', szöveg) | ('status', dict) | (None, None)"""
+    def fetch(self, iid, own=False):
+        """('hu', szöveg) | ('src', szöveg) | ('status', dict) | (None, None)
+        own: a doboz maga akarja lefordítani, ezért a leirat előbbre való a más által készített magyarnál."""
         self.check()
+        if own:
+            t = self.read('kesz/%s.srt' % iid)
+            if t:
+                return 'src', t
         t = self.read('kesz/%s.hu.srt' % iid)
         if t:
             return 'hu', t

@@ -330,3 +330,7 @@ msgstr "Közös tár: a lefordított feliratokat a többi dobozom is megkapja"
 msgctxt "#32087"
 msgid "Upload existing Hungarian subtitles to the shared store"
 msgstr "Meglévő magyar feliratok feltöltése a közös tárba"
+
+msgctxt "#32088"
+msgid "Csak DeepSeek (kipróbáláshoz)"
+msgstr "Csak DeepSeek (kipróbáláshoz)"

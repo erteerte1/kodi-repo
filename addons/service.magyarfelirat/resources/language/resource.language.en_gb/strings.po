@@ -330,3 +330,7 @@ msgstr ""
 msgctxt "#32087"
 msgid "Upload existing Hungarian subtitles to the shared store"
 msgstr ""
+
+msgctxt "#32088"
+msgid "Csak DeepSeek (kipróbáláshoz)"
+msgstr ""

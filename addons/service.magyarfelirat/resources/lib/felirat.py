@@ -829,7 +829,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if forditas.looks_hungarian(cues):
             log('a forrásfelirat már magyar, nem fordítom')
             return None
-        shared = shared_get(a, src, roots)
+        only_ds = a.getSetting('engine') == '3'             # „Csak DeepSeek”: kipróbáláshoz, a közös tárat kihagyva
+        shared = None if only_ds else shared_get(a, src, roots)
         if shared:
             saved = forras.save(shared, series_dirs, roots, series_name, src.get('season'),
                                 src.get('episode'), src.get('title', ''), fallback_root())
@@ -841,11 +842,15 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                     notify('Magyar felirat a közös tárból: %s' % short_path(saved), 6000)
                 return saved
         key = gemini_keys(a, roots)
-        use_google = a.getSetting('engine') != '2'          # 0: Gemini+DeepSeek+Google, 1: csak Google, 2: csak Gemini
-        if a.getSetting('engine') == '1':
+        use_google = a.getSetting('engine') not in ('2', '3')          # 0: Gemini+DeepSeek+Google, 1: csak Google, 2: csak Gemini, 3: csak DeepSeek
+        if a.getSetting('engine') in ('1', '3'):
             key = []
         ds_key = deepseek_key(roots) if a.getSetting('engine') not in ('1', '2') else ''
-        if not key and a.getSetting('engine') != '1':
+        if only_ds and not ds_key:
+            log('nincs DeepSeek-kulcs; keresett helyek: %r' % roots)
+            notify('Nem találom a DeepSeek-kulcsot (Felirat/deepseek_kulcs.txt)', 8000)
+            return None
+        if not key and a.getSetting('engine') not in ('1', '3'):
             log('nincs Gemini-kulcs; keresett helyek: %r' % roots)
             notify('Nem találom a Gemini-kulcsot (Felirat/%s)' % KEY_FILE, 8000)
             if not use_google:
@@ -889,7 +894,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                             src.get('episode'), src.get('title', ''), fallback_root())
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
         # szükségből (elfogyott keret miatt) Google-lel készült fordítást nem osztunk meg: a többi doboz készíthet jobbat
-        if google_first(a, src) or not any(e.startswith('Google') for e in engines):
+        if not only_ds and (google_first(a, src) or not any(e.startswith('Google') for e in engines)):
             shared_put(a, src, roots, text)
         token = holder['token']                   # ha közben újraindult a rész, az új lejátszás kapja
         if player is not None and (state['token'] != token or not player.isPlayingVideo()):
@@ -1181,7 +1186,7 @@ def pc_transcribe(player, token, state, a, it, roots):
     NOW.update(id=iid, token=token)
     waiting = iid in posta.pending()
     try:
-        what, data = client.fetch(iid)
+        what, data = client.fetch(iid, own=a.getSetting('engine') == '3')
         if what in ('hu', 'src'):                     # egy másik doboz már kérte: rögtön használható
             posta.remember(iid, meta)
             pc_ready(a, client, iid, meta, what, data, player, state)
@@ -1250,6 +1255,8 @@ def pc_ready(a, client, iid, meta, what, text, player, state):
         posta.forget(iid)
         if playing is None:
             notify('Elkészült a magyar felirat: %s' % (meta['title'] or meta['series']), 8000)
+    if a.getSetting('engine') == '3':                 # próbafordítást nem osztunk meg
+        return
     try:
         f = xbmcvfs.File(saved)
         hu = forditas.decode(bytes(f.readBytes()))
@@ -1273,7 +1280,7 @@ def pc_poll(player):
         if meta.get('retry', 0) > time.time():
             continue
         try:
-            what, data = client.fetch(iid)
+            what, data = client.fetch(iid, own=a.getSetting('engine') == '3')
         except posta.PostaHiba as e:
             posta_error(e)
             return
