@@ -210,6 +210,8 @@ NET_ERRORS = (urllib.error.URLError, httpclient.HTTPException, ConnectionError, 
 _MODEL_CACHE = {}
 _BAD_MODELS = {}                 # (kulcs, modell) -> eddig ne próbáljuk (a napi keret reggel 9-kor újraindul)
 ALLOW_LITE = True                # a szolgáltatás beállítja
+THINK = True                     # kevés gondolkodás a Gemininek (a szolgáltatás beállítja)
+SPELL = True                     # nem létező magyar szavak keresése a kész fordításban (a szolgáltatás beállítja)
 LOG = lambda m: None          # a szolgáltatás beállítja
 
 
@@ -278,6 +280,8 @@ PROMPT = (
     '- A sortöréseket (\\n) és a párbeszédjelet ("- ") tartsd meg.\n'
     '- Minden bemeneti elemhez pontosan egy kimeneti elem tartozzon, ugyanazzal az "i" '
     'sorszámmal; sorokat ne vonj össze és ne hagyj ki. Összesen {n} elem.\n'
+    '- Csak létező, helyesen írt magyar szót használj; ne alkoss új szót, és ne magyaríts betű szerint idegen szót. '
+    'Ha egy rész értelmetlen vagy nem ismered a szót, a helyzetből következő egyszerű, természetes mondatot írj.\n'
     '{heard}{joined}{glossary}'
     '- Csak a JSON-tömböt add vissza: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
     '{before}Sorok:\n{lines}'
@@ -331,6 +335,8 @@ FIXER = (
     '- Ha hosszú, tömörítsd a lényeg megtartásával; legfeljebb két sor, soronként kb. 42 karakter (sortörés: \\n).\n'
     '- A tegezés/magázás egyezzen a szomszédos kiírásokéval; neveket ne fordíts. Ne találj ki semmit.\n'
     '- Kerüld a csúnya szavakat; szólásnál, imánál, idézetnél az ismert magyar változat a jó.\n'
+    '- Ha a hiba nem létező szó, írj helyette az eredeti értelmének megfelelő, létező magyar szót; ha az eredeti is '
+    'értelmetlen, a helyzethez illő egyszerű mondatot. Ha a szó név, hagyd meg.\n'
     '- Ahol "k": 1 áll, ott a mondat a következő kiírásban folytatódik: a kettő együtt adjon ki egy mondatot.\n'
     '{heard}{glossary}'
     '- Csak a JSON-tömböt add vissza, minden elemhez egyet: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
@@ -468,14 +474,31 @@ def _parse_reply(text, lines, strict=True):
     return res, missing
 
 
-_MODEL_CFG = {}                  # modell -> az a beállításkészlet, amelyet elfogad
+_MODEL_CFG = {}                  # (modell, gondolkodás) -> az a beállításkészlet, amelyet elfogad
+
+
+def thinking_steps(model_name):
+    """A gondolkodás beállításai, a legjobbtól: ha a modell az egyiket nem ismeri, a következő jön."""
+    if not THINK:
+        return [{'thinkingBudget': 0}, {'thinkingLevel': 'minimal'}, {'thinkingLevel': 'low'}]
+    # az includeThoughts miatt gondolkodás közben is jönnek bájtok, így a VPN nem bontja a kapcsolatot
+    level = [{'thinkingLevel': 'low', 'includeThoughts': True}, {'thinkingLevel': 'low'}]
+    budget = [{'thinkingBudget': 1024, 'includeThoughts': True}]
+    ver = re.search(r'gemini-(\d+)', model_name.lower())
+    return budget + level if ver and int(ver.group(1)) < 3 else level + budget
+
+
+def next_thinking(model_name, now):
+    steps = thinking_steps(model_name)
+    k = steps.index(now) + 1 if now in steps else len(steps)
+    return steps[k] if k < len(steps) else None
 
 
 def base_config(model_name):
-    if model_name in _MODEL_CFG:
-        return dict(_MODEL_CFG[model_name])
+    if (model_name, THINK) in _MODEL_CFG:
+        return dict(_MODEL_CFG[(model_name, THINK)])
     return {'temperature': 0.3, 'responseMimeType': 'application/json', 'responseSchema': SCHEMA,
-            'maxOutputTokens': 32768, 'thinkingConfig': {'thinkingBudget': 0}}
+            'maxOutputTokens': 32768, 'thinkingConfig': thinking_steps(model_name)[0]}
 
 
 def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard=False, cont=None,
@@ -501,12 +524,12 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
             low = msg.lower().replace('_', '').replace(' ', '')
             gc = body['generationConfig']
             if e.code == 400 and 'thinking' in msg.lower() and 'thinkingConfig' in gc:
-                if 'thinkingBudget' in gc['thinkingConfig']:
-                    gc['thinkingConfig'] = {'thinkingLevel': 'minimal'}  # újabb modellek
-                elif gc['thinkingConfig'].get('thinkingLevel') == 'minimal':
-                    gc['thinkingConfig'] = {'thinkingLevel': 'low'}
+                tc = next_thinking(model_name, gc['thinkingConfig'])
+                if tc:
+                    gc['thinkingConfig'] = tc
                 else:
                     del gc['thinkingConfig']                         # a modell nem ismeri
+                _MODEL_CFG[(model_name, THINK)] = dict(gc)
                 continue
             if e.code == 400 and 'schema' in msg.lower() and 'responseSchema' in gc:
                 del gc['responseSchema']
@@ -518,20 +541,16 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
                 raise RuntimeError('a Gemini a mostani (VPN-) országból nem érhető el')
             if e.code == 400 and 'api key' not in msg.lower():
                 # „Request contains an invalid argument”: egy opcionális beállítást nem ismer a modell
-                tc = gc.get('thinkingConfig')
-                if tc is not None and 'thinkingBudget' in tc:
-                    gc['thinkingConfig'] = {'thinkingLevel': 'minimal'}
-                    _MODEL_CFG[model_name] = dict(gc)
-                    continue
-                if tc is not None and tc.get('thinkingLevel') == 'minimal':
-                    gc['thinkingConfig'] = {'thinkingLevel': 'low'}
-                    _MODEL_CFG[model_name] = dict(gc)
+                tc = next_thinking(model_name, gc['thinkingConfig']) if 'thinkingConfig' in gc else None
+                if tc:
+                    gc['thinkingConfig'] = tc
+                    _MODEL_CFG[(model_name, THINK)] = dict(gc)
                     continue
                 for opt in ('thinkingConfig', 'responseSchema', 'maxOutputTokens', 'responseMimeType'):
                     if opt in gc:
                         LOG('Gemini 400 (%s): %s nélkül próbálom' % (model_name, opt))
                         del gc[opt]
-                        _MODEL_CFG[model_name] = dict(gc)
+                        _MODEL_CFG[(model_name, THINK)] = dict(gc)
                         break
                 else:
                     if not model:                                    # másik modellt próbálunk
@@ -571,6 +590,9 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
                 raise RuntimeError('a Gemini-kapcsolat megszakadt (%s)' % (str(e)[:50] or type(e).__name__))
             time.sleep(4 * net_fail)
             continue
+    tc = body['generationConfig'].get('thinkingConfig') or {}
+    LOG('Gemini: %s, gondolkodás: %s' % (model_name, tc.get('thinkingLevel') or
+                                         (tc['thinkingBudget'] or 'nincs' if 'thinkingBudget' in tc else 'alapértelmezett')))
     cands = data.get('candidates') or []
     if not cands or not (cands[0].get('content') or {}).get('parts'):
         why = (cands[0].get('finishReason') if cands else '') or \
@@ -900,11 +922,18 @@ def problems(timings, src_texts, hu_texts, cont, src=''):
     return bad
 
 
-def review(cues, out, cont, src, show, ask, log, only=None, limit=40, heard=False):
+def review(cues, out, cont, src, show, ask, log, only=None, limit=40, heard=False, spell=None):
     """A gyanús kiírásokat egyetlen kéréssel újrafordíttatja. Csak azt fogadja el, ami után a gyanú megszűnik.
     ask(kérés, mostani_szövegek) -> javított szövegek. Visszaadja, hány kiírás javult."""
     tim, texts = [t for t, _ in cues], [b for _, b in cues]
     bad = problems(tim, texts, out, cont, src)
+    if spell:
+        words = spell.scan(out, only)
+        for i, ws in words.items():
+            why = 'nem létező szó: ' + ', '.join('„%s”' % w for w in ws)
+            bad[i] = bad[i] + '; ' + why if i in bad else why
+        if words:
+            log('ismeretlen szavak: %s' % ', '.join(sorted(set(w for ws in words.values() for w in ws)))[:400])
     idx = [i for i in sorted(bad) if only is None or i in only]
     if not idx:
         return 0
@@ -931,6 +960,10 @@ def review(cues, out, cont, src, show, ask, log, only=None, limit=40, heard=Fals
     for i, t in zip(idx, new):
         trial[i] = t
     still = problems(tim, texts, trial, cont, src)
+    if spell:
+        for i in idx:                                      # a javításban se legyen nem létező szó
+            if trial[i] != out[i] and spell.line(trial[i]):
+                still[i] = 'nem létező szó'
     fixed, k = 0, 0
     while k < len(idx):                                    # összetartozó kiírásokat együtt fogadunk el
         m = k
@@ -1097,8 +1130,15 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                 time.sleep(4)
                 return gemini_translate(now, keys[ki], model, sname, prompt=prompt)
             return deepseek_translate(now, deepseek, sname, prompt=prompt)
+        spell = None
+        if SPELL:
+            try:
+                import helyesiras
+                spell = helyesiras.Checker(texts, '%s %s %s' % (glossary or '', _CTX.about, show))
+            except Exception as e:
+                log('a szótáras ellenőrzés kimarad: %r' % e)
         try:
-            review(cues, out, cont, src, show, ask, log, only=smart, heard=heard)
+            review(cues, out, cont, src, show, ask, log, only=smart, heard=heard, spell=spell)
         except Exception as e:                          # az ellenőrzés sosem ronthatja el a kész fordítást
             log('az ellenőrzés kimaradt: %s' % str(e)[:120])
     if DS_USED['out']:

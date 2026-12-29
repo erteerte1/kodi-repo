@@ -900,6 +900,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             except Exception:
                 start_at = 0
         forditas.ALLOW_LITE = sbool(a, 'allow_lite', True)
+        forditas.THINK = sbool(a, 'think', True)
+        forditas.SPELL = sbool(a, 'spell', True)
         start = first_engine(a, src)
         if again and start == 'google' and a.getSetting('engine') != '1':
             start = 'gemini'

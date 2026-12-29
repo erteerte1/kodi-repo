@@ -65,6 +65,8 @@
     <setting id="gemini_key" type="text" label="32031" default="" option="hidden"/>
     <setting id="allow_lite" type="bool" label="32036" default="true"/>
     <setting type="lsep" label="32092"/>
+    <setting id="think" type="bool" label="32099" default="true"/>
+    <setting id="spell" type="bool" label="32100" default="true"/>
     <setting id="glossary" type="bool" label="32093" default="true"/>
     <setting id="clean_sdh" type="bool" label="32094" default="true"/>
     <setting id="polish" type="bool" label="32095" default="true"/>

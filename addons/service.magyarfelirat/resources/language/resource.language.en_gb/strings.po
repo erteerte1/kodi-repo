@@ -374,3 +374,11 @@ msgstr ""
 msgctxt "#32098"
 msgid "Lektori kör a DeepSeekkel (részenként kb. 1-2 cent)"
 msgstr ""
+
+msgctxt "#32099"
+msgid "A Gemini gondolkodjon egy kicsit (jobb, de lassabb)"
+msgstr ""
+
+msgctxt "#32100"
+msgid "Nem létező szavak keresése és javíttatása"
+msgstr ""
