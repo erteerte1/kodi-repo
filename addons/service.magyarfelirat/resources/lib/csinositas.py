@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """A felirat rendbetétele a doboz saját erejéből, fordítókeret nélkül:
   clean()   – a hallássérülteknek szánt zajleírások kivétele a forrásból, még fordítás előtt
+  speakers()/colorize() – a beszélők színe: a fordító színek nélkül kapja a szöveget, a végén tesszük vissza
   polish()  – magyar írásjelek, értelmes sortörés és elég olvasási idő a kész fordításban
 Kodi nélkül is futtatható."""
 import re
@@ -151,3 +152,44 @@ def stretch(cues):
 
 def polish(cues):
     return stretch([(t, wrap(typography(b)) or b) for t, b in cues])
+
+
+# ---------------------------------------------------------------- beszélők színe
+def speakers(cues, colors):
+    """Ahol egy kiíráson belül a szín jelzi, hogy ketten beszélnek, ott párbeszédjelet tesz: ezt a fordító is érti,
+    és színek nélkül is látszik, hol vált a beszélő."""
+    out = []
+    for t, b in cues:
+        runs = colors.get(t.split(' ')[0]) or []
+        if 2 <= len(runs) <= 3 and not any(DASH.match(l) for l in b.split('\n')) and \
+                all(re.search(r'\w', TAG.sub('', x)) for _, x in runs) and '\n' in b:
+            b = '\n'.join('- ' + re.sub(r'\s+', ' ', x).strip() for _, x in runs)
+        out.append((t, b))
+    return out
+
+
+def plain(text):
+    return re.sub(r'(?i)</?font[^>]*>', '', text)
+
+
+def colorize(cues, colors):
+    """A forrás színei a magyar szövegen. Ha a beszélők nem azonosíthatók egyértelműen, a kiírás fehér marad."""
+    def paint(c, line):
+        return '<font color="%s">%s</font>' % (c, line) if c else line
+    out = []
+    for t, b in cues:
+        runs = colors.get(t.split(' ')[0]) or []
+        kinds = {c for c, _ in runs}
+        lines = b.split('\n')
+        if len(kinds) == 1 and None not in kinds:
+            c = kinds.pop()
+            b = '\n'.join(paint(c, l) for l in lines)
+        elif len(kinds) > 1:
+            part, ids = -1, []
+            for l in lines:
+                part += bool(DASH.match(l))
+                ids.append(part)
+            if ids and ids[0] == 0 and part + 1 == len(runs):
+                b = '\n'.join(paint(runs[k][0], DASH.sub(r'\1', l)) for k, l in zip(ids, lines))
+        out.append((t, b))
+    return out

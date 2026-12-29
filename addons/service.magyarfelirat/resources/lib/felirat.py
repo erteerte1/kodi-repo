@@ -820,9 +820,12 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if forditas.looks_hungarian(cues):
             log('a forrásfelirat már magyar, nem fordítom')
             return None
+        import csinositas
         raw = cues
+        colors = getattr(cues, 'colors', None) or {}
+        with_color = bool(colors) and sbool(a, 'colors', False)
+        cues = csinositas.speakers(cues, colors)
         if sbool(a, 'clean_sdh', True):
-            import csinositas
             cues = csinositas.clean(cues)
             if len(cues) != len(raw):
                 log('zajleírások kivéve: %d kiírás' % (len(raw) - len(cues)))
@@ -830,6 +833,9 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         only_ds = a.getSetting('engine') == '3'             # „Csak DeepSeek”: más gép fordítását nem veszi át
         shared = None if only_ds else shared_get(a, src, roots)
         if shared:
+            shared = csinositas.plain(shared)           # a színezés dobozonként külön beállítás
+            if with_color:
+                shared = forditas.build_srt(csinositas.colorize(forditas.parse_subs(shared), colors))
             saved = forras.save(shared, series_dirs, roots, series_name, src.get('season'),
                                 src.get('episode'), src.get('title', ''), fallback_root())
             if saved:
@@ -868,7 +874,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 live['n'] += 1
                 p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_%d.srt' % live['n'])
                 with open(p, 'w', encoding='utf-8') as f:
-                    f.write(forditas.build_srt(partial))
+                    f.write(forditas.build_srt(csinositas.colorize(partial, colors) if with_color else partial))
                 holder['partial'] = p
                 _apply_async(player, p, tok, state)
 
@@ -904,10 +910,10 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             heard=bool(src.get('heard')), deepseek=ds_key)
         final_cues = hu
         if sbool(a, 'polish', True):
-            import csinositas
             final_cues = csinositas.polish(hu)
-        text = forditas.build_srt(final_cues)
-        saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
+        text = forditas.build_srt(final_cues)           # ez megy a közös tárba: színek nélkül
+        own = forditas.build_srt(csinositas.colorize(final_cues, colors)) if with_color else text
+        saved = forras.save(own, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
         # szükségből (elfogyott keret miatt) Google-lel készült fordítást nem osztunk meg: a többi doboz készíthet jobbat
@@ -922,7 +928,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             if not final:
                 final = xbmcvfs.translatePath(WORK_DIR + 'kesz.srt')
                 with open(final, 'w', encoding='utf-8') as f:
-                    f.write(text)
+                    f.write(own)
             _apply_async(player, final, token, state)
         if use_glossary and saved:
             if glossary is not None:

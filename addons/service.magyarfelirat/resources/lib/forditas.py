@@ -37,10 +37,87 @@ def _ts(h, m, s, ms):
     return '%02d:%02d:%02d,%s' % (h, int(m), int(s), ms)
 
 
+COLOURS = {'yellow': '#ffff00', 'cyan': '#00ffff', 'aqua': '#00ffff', 'lime': '#00ff00', 'green': '#00ff00',
+           'magenta': '#ff00ff', 'fuchsia': '#ff00ff', 'red': '#ff5555', 'blue': '#6699ff'}
+
+
+class Cues(list):
+    """Kiíráslista, amely a beszélők színét is megőrzi: colors = {kezdés: [(szín vagy None, szöveg), ...]}."""
+    def __init__(self, items=(), colors=None):
+        list.__init__(self, items)
+        self.colors = colors or {}
+
+
+def _colour(value):
+    """Színnév, #rrggbb vagy rgb() -> '#rrggbb'; a fehér és a fekete None (az az alapszín, illetve olvashatatlan)."""
+    v = (value or '').strip().strip('"\'').lower()
+    m = re.match(r'rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)', v)
+    if m:
+        v = '#%02x%02x%02x' % tuple(min(255, int(x)) for x in m.groups())
+    if re.match(r'^#[0-9a-f]{3}$', v):
+        v = '#' + ''.join(c * 2 for c in v[1:])
+    m = re.match(r'^#([0-9a-f]{6})(?:[0-9a-f]{2})?$', v)
+    if not m:
+        return COLOURS.get(v)
+    r, g, b = (int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
+    if max(r, g, b) < 96 or min(r, g, b) > 215:
+        return None
+    if (r, g, b) in ((255, 0, 0), (0, 0, 255)):             # tiszta piros és kék: sötét háttéren alig olvasható
+        return COLOURS['red' if r else 'blue']
+    return '#' + m.group(1)
+
+
+def _class_colour(classes, styles):
+    for c in classes.lower().split('.'):
+        if not c or c.startswith(('bg', 'back')):
+            continue
+        if c in styles:
+            return styles[c]
+        n = re.sub(r'^(?:text|colou?r|fg)[_-]?', '', c)
+        got = COLOURS.get(n) or (_colour('#' + n) if re.match(r'^[0-9a-f]{6}$', n) else None)
+        if got:
+            return got
+    return None
+
+
+def _runs(body, styles):
+    """[(szín, szöveg), ...] – az egymás utáni azonos színű részek összevonva."""
+    out, stack = [], [None]
+    for part in re.split(r'(<[^>]+>)', body):
+        m = re.match(r'<(/?)(font|c)((?:[\s.][^>]*)?)>$', part, re.I)
+        if m:
+            if m.group(1):
+                if len(stack) > 1:
+                    stack.pop()
+            elif m.group(2).lower() == 'font':
+                c = re.search(r'color\s*=\s*["\']?([^"\'\s>]+)', m.group(3), re.I)
+                stack.append(_colour(c.group(1)) if c else stack[-1])
+            else:
+                stack.append(_class_colour(m.group(3).split(' ')[0], styles) or stack[-1])
+            continue
+        if re.match(r'<[^>]+>$', part):
+            part = part if re.match(r'</?[ibu]>$', part, re.I) else ''
+        if not part:
+            continue
+        if out and (out[-1][0] == stack[-1] or not re.sub(r'<[^>]+>', '', part).strip()):
+            out[-1] = (out[-1][0], out[-1][1] + part)
+        else:
+            out.append((stack[-1], part))
+    if len(out) > 1 and not re.sub(r'<[^>]+>', '', out[0][1]).strip():
+        out[1] = (out[1][0], out[0][1] + out[1][1])
+        out.pop(0)
+    return [(c, t.strip()) for c, t in out if t.strip()]
+
+
 def parse_subs(text):
     """SRT vagy WebVTT szöveg -> [(időzítés 'hh:mm:ss,mmm --> ...', szöveg), ...]."""
     text = text.replace('\r\n', '\n').replace('\r', '\n').lstrip('﻿')
-    cues = []
+    cues, colors = Cues(), {}
+    styles = {}
+    for m in re.finditer(r'::cue\(\s*(?:c)?\.([\w-]+)\s*\)\s*\{([^}]*)\}', text):   # WebVTT-stíluslap
+        c = re.search(r'(?<![\w-])color\s*:\s*([^;}]+)', m.group(2))
+        if c:
+            styles[m.group(1).lower()] = _colour(c.group(1))
     for block in re.split(r'\n\s*\n', text):
         lines = [l for l in block.split('\n')]
         for i, l in enumerate(lines):
@@ -49,11 +126,16 @@ def parse_subs(text):
                 g = m.groups()
                 timing = '%s --> %s' % (_ts(*g[0:4]), _ts(*g[4:8]))
                 body = '\n'.join(x.rstrip() for x in lines[i + 1:] if x.strip())
+                if re.search(r'<(?:font|c[.])', body, re.I):
+                    runs = _runs(re.sub(r'\{\\[^}]*\}', '', body), styles)
+                    if any(c for c, _ in runs):
+                        colors[timing.split(' ')[0]] = runs
                 body = re.sub(r'</?(?:c|v|lang|ruby|rt|font|span)(?:[\s.][^>]*)?>', '', body)   # VTT/TTML címkék, színek
                 body = re.sub(r'\{\\[^}]*\}', '', body)                    # ASS címkék
                 if body.strip():
                     cues.append((timing, body))
                 break
+    cues.colors = colors
     return cues
 
 
@@ -189,6 +271,10 @@ PROMPT = (
     'Szabályok:\n'
     '- Természetes, gördülékeny, beszélt magyar nyelv; rövid, jól olvasható feliratok.\n'
     '- A tegezést/magázást a helyzethez igazítsd; a neveket ne fordítsd le.\n'
+    '- Kerüld a csúnya szavakat: a durva kifejezést enyhébb, de a jelenethez illő szóval add vissza.\n'
+    '- Jellegzetesen {src} kifejezésnek természetes magyar megfelelőt keress, ne szó szerint fordítsd.\n'
+    '- Szólásnál, imánál, bibliai vagy versidézetnél az ismert magyar változatot idézd (pl. „Mi Atyánk, aki a '
+    'mennyekben vagy”). Ha nem vagy biztos az ismert szövegben, fordítsd le magad.\n'
     '- A sortöréseket (\\n) és a párbeszédjelet ("- ") tartsd meg.\n'
     '- Minden bemeneti elemhez pontosan egy kimeneti elem tartozzon, ugyanazzal az "i" '
     'sorszámmal; sorokat ne vonj össze és ne hagyj ki. Összesen {n} elem.\n'
@@ -232,6 +318,7 @@ FIXER = (
     '- Adj mindegyikre javított, természetes magyar feliratot. Ha a mostani jó, add vissza változatlanul.\n'
     '- Ha hosszú, tömörítsd a lényeg megtartásával; legfeljebb két sor, soronként kb. 42 karakter (sortörés: \\n).\n'
     '- A tegezés/magázás egyezzen a szomszédos kiírásokéval; neveket ne fordíts. Ne találj ki semmit.\n'
+    '- Kerüld a csúnya szavakat; szólásnál, imánál, idézetnél az ismert magyar változat a jó.\n'
     '- Ahol "k": 1 áll, ott a mondat a következő kiírásban folytatódik: a kettő együtt adjon ki egy mondatot.\n'
     '{heard}{glossary}'
     '- Csak a JSON-tömböt add vissza, minden elemhez egyet: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'

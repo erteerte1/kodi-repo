@@ -67,6 +67,7 @@
     <setting id="glossary" type="bool" label="32093" default="true"/>
     <setting id="clean_sdh" type="bool" label="32094" default="true"/>
     <setting id="polish" type="bool" label="32095" default="true"/>
+    <setting id="colors" type="bool" label="32096" default="false"/>
     <setting type="lsep" label="32032"/>
     <setting id="model" type="text" label="32033" default=""/>
     <setting id="prefetch" type="bool" label="32034" default="true"/>

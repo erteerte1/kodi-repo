@@ -362,3 +362,7 @@ msgstr ""
 msgctxt "#32095"
 msgid "Szebb sortörés, magyar írásjelek, hosszabb olvasási idő"
 msgstr ""
+
+msgctxt "#32096"
+msgid "Beszélők színe a magyar feliratban (ahol a forrás színes)"
+msgstr ""
