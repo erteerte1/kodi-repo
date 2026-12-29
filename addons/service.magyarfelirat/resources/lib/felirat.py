@@ -798,6 +798,8 @@ def channel_engine(a, src):
 def first_engine(a, src):
     """Melyik fordítóval kezdjen: szolgáltatónként (és a letöltött feliratoknál) külön beállítható."""
     value = channel_engine(a, src)
+    if value == '1' and src.get('heard'):               # a félrehallásokat a Google Fordító nem tudja helyreállítani
+        value = '0'
     return STARTS[int(value)] if value in ('0', '1', '2', '3') else 'gemini'
 
 
@@ -1120,11 +1122,11 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
         if kind == 'yle':
             notify('Ehhez a Yle-műsorhoz nem találtam svéd vagy finn feliratot', 7000)
-        if not again and shared_by_name(player, token, state, a, info, prop, roots):
-            return True
-        if kind == 'raiplay':
-            return pc_transcribe(player, token, state, a, it, roots, again)
-        return False
+        # a PC-n leírt részek frissített fordítása megelőzi a közös tár név szerinti, régebbi gépi feliratait
+        done = pc_transcribe(player, token, state, a, it, roots, again, kind, prop, info)
+        if done is None:
+            return not again and shared_by_name(player, token, state, a, info, prop, roots)
+        return done
     src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']
     src['episode'] = src.get('episode') or info['episode']
@@ -1193,7 +1195,7 @@ def shared_get(a, src, roots):
         return None
 
 
-def shared_by_name(player, token, state, a, info, prop, roots):
+def shared_by_name(player, token, state, a, info, prop, roots, bases=(0, 1)):
     """Nincs forrásfelirat (pl. Mediaset): kézzel feltett magyar felirat a közös tárból, sorozat és rész alapján."""
     try:
         import forras
@@ -1210,7 +1212,7 @@ def shared_by_name(player, token, state, a, info, prop, roots):
         client.timeout = 8
         client.check()
         text = None
-        for base in megosztas.DIRS:
+        for base in [megosztas.DIRS[i] for i in bases]:
             text = text or megosztas.find(client, base, names, season, episode)
         if not text:
             return False
@@ -1293,30 +1295,45 @@ def posta_error(e):
         notify('Felirat-posta: %s' % e, 8000)
 
 
-def pc_transcribe(player, token, state, a, it, roots, again=False):
-    """Felirat nélküli RaiPlay-rész: a kész leirat letöltése, vagy kérés a PC-nek. True, ha kezeltük."""
+PC_SITES = {'raiplay': 'a RaiPlayen', 'stvr': 'az STVR oldalán'}        # amit a PC-n futó Feliratgyár ismer
+
+
+def pc_meta(kind, it, prop):
+    """A felirat nélküli műsor adatai a leíráshoz; None, ha ezt a PC nem tudja leírni."""
     import forras
-    import posta
+    if kind == 'stvr':
+        return forras.stvr_without_subs(prop) if prop else None
     path_id = forras.plugin_params(it.get('path', '')).get('path_id') if it else ''
     if not path_id or 'plugin.video.raitv' not in it.get('path', ''):
-        return False
-    client = posta_client(a, roots)
-    if not client:
-        return False
+        return None
     try:
-        meta = forras.rai_without_subs(path_id)
+        return forras.rai_without_subs(path_id)
     except Exception as e:
         log('RaiPlay adatok hiba: %r' % e)
-        return False
-    if not meta:
-        return False
-    if not meta['series'] and not meta['title']:
-        return False
+        return None
+
+
+def pc_transcribe(player, token, state, a, it, roots, again=False, kind='raiplay', prop=None, info=None):
+    """Felirat nélküli műsor (RaiPlay, STVR): a kész leirat letöltése, vagy kérés a PC-nek.
+    True: kezeltük; False: nem lesz felirat; None: ez a műsor vagy doboz nem alkalmas rá."""
+    import posta
+    if kind not in PC_SITES:
+        return None
+    client = posta_client(a, roots)
+    if not client:
+        return None
+    meta = pc_meta(kind, it, prop)
+    if not meta or not (meta['series'] or meta['title']):
+        return None
+    path_id = meta['path_id']
+
+    def by_name(base):
+        return bool(info) and shared_by_name(player, token, state, a, info, prop, roots, (base,))
     done = existing_translation(meta)
     if again:
         if redo_blocked(done):
             return True
-        iid = posta.item_id('raiplay', path_id)
+        iid = posta.item_id(kind, path_id)
         try:
             what, data = client.fetch(iid, own=True)
         except posta.PostaHiba as e:
@@ -1333,11 +1350,16 @@ def pc_transcribe(player, token, state, a, it, roots, again=False):
         if sbool(a, 'notify', True):
             notify('Magyar felirat betöltve: %s' % basename(done))
         return True
-    iid = posta.item_id('raiplay', path_id)
+    if by_name(0):                                        # a kézzel készített a legjobb
+        return True
+    iid = posta.item_id(kind, path_id)
     NOW.update(id=iid, token=token)
     waiting = iid in posta.pending()
     try:
-        what, data = client.fetch(iid, own=engine_mode(a, {'kind': 'raiplay'}) == '3')
+        own = engine_mode(a, meta) == '3'
+        what, data = client.fetch(iid, own=own)
+        if what != 'hu' and not own and by_name(1):
+            return True
         if what in ('hu', 'src'):                     # egy másik doboz már kérte: rögtön használható
             posta.remember(iid, meta)
             pc_ready(a, client, iid, meta, what, data, player, state)
@@ -1350,7 +1372,7 @@ def pc_transcribe(player, token, state, a, it, roots, again=False):
         if not sbool(a, 'pc_ask', True):
             log('nincs kész felirat a PC-ről, és a rákérdezés ki van kapcsolva')
             return False
-        if not xbmcgui.Dialog().yesno('Magyar felirat', 'Ehhez a műsorhoz nincs felirat a RaiPlayen.[CR]'
+        if not xbmcgui.Dialog().yesno('Magyar felirat', 'Ehhez a műsorhoz nincs felirat %s.[CR]' % PC_SITES[kind] +
                                       'Leírja a PC a hangból?', nolabel='Nem', yeslabel='Igen', autoclose=20000):
             DECLINED.add(iid)
             return False
@@ -1432,7 +1454,7 @@ def pc_poll(player):
         if meta.get('retry', 0) > time.time():
             continue
         try:
-            what, data = client.fetch(iid, own=engine_mode(a, {'kind': 'raiplay'}) == '3')
+            what, data = client.fetch(iid, own=engine_mode(a, {'kind': meta.get('kind') or 'raiplay'}) == '3')
         except posta.PostaHiba as e:
             posta_error(e)
             return

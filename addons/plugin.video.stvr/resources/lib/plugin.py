@@ -501,11 +501,11 @@ def fetch_subtitles(clip, vid):
     return out
 
 
-def announce(path, lang, series_name, title):
+def announce(path, lang, series_name, title, **extra):
     """Jelzés a „Magyar felirat automatikusan” szolgáltatásnak: ebből fordíthat magyarra."""
-    xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
+    xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps(dict({
         'addon': ADDON_ID, 'kind': 'stvr', 'path': path, 'lang': lang, 'series': series_name,
-        'season': None, 'episode': None, 'title': title, 'stream': STREAM['url'], 'ts': time.time()}))
+        'season': None, 'episode': None, 'title': title, 'stream': STREAM['url'], 'ts': time.time()}, **extra)))
 
 
 STREAM = {'url': ''}
@@ -539,9 +539,14 @@ def play(sid, vid, name, sub, day):
     title = name + (' – ' + sub if sub else '')
     STREAM['url'] = src
     subs = fetch_subtitles(clip, vid)
+    full = ('%s %s' % (title, day.replace('-', '.'))).strip()
+    # dátummal, hogy a magyar fordítás a Felirat mappában külön fájlba kerüljön
     if subs:
-        # dátummal, hogy a magyar fordítás a Felirat mappában külön fájlba kerüljön
-        announce(subs[0][0], subs[0][1], name, '%s %s' % (title, day.replace('-', '.')))
+        announce(subs[0][0], subs[0][1], name, full)
+    elif not ((clip.get('subtitles') or {}).get('tracks')):
+        # nincs felirata: a PC-n futó Feliratgyár leírhatja a hangból
+        announce('', 'sk', name, full, archive='/archive/%s/%s' % (sid, vid),
+                 about=re.sub(r'<[^>]+>', ' ', html.unescape(clip.get('description') or ''))[:600])
     resolve(src, title, subs, clip.get('description') or '')
 
 

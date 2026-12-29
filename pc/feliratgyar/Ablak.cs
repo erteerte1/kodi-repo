@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Feliratgyár")]
 [assembly: AssemblyProduct("Feliratgyár")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace Feliratgyar
 {
@@ -36,7 +36,7 @@ namespace Feliratgyar
         public Ablak(bool rejtve)
         {
             this.rejtve = rejtve;
-            Text = "Feliratgyár 1.2.0"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(760, 640); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
+            Text = "Feliratgyár 1.3.0"; Font = new Font("Segoe UI", 9.5f); AutoScaleMode = AutoScaleMode.Font; ClientSize = new Size(760, 640); MinimumSize = new Size(600, 400); StartPosition = FormStartPosition.CenterScreen;
             Icon = Ikon(); talca.Icon = Icon; talca.Text = "Feliratgyár"; talca.Visible = true;
             talca.DoubleClick += (s, e) => Mutat();
             var menu = new ContextMenuStrip(); menu.Items.Add("Megnyitás", null, (s, e) => Mutat()); menu.Items.Add("Kilépés", null, (s, e) => { kilep = true; Close(); Application.Exit(); }); talca.ContextMenuStrip = menu;
@@ -52,9 +52,9 @@ namespace Feliratgyar
             allj = Gomb("Leállítás", () => { if (MessageBox.Show(this, "Leállítsam a mostani leírást? Az eddig elkészült rész elvész.", "Feliratgyár", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) motor.Megallit(); }); allj.Enabled = false;
             r.Controls.Add(allapot, 0, 0); r.Controls.Add(allj, 1, 0); r.Controls.Add(Gomb("Keresés most", () => ebreszt.Set()), 2, 0);
             szeles(csik, 1); szeles(cim("Az eddig elkészült felirat"), 2); szeles(elo, 3); szeles(cim("Napló"), 4); szeles(naplo, 5);
-            szeles(cim("RaiPlay-videó linkje"), 6);
+            szeles(cim("RaiPlay- vagy STVR-műsor linkje"), 6);
             r.Controls.Add(link, 0, 7);
-            r.Controls.Add(Gomb("Leírás", () => { if (link.Text.Trim() == "") return; string l = link.Text.Trim(); link.Text = ""; Sorba(m => m.Proba(l), "RaiPlay-link"); }), 1, 7);
+            r.Controls.Add(Gomb("Leírás", () => { if (link.Text.Trim() == "") return; string l = link.Text.Trim(); link.Text = ""; Sorba(m => m.Proba(l), "link"); }), 1, 7);
             r.Controls.Add(Gomb("Kész feliratok", () => { Directory.CreateDirectory(Beallitas.Kesz); System.Diagnostics.Process.Start(Beallitas.Kesz); }), 2, 7);
             szeles(cim("Saját videó vagy hangfájl: válaszd ki a műsor nyelvét, majd húzd az ablakra a fájlt (egyszerre többet is lehet)"), 8);
             for (int i = 0; i < Nyelvek.GetLength(0); i++) { nyelv.Items.Add(Nyelvek[i, 0]); if (Nyelvek[i, 1] == b.Nyelv) nyelv.SelectedIndex = i; }
@@ -105,7 +105,7 @@ namespace Feliratgyar
         }
         static bool Indul() { try { using (var k = Registry.CurrentUser.OpenSubKey(RUN)) return k != null && k.GetValue("Feliratgyar") != null; } catch (Exception) { return false; } }
 
-        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Elo = x => Ui(() => { if (x == null) elo.Clear(); else elo.AppendText(x + Environment.NewLine); }), Halad = n => Ui(() => { csik.Value = Math.Max(0, Math.Min(100, n)); allj.Enabled = n >= 0; Text = (n >= 0 ? n + "% – " : "") + "Feliratgyár 1.2.0"; }), Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
+        void Uj(Beallitas uj) { b = uj; motor = new Motor(uj) { Naplo = Ir, Elo = x => Ui(() => { if (x == null) elo.Clear(); else elo.AppendText(x + Environment.NewLine); }), Halad = n => Ui(() => { csik.Value = Math.Max(0, Math.Min(100, n)); allj.Enabled = n >= 0; Text = (n >= 0 ? n + "% – " : "") + "Feliratgyár 1.3.0"; }), Allapot = s => Ui(() => { allapot.Text = s == "" ? "Figyelek…" : s; string t = "Feliratgyár – " + allapot.Text; talca.Text = t.Length > 60 ? t.Substring(0, 60) : t; }) }; }
         void Ment()
         {
             var u = Beallitas.Betolt(); u.Kulcs = kulcs.Text; u.Tarolo = tarolo.Text.Trim(); u.Whisper = whisper.Text.Trim(); u.Ffmpeg = ffmpeg.Text.Trim(); u.Extra = extra.Text.Trim(); u.Modell = modell.Text.Trim() == "" ? "medium" : modell.Text.Trim();

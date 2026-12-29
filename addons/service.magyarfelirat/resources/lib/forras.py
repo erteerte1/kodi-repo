@@ -229,10 +229,24 @@ def rai_without_subs(path_id):
     meta['about'] = rai_about(data)
     if not episode:
         meta['film'] = True
-        meta['title'] = meta['title'].replace('/', '.')      # „… 27/12/2026” fájlnévben is olvasható legyen
-        if len(meta['title']) > 78:                          # a végén gyakran dátum van: az is maradjon meg
-            meta['title'] = meta['title'][:55].rstrip() + ' - ' + meta['title'][-18:].lstrip(' -')
+        meta['title'] = short_title(meta['title'])
     return meta
+
+
+def short_title(title):
+    """A film- és egyedi műsorcím fájlnévnek való, legfeljebb 78 betűs alakja; a végén gyakran dátum van, az megmarad."""
+    title = (title or '').replace('/', '.')                  # „… 27/12/2026” fájlnévben is olvasható legyen
+    return title if len(title) <= 78 else title[:55].rstrip() + ' - ' + title[-18:].lstrip(' -')
+
+
+def stvr_without_subs(prop):
+    """Egy felirat nélküli, archív STVR-műsor adatai a PC-s leíráshoz (a kiegészítő jelzéséből); None, ha nem az."""
+    path = (prop or {}).get('archive') or ''
+    if prop.get('kind') != 'stvr' or not re.match(r'^/archive/\d+/\d+$', path):
+        return None
+    return {'source': 'stvr', 'path_id': path, 'lang': 'sk', 'kind': 'stvr', 'series': prop.get('series') or '',
+            'season': None, 'episode': None, 'film': True, 'title': short_title(prop.get('title') or prop.get('series')),
+            'about': prop.get('about') or ''}
 
 
 IVY_LANG = {'cze': 'cs', 'ces': 'cs', 'slk': 'sk', 'slo': 'sk', 'eng': 'en', 'ger': 'de', 'deu': 'de'}

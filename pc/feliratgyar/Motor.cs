@@ -37,7 +37,7 @@ namespace Feliratgyar
     {
         public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Nyelv = "it", Extra = "--standard --vad_filter True --vad_method silero_v4 --beam_size 3";
         public int Percenkent = 2;
-        public string Api = "https://api.github.com", Rai = "https://www.raiplay.it";
+        public string Api = "https://api.github.com", Rai = "https://www.raiplay.it", Stvr = "https://www.stvr.sk";
 
         public static string Mappa { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Feliratgyar"); } }
         static string Fajl { get { return Path.Combine(Mappa, "beallitasok.json"); } }
@@ -67,7 +67,7 @@ namespace Feliratgyar
         public void Ment()
         {
             Directory.CreateDirectory(Mappa);
-            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Nyelv", Nyelv }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai } };
+            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Nyelv", Nyelv }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai }, { "Stvr", Stvr } };
             File.WriteAllText(Fajl, J.Ki(d));
         }
         /// A Subtitle Edit által letöltött példányt keresi meg.
@@ -90,21 +90,21 @@ namespace Feliratgyar
     static class Net
     {
         public const string UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36";
-        public static string Szoveg(string url)
+        public static string Szoveg(string url, string hol = "a RaiPlay", string honnan = "")
         {
             try
             {
                 var r = (HttpWebRequest)WebRequest.Create(url);
-                r.UserAgent = UA; r.Timeout = 30000; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+                r.UserAgent = UA; if (honnan != "") r.Referer = honnan; r.Timeout = 30000; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
                 using (var v = r.GetResponse()) using (var s = new StreamReader(v.GetResponseStream(), Encoding.UTF8)) return s.ReadToEnd();
             }
             catch (WebException x)
             {
                 var h = x.Response as HttpWebResponse;
-                if (h != null && h.StatusCode == HttpStatusCode.NotFound) throw new Hiba("Ez a műsor már nincs fent a RaiPlayen.");
-                throw new Varakozas("A PC nem éri el a RaiPlayt" + (h != null ? " (HTTP " + (int)h.StatusCode + ")." : "."));
+                if (h != null && h.StatusCode == HttpStatusCode.NotFound) throw new Hiba("Ez a műsor már nincs fent (" + hol + ").");
+                throw new Varakozas("A PC nem éri el ezt az oldalt: " + hol + (h != null ? " (HTTP " + (int)h.StatusCode + ")." : "."));
             }
-            catch (IOException) { throw new Varakozas("Megszakadt a kapcsolat a RaiPlayjel."); }
+            catch (IOException) { throw new Varakozas("Megszakadt a kapcsolat: " + hol + "."); }
         }
     }
 
@@ -186,7 +186,7 @@ namespace Feliratgyar
         }
     }
 
-    public class Musor { public string Id, PathId, Cim, Hang, Nyelv = "it", Nevek = ""; public double Hossz; public int Sav; public bool Helyi; }
+    public class Musor { public string Id, PathId, Cim, Hang, Nyelv = "it", Nevek = "", Honnan = ""; public double Hossz; public int Sav; public bool Helyi; }
 
     public class RaiPlay
     {
@@ -231,7 +231,7 @@ namespace Feliratgyar
             m.Hang = url.Contains(".m3u8") ? HangSav(url) : url;
             return m;
         }
-        const string NemNev = "|il|lo|la|i|gli|le|un|uno|una|in|nel|nella|nei|con|per|da|dal|dalla|di|del|della|a|al|alla|ai|e|ed|ma|se|su|sul|sulla|tra|fra|dopo|prima|durante|ospite|ospiti|questa|questo|quando|come|chi|che|torna|intervista|regia|conduce|puntata|stagione|episodio|";
+        const string NemNev = "|il|lo|la|i|gli|le|un|uno|una|in|nel|nella|nei|con|per|da|dal|dalla|di|del|della|a|al|alla|ai|e|ed|ma|se|su|sul|sulla|tra|fra|dopo|prima|durante|ospite|ospiti|questa|questo|quando|come|chi|che|torna|intervista|regia|conduce|puntata|stagione|episodio|v|vo|na|s|so|z|zo|k|ku|u|o|od|pre|po|pri|za|do|hrajú|réžia|scenár|účinkujú|uvádza|moderuje|";
         /// A műsor címe, szereplői és a leírásokban szereplő nevek, vesszővel: a Whisper ezekre figyel, így ritkábban hallja félre őket.
         public static string NevLista(D d)
         {
@@ -266,15 +266,15 @@ namespace Feliratgyar
         static double Mp(string s) { TimeSpan t; return TimeSpan.TryParse(s, CultureInfo.InvariantCulture, out t) ? t.TotalSeconds : 0; }
 
         /// Külön hangsáv, ha van (az audiodeszkripciót kihagyva), különben a legkisebb kép+hang változat.
-        static string HangSav(string mester)
+        public static string HangSav(string mester, string nyelv = "it", string hol = "a RaiPlay", string honnan = "")
         {
-            string m = Net.Szoveg(mester), legjobb = null;
+            string m = Net.Szoveg(mester, hol, honnan), legjobb = null;
             if (m.Contains("#EXT-X-KEY") && m.Contains("SAMPLE-AES")) throw new Hiba("Másolásvédett műsor, a hangja nem érhető el.");
             foreach (var s in m.Split('\n').Where(s => s.StartsWith("#EXT-X-MEDIA:") && s.Contains("TYPE=AUDIO")))
             {
                 var u = Regex.Match(s, "URI=\"([^\"]+)\"");
                 if (!u.Success) continue;
-                bool ita = Regex.IsMatch(s, "LANGUAGE=\"it", RegexOptions.IgnoreCase) && !Regex.IsMatch(s, "NAME=\"[^\"]*descri", RegexOptions.IgnoreCase);
+                bool ita = Regex.IsMatch(s, "LANGUAGE=\"" + nyelv, RegexOptions.IgnoreCase) && !Regex.IsMatch(s, "NAME=\"[^\"]*(?:descri|koment|nevid)", RegexOptions.IgnoreCase);
                 if (ita) { legjobb = u.Groups[1].Value; break; }
                 if (legjobb == null && s.Contains("DEFAULT=YES")) legjobb = u.Groups[1].Value;
             }
@@ -289,6 +289,50 @@ namespace Feliratgyar
             }
             return legjobb == null ? mester : new Uri(new Uri(mester), legjobb).AbsoluteUri;
         }
+    }
+
+    /// STVR (szlovák közmédia, korábban RTVS): az archívum műsorai. A lejátszó adatait ugyanúgy kéri le, mint a Kodi-kiegészítő.
+    public class Stvr
+    {
+        const string Hol = "az STVR", Lejatszo = "b=mozilla&p=win&v=97&f=0&d=1";
+        readonly string alap;
+        public Stvr(Beallitas b) { alap = b.Stvr.TrimEnd('/'); }
+        public static bool Ove(string link) { return Regex.IsMatch(link ?? "", @"^(?:https?://)?(?:www\.)?(?:stvr|rtvs)\.sk/", RegexOptions.IgnoreCase); }
+        /// /archive/<műsor>/<adás>, a teljes oldalcímből is; üres, ha nem az.
+        public static string Tisztit(string p)
+        {
+            var m = Regex.Match(p ?? "", @"(?:^|/)archiv(?:e)?(?:/extra)?/(\d+)/(\d+)/?(?:[?#].*)?$");
+            return m.Success ? "/archive/" + m.Groups[1].Value + "/" + m.Groups[2].Value : "";
+        }
+        public static string Azonosito(string p)
+        {
+            using (var h = SHA1.Create()) return string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes("stvr:" + Tisztit(p))).Select(x => x.ToString("x2"))).Substring(0, 16);
+        }
+        public Musor Megold(string path, string cim = "")
+        {
+            string p = Tisztit(path);
+            if (p == "") throw new Hiba("Ez nem egy STVR-műsor linkje (…stvr.sk/televizia/archiv/szám/szám kell).");
+            string honnan = alap + "/";
+            var u = Regex.Match(Net.Szoveg(alap + "/embed" + p, Hol, honnan), @"var\s+url\s*=\s*""([^""]+)""\s*\+\s*ruurl");
+            if (!u.Success) throw new Ujra("Az STVR lejátszójának adatai nem olvashatók.");
+            var d = J.Obj(J.Be(Net.Szoveg(new Uri(new Uri(honnan), u.Groups[1].Value).AbsoluteUri + Lejatszo, Hol, honnan)));
+            var lista = J.Ert(d, "playlist") as object[];
+            var k = J.Obj(lista != null && lista.Length > 0 ? lista[0] : J.Ert(d, "clip"));
+            string url = "";
+            foreach (var f in (J.Ert(k, "sources") as object[] ?? new object[0]).Select(J.Obj))
+            {
+                string x = J.Szov(f, "src");
+                if (x != "" && (url == "" || !url.Contains(".m3u8") && x.Contains(".m3u8"))) url = x;
+            }
+            if (url == "") throw new Varakozas("Az STVR a PC-nek nem adja ki ezt a videót. Ha csak Szlovákiából nézhető, kapcsold a PC VPN-jét szlovákra.");
+            if (cim == "") cim = J.Szov(k, "title");
+            if (cim == "") cim = "STVR " + p.Substring(9).Replace('/', '-');
+            var nevek = new List<string> { Regex.Replace(cim, @"\s+\d{4}\.\d{2}\.\d{2}$", "") }; nevek.AddRange(RaiPlay.Nevek(J.Szov(k, "description")));
+            url = new Uri(new Uri(honnan), url).AbsoluteUri;
+            return new Musor { Id = Azonosito(p), PathId = p, Cim = cim, Nyelv = "sk", Honnan = honnan, Hossz = Mp(J.Szov(k, "length")), Nevek = RaiPlay.Osszefuz(nevek),
+                Hang = url.Contains(".m3u8") ? RaiPlay.HangSav(url, "s[kl]", Hol, honnan) : url };
+        }
+        static double Mp(string s) { double x = 0; if (Regex.IsMatch(s, @"^\d+(?::\d+){1,2}$")) foreach (var r in s.Split(':')) x = x * 60 + double.Parse(r); return x; }
     }
 
     public class Motor
@@ -352,13 +396,14 @@ namespace Feliratgyar
             try
             {
                 var k = J.Obj(J.Be(ker)); cim = J.Szov(k, "title");
-                if (J.Szov(k, "source") != "raiplay" || RaiPlay.Azonosito(J.Szov(k, "path_id")) != id) throw new Hiba("Ismeretlen kérés.");
-                var m = new RaiPlay(B).Megold(J.Szov(k, "path_id"));
+                string forras = J.Szov(k, "source"), ut = J.Szov(k, "path_id");
+                if (!(forras == "raiplay" && RaiPlay.Azonosito(ut) == id || forras == "stvr" && Stvr.Tisztit(ut) != "" && Stvr.Azonosito(ut) == id)) throw new Hiba("Ismeretlen kérés.");
+                var m = forras == "stvr" ? new Stvr(B).Megold(ut, cim) : new RaiPlay(B).Megold(ut);
                 string ny = J.Szov(k, "lang"); if (Regex.IsMatch(ny, "^[a-z]{2}$")) m.Nyelv = ny;
                 cim = m.Cim; Naplo("Kérés érkezett: " + cim);
                 Jelez(g, id, "dolgozik", "");
                 string srt = Leir(m);
-                try { Naplo("Az olasz felirat másolata: " + Helyben(m, srt)); } catch (Exception x) { Naplo("A helyi másolat nem sikerült: " + x.Message); }
+                try { Naplo("Az eredeti nyelvű felirat másolata: " + Helyben(m, srt)); } catch (Exception x) { Naplo("A helyi másolat nem sikerült: " + x.Message); }
                 g.Ir("kesz/" + id + ".srt", srt, "Leirat: " + (cim.Length > 60 ? cim.Substring(0, 60) : cim));
                 g.Torol("keresek/" + id + ".json"); g.Torol("allapot/" + id + ".json");
                 Naplo("Feltöltve, a doboz pár percen belül letölti és lefordítja: " + cim);
@@ -381,10 +426,10 @@ namespace Feliratgyar
             g.Ir(ut, J.Ki(new D { { "allapot", a }, { "uzenet", u }, { "gep", Environment.MachineName }, { "ido", (long)Most() } }), "Állapot");
         }
 
-        /// Próba GitHub nélkül: egy RaiPlay-link leirata a Dokumentumok\Feliratgyar mappába.
+        /// Próba GitHub nélkül: egy RaiPlay- vagy STVR-link leirata a Dokumentumok\Feliratgyar mappába.
         public string Proba(string link)
         {
-            var m = new RaiPlay(B).Megold(link);
+            var m = Stvr.Ove(link) ? new Stvr(B).Megold(link) : new RaiPlay(B).Megold(link);
             Naplo("Próba: " + m.Cim);
             string srt = Leir(m);
             string ut = Helyben(m, srt);
@@ -442,7 +487,7 @@ namespace Feliratgyar
                 string lep = m.Helyi ? "Hang kinyerése: " : "Hang letöltése: ";
                 Allapot(lep + m.Cim);
                 string vege;
-                int k = Futtat(B.Ffmpeg, "-hide_banner -nostdin -y -loglevel error -stats" + (m.Helyi ? "" : " -user_agent \"" + Net.UA + "\"") + " -i \"" + m.Hang.Replace("\"", "%22") + "\" -map 0:a:" + m.Sav + " -vn -ac 1 -ar 16000 -c:a pcm_s16le \"" + wav + "\"",
+                int k = Futtat(B.Ffmpeg, "-hide_banner -nostdin -y -loglevel error -stats" + (m.Helyi ? "" : " -user_agent \"" + Net.UA + "\"" + (m.Honnan == "" ? "" : " -headers \"Referer: " + m.Honnan + "\"")) + " -i \"" + m.Hang.Replace("\"", "%22") + "\" -map 0:a:" + m.Sav + " -vn -ac 1 -ar 16000 -c:a pcm_s16le \"" + wav + "\"",
                     s => { var t = Regex.Match(s, @"time=(\d+:\d+:\d+)"); if (t.Success) { double x = TimeSpan.Parse(t.Groups[1].Value).TotalSeconds; Halad(Szaz(x, m.Hossz)); Allapot(lep + Szazalek(x, m.Hossz) + m.Cim); } }, out vege);
                 double mp = File.Exists(wav) ? (new FileInfo(wav).Length - 44) / 32000.0 : 0;
                 if (mp < 5 && m.Helyi) throw new Hiba("Nem sikerült kinyerni a hangot. " + vege);
@@ -508,7 +553,7 @@ namespace Feliratgyar
         }
 
         // A Whisper zenénél, csendnél ezeket a sosem elhangzott sorokat szokta kitalálni.
-        static readonly Regex Kitalalt = new Regex(@"amara\.org|qtss|sottotitoli (?:creati|e revisione|a cura)|sous-titrage (?:société radio-canada|st)|untertitel (?:im auftrag|von|der)|subtitles by|subtítulos (?:por|realizados)|^\W*(?:sottotitoli|musica)\W*$", RegexOptions.IgnoreCase);
+        static readonly Regex Kitalalt = new Regex(@"amara\.org|qtss|sottotitoli (?:creati|e revisione|a cura)|sous-titrage (?:société radio-canada|st)|untertitel (?:im auftrag|von|der)|subtitles by|titulky (?:vytvo[rř]il|preložil)|subtítulos (?:por|realizados)|^\W*(?:sottotitoli|musica)\W*$", RegexOptions.IgnoreCase);
         static string Csupasz(string s) { return Regex.Replace(s.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim(); }
         public static string Tisztit(string srt, string nevek = "")
         {
