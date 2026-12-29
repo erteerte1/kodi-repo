@@ -223,7 +223,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.holnezhetem" name="Hol nézhetem?" version="1.1.0" provider-name="Tamás">
+<addon id="plugin.video.holnezhetem" name="Hol nézhetem?" version="1.2.0" provider-name="Tamás">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -234,7 +234,7 @@
     <summary lang="hu_HU">Megmutatja, melyik saját csatornádon nézhető egy film vagy sorozat</summary>
     <description lang="hu_HU">Gyűjtőoldal, amely nem streameket gyűjt, hanem azt mutatja meg, hol érhető el egy film vagy sorozat a tárolódban lévő csatornák közül (RaiPlay, Mediaset, france.tv, TF1+, ARTE, ARD, ZDF, SVT, NRK, DR, Yle, RÚV, TVP, iVysílání, svájci adók, BBC iPlayer, RTÉ Player, ORF ON). Az adatok a TMDb-ből (JustWatch) jönnek, a bővítményeket nem kell bejárni, VPN-t sem kell váltani. A TMDb-kulcsot a Magyar Stream Gyűjtő beállításaiból is átveszi.</description>
     <summary lang="en_GB">Where to watch – which of your channels carries a film or series</summary>
-    <news>1.1.0: BBC iPlayer (brit), RTÉ Player (ír) és ORF ON (osztrák) is. 1.0.0: első kiadás.</news>
+    <news>1.2.0: tartalomleírás minden cím mellett, választható nyelven (magyar, angol, német). 1.1.0: BBC iPlayer (brit), RTÉ Player (ír) és ORF ON (osztrák) is. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <assets><icon>icon.png</icon></assets>
   </extension>

@@ -131,19 +131,90 @@ def provider_ids(kind):
     return out
 
 
+LANGS = ['hu', 'en', 'de']
+LANG_NAMES = {'hu': 'magyar', 'en': 'angol', 'de': 'német'}
+
+
+def lang_order():
+    """A beállított nyelv elöl, utána a másik kettő tartaléknak."""
+    try:
+        first = LANGS[int(ADDON.getSetting('nyelv') or 0)]
+    except (ValueError, IndexError):
+        first = 'hu'
+    return [first] + [x for x in LANGS if x != first]
+
+
+def details(kind, tmdb_id):
+    """Lelőhelyek és leírások egyetlen TMDb-hívással; a gyorsítótárba csak a szükséges rész kerül."""
+    ck = 'reszletek/%s/%s' % (kind, tmdb_id)
+    c = _cache()
+    if ck in c and time.time() - c[ck][0] < 24 * 3600:
+        return c[ck][1]
+    raw = tmdb('/%s/%s' % (kind, tmdb_id), append_to_response='watch/providers,translations')
+    for k in [k for k in c if k.startswith('/%s/%s?' % (kind, tmdb_id))]:
+        del c[k]                             # a nyers válasz nagy, nem tároljuk
+    prov = {}
+    for country, x in ((raw.get('watch/providers') or {}).get('results') or {}).items():
+        prov[country] = [p.get('provider_name') or '' for k in ('flatrate', 'free', 'ads') for p in (x.get(k) or [])]
+    orig = raw.get('original_language') or ''
+    texts = {}
+    for t in (raw.get('translations') or {}).get('translations') or []:
+        lang, d = t.get('iso_639_1'), t.get('data') or {}
+        if lang in LANGS or lang == orig:
+            e = texts.setdefault(lang, {'cim': '', 'leiras': ''})
+            e['cim'] = e['cim'] or (d.get('name') or d.get('title') or '').strip()
+            e['leiras'] = e['leiras'] or (d.get('overview') or '').strip()
+    wanted = {country for ch in CHANNELS for country in ch[1]}
+    data = {'hol': {k: v for k, v in prov.items() if k in wanted}, 'szoveg': texts, 'eredeti': orig,
+            'eredeti_cim': raw.get('original_name') or raw.get('original_title') or ''}
+    c[ck] = [time.time(), data]
+    return data
+
+
+def safe_details(kind, tmdb_id):
+    try:
+        return details(kind, tmdb_id)
+    except Exception as e:
+        log('részletek %s: %r' % (tmdb_id, e))
+        return {}
+
+
+def pick_title(det):
+    for lang in lang_order():
+        t = ((det.get('szoveg') or {}).get(lang) or {}).get('cim')
+        if t:
+            return t
+        if lang == det.get('eredeti') and det.get('eredeti_cim'):
+            return det['eredeti_cim']
+    return det.get('eredeti_cim') or ''
+
+
+def pick_plot(det):
+    """(leírás, nyelv) – a választott nyelven, különben a tartaléknyelveken, végül az eredetin."""
+    for lang in lang_order() + [det.get('eredeti') or '']:
+        t = ((det.get('szoveg') or {}).get(lang) or {}).get('leiras')
+        if t:
+            return t, lang
+    return '', ''
+
+
+def plot_text(det, fallback=''):
+    text, lang = pick_plot(det)
+    text = text or (fallback or '').strip()
+    if not text:
+        return 'Ehhez a címhez még nincs leírás a TMDb-n.'
+    if lang and lang != lang_order()[0]:
+        text += '\n[COLOR grey](Leírás nyelve: %s)[/COLOR]' % LANG_NAMES.get(lang, 'eredeti nyelv')
+    return text
+
+
 def where(kind, tmdb_id):
     """A cím lelőhelyei a saját csatornáink közül: [(csatorna-kulcs, ország)]."""
-    try:
-        res = tmdb('/%s/%s/watch/providers' % (kind, tmdb_id), ttl=24 * 3600).get('results', {})
-    except Exception as e:
-        log('lelőhelyek %s: %r' % (tmdb_id, e))
-        return []
+    res = safe_details(kind, tmdb_id).get('hol') or {}
     found = []
     for ch in active_channels():
         for country in ch[1]:
-            r = res.get(country) or {}
-            names = [p.get('provider_name', '') for k in ('flatrate', 'free', 'ads') for p in (r.get(k) or [])]
-            if any(re.search(ch[2], n.lower(), re.I) for n in names):
+            if any(re.search(ch[2], n.lower(), re.I) for n in res.get(country) or []):
                 found.append((ch[0], country))
                 break
     return found
@@ -160,7 +231,8 @@ def where_label(places):
 
 # ---------------------------------------------------------------- listák
 def add_title(kind, item, places):
-    title = item.get('title') or item.get('name') or item.get('original_title') or item.get('original_name') or '?'
+    det = safe_details(kind, item['id'])
+    title = pick_title(det) or item.get('title') or item.get('name') or item.get('original_title') or item.get('original_name') or '?'
     date = item.get('release_date') or item.get('first_air_date') or ''
     label = '%s%s  [COLOR grey]%s[/COLOR]' % (title, ' (%s)' % date[:4] if date else '', where_label(places))
     li = xbmcgui.ListItem(label)
@@ -170,7 +242,7 @@ def add_title(kind, item, places):
         li.setArt({'fanart': 'https://image.tmdb.org/t/p/w780' + item['backdrop_path']})
     tag = li.getVideoInfoTag()
     tag.setTitle(title)
-    tag.setPlot('Hol nézhető: %s\n\n%s' % (where_label(places) or '—', item.get('overview') or ''))
+    tag.setPlot('%s\n\nHol nézhető: %s' % (plot_text(det, item.get('overview')), where_label(places) or '—'))
     tag.setMediaType('tvshow' if kind == 'tv' else 'movie')
     xbmcplugin.addDirectoryItem(HANDLE, url_for(m='title', k=kind, id=item['id']), li, True)
 
@@ -260,6 +332,7 @@ def search():
             continue
         add_title(kind, it, where(kind, it['id']))
         shown += 1
+    xbmcplugin.setContent(HANDLE, 'movies')     # ettől látszik a leírás a listanézetben
     if not shown:
         xbmcplugin.addDirectoryItem(HANDLE, url_for(m='noop'), xbmcgui.ListItem('[COLOR grey]Nincs találat[/COLOR]'), False)
     _save_cache()
@@ -269,11 +342,8 @@ def search():
 def title(kind, tid):
     """Egy cím lelőhelyei – mindegyikre kattintva megnyílik a csatorna bővítménye."""
     places = where(kind, tid)
-    try:
-        info = tmdb('/%s/%s' % (kind, tid), language='hu-HU')
-    except Exception:
-        info = {}
-    name = info.get('name') or info.get('title') or ''
+    det = safe_details(kind, tid)
+    name = pick_title(det)
     if not places:
         xbmcplugin.addDirectoryItem(HANDLE, url_for(m='noop'),
                                     xbmcgui.ListItem('[COLOR grey]A csatornáid közül egyiken sem érhető el most[/COLOR]'), False)
@@ -283,9 +353,11 @@ def title(kind, tid):
         label = '%s (%s)%s' % (ch[3], country, '' if installed else '  [COLOR grey]– a bővítmény nincs telepítve[/COLOR]')
         li = xbmcgui.ListItem(label)
         tag = li.getVideoInfoTag()
-        tag.setPlot('„%s” – nyisd meg a %s bővítményt, és keress rá a címre.' % (name, ch[3]))
+        tag.setTitle(label)
+        tag.setPlot('%s\n\n„%s” – nyisd meg a %s bővítményt, és keress rá a címre.' % (plot_text(det), name, ch[3]))
         xbmcplugin.addDirectoryItem(HANDLE, 'plugin://%s/' % ch[4], li, True)
     _save_cache()
+    xbmcplugin.setContent(HANDLE, 'movies')
     xbmcplugin.endOfDirectory(HANDLE)
 
 

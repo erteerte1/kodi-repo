@@ -3,6 +3,7 @@
   <category label="Beállítások">
     <setting id="tmdb_key" type="text" label="TMDb API-kulcs (üresen hagyva a Magyar Stream Gyűjtőét használja)" default=""/>
     <setting id="db" type="slider" label="Ennyi cím csatornánként az újdonságoknál" default="20" range="10,10,60" option="int"/>
+    <setting id="nyelv" type="enum" label="Címek és leírások nyelve (ha nincs, a másik kettő közül)" values="magyar|angol|német" default="0"/>
     <setting type="lsep" label="Csatornák"/>
     <setting id="ch_raiplay" type="bool" label="RaiPlay (IT)" default="true"/>
     <setting id="ch_mediaset" type="bool" label="Mediaset Infinity (IT)" default="true"/>
