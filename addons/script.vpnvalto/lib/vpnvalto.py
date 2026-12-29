@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import re
+import socket
 import time
 import urllib.request
 
@@ -30,8 +31,10 @@ MAX_TARTALEK = 6          # IT, IT-2 … IT-6 jelenik meg a szerverválasztóban
 
 GYORSITOTAR_MP = 20       # ennyi ideig hiszi el ellenőrzés nélkül az utolsó országot
                           # (rövid, mert az OmniTV induláskor bonthatja a VPN-t)
-VARAKOZAS_MP = 20         # bevált országnál az első próbálkozás türelmi ideje
-TARTALEK_MP = 15          # bevált országnál a második módszer türelmi ideje
+BONTAS_MP = 20            # ennyi ideig várunk a régi kapcsolat megszűnésére
+VARAKOZAS_MP = 30         # az első próbálkozás türelmi ideje (előtte nem indítunk rá)
+TARTALEK_MP = 15          # a második módszer türelmi ideje
+FOGLALT_MP = 120          # ennyi után elavultnak vesszük egy másik kiegészítő zárját
 UJ_ORSZAG_MP = 10         # még nem bevált országnál (lehet, hogy nincs is profil)
 
 ORSZAGOK = {
@@ -59,6 +62,12 @@ ORSZAGOK = {
 
 _WIN = xbmcgui.Window(10000)
 _PROP = "vpnvalto.orszag"
+_ZAR = "vpnvalto.foglalt"
+_HU_HIBA = "vpnvalto.hu_hiba"
+
+NEM_VALASZOL = ("A VPN nem reagál, valószínűleg lefagyott az OpenVPN.\n"
+                "Indítsd újra a boxot, utána menni fog.")
+_utolso = {"nem_valaszol": False}      # a legutóbbi biztosit() hívás hibája
 
 
 def _log(szoveg):
@@ -255,6 +264,48 @@ def _var(cel, mp, dlg, szoveg):
     return False
 
 
+def _alagut():
+    """Van-e élő VPN-alagút (tun) a boxon. None: nem deríthető ki."""
+    try:
+        return any(nev.startswith(("tun", "ppp")) for _, nev in socket.if_nameindex())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _regi_bontasa(visszahoz, dlg, szoveg):
+    """Lekapcsolja az élő VPN-t, és megvárja, amíg tényleg megszűnik."""
+    _bontas()
+    if visszahoz:
+        xbmc.sleep(1200)
+        _kodi_elore()
+    return _var(OTTHON, BONTAS_MP, dlg, szoveg)
+
+
+# ---------------------------------------------------------------- zár
+# Egyszerre csak egy kiegészítő váltson, különben egymásra indítják a kapcsolatokat.
+
+def _zarol():
+    figyelo = xbmc.Monitor()
+    sajat = "%s|%f" % (id(figyelo), time.time())
+    while True:
+        try:
+            ido = float(_WIN.getProperty(_ZAR).split("|")[1])
+        except (IndexError, ValueError):
+            ido = 0
+        if not 0 <= time.time() - ido < FOGLALT_MP:
+            _WIN.setProperty(_ZAR, sajat)
+            xbmc.sleep(50)
+            if _WIN.getProperty(_ZAR) == sajat:
+                return sajat
+        if figyelo.waitForAbort(0.5):
+            return None
+
+
+def _felold(sajat):
+    if _WIN.getProperty(_ZAR) == sajat:
+        _WIN.clearProperty(_ZAR)
+
+
 # ---------------------------------------------------------------- fő függvény
 
 def biztosit(orszag, visszahoz=True, csendes=False, reszletek=None, profil=None):
@@ -265,6 +316,7 @@ def biztosit(orszag, visszahoz=True, csendes=False, reszletek=None, profil=None)
     """
     orszag = (orszag or OTTHON).upper()
     naplo = reszletek if reszletek is not None else []
+    _utolso["nem_valaszol"] = False
 
     if not xbmc.getCondVisibility("System.Platform.Android"):
         naplo.append("Nem Android – nincs teendő.")
@@ -274,58 +326,79 @@ def biztosit(orszag, visszahoz=True, csendes=False, reszletek=None, profil=None)
         naplo.append("Gyorsítótár szerint már %s." % orszag)
         return True
 
-    if profil is None:
-        most = jelenlegi_orszag()
-        naplo.append("Kiinduló ország: %s" % (most or "ismeretlen"))
-        if most == orszag:
-            _gyorsitotar_ment(orszag)
-            return True
+    zar = _zarol()
+    if zar is None:
+        return False
+    try:
+        eredmeny, uzenet = _valt(orszag, visszahoz, naplo, profil)
+    finally:
+        _felold(zar)
+    if eredmeny:
+        _gyorsitotar_ment(orszag)
+        _WIN.clearProperty(_HU_HIBA)
+        return True
+    _log("nem sikerult: " + " | ".join(naplo))
+    if uzenet and not csendes:
+        xbmcgui.Dialog().ok("Kapcsolódás", uzenet)
+    return False
+
+
+def _valt(orszag, visszahoz, naplo, profil):
+    """A tényleges váltás. Visszaad: (sikerült-e, hibaüzenet vagy None)."""
+    most = jelenlegi_orszag()
+    naplo.append("Kiinduló ország: %s" % (most or "ismeretlen"))
+    if profil is None and most == orszag:
+        return True, None
 
     torol_gyorsitotar()
-    mellek = ORSZAGOK.get(orszag, (orszag, orszag))[0]
     dlg = xbmcgui.DialogProgress()
 
     # ---- haza: VPN ki
     if orszag == OTTHON:
         szoveg = "Egy pillanat, visszaváltás a magyar adáshoz…"
         dlg.create("Kapcsolódás", szoveg)
-        _bontas()
-        if visszahoz:
-            xbmc.sleep(1200)
-            _kodi_elore()
-        eredmeny = _var(OTTHON, VARAKOZAS_MP, dlg, szoveg)
+        eredmeny = _regi_bontasa(visszahoz, dlg, szoveg)
         dlg.close()
-        naplo.append("VPN kikapcsolás: %s" % eredmeny)
-        if eredmeny:
-            _gyorsitotar_ment(OTTHON)
-            return True
-        if eredmeny is False and not csendes:
-            xbmcgui.Dialog().ok("Kapcsolódás", "Most nem sikerült. Kérlek, próbáld újra.")
-        return False
+        naplo.append("VPN kikapcsolás: %s" % _szoval(eredmeny))
+        if eredmeny is False:
+            _utolso["nem_valaszol"] = True
+            naplo.append(NEM_VALASZOL)
+            return False, NEM_VALASZOL
+        return bool(eredmeny), None
 
-    # ---- külföld
-    if profil is not None and jelenlegi_orszag() == orszag:
-        # konkrét szerver kipróbálása: előbb bontunk, különben a régi kapcsolatot mérnénk
+    # ---- külföld: előbb a régi kapcsolat bontása, hogy ne induljon rá az új
+    beragadt = False
+    if (most is not None and most != OTTHON) or (most is None and _alagut()):
         szoveg = "Az előző kapcsolat bontása…"
         dlg.create("Kapcsolódás", szoveg)
-        _bontas()
-        naplo.append("Előző kapcsolat bontása: %s" % _var(OTTHON, TARTALEK_MP, dlg, szoveg))
+        bontva = _regi_bontasa(visszahoz, dlg, szoveg)
         dlg.close()
+        naplo.append("Előző kapcsolat bontása: %s" % _szoval(bontva))
+        if bontva is None:
+            return False, None
+        beragadt = not bontva
+        if beragadt and most == orszag:
+            # szerverpróba: a régi kapcsolatot mérnénk az új helyett
+            _utolso["nem_valaszol"] = True
+            naplo.append(NEM_VALASZOL)
+            return False, NEM_VALASZOL
+        # ha nem bomlott (pl. hiányzó engedély), egyszer azért megpróbáljuk az újat
+
     profil = profil or alap_profil(orszag)
     bevalt = orszag in bevalt_orszagok()
     naplo.append("Profil: %s%s" % (profil, "" if bevalt else " (ez az ország még nem volt kipróbálva)"))
 
-    szoveg = "Egy pillanat, kapcsolódás a %s adáshoz…" % mellek
+    szoveg = "Egy pillanat, kapcsolódás a %s adáshoz…" % ORSZAGOK.get(orszag, (orszag, orszag))[0]
     dlg.create("Kapcsolódás", szoveg)
 
     elso = bevalt_modszer() or "api"
-    if bevalt:
+    if beragadt:
+        sorrend = [(elso, TARTALEK_MP)]
+    elif bevalt or not bevalt_modszer():
         sorrend = [(elso, VARAKOZAS_MP)] + [(m, TARTALEK_MP) for m in MODSZEREK if m != elso]
-    elif bevalt_modszer():
+    else:
         # a módszer már bizonyított, csak a profil hiányozhat: elég egy rövid próba
         sorrend = [(elso, UJ_ORSZAG_MP)]
-    else:
-        sorrend = [(elso, VARAKOZAS_MP)] + [(m, TARTALEK_MP) for m in MODSZEREK if m != elso]
 
     eredmeny, bevalt_nev = False, None
     for nev, mp in sorrend:
@@ -334,8 +407,13 @@ def biztosit(orszag, visszahoz=True, csendes=False, reszletek=None, profil=None)
             xbmc.sleep(1200)
             _kodi_elore()
         eredmeny = _var(orszag, mp, dlg, szoveg)
-        naplo.append("Módszer '%s': %s" % (nev, {True: "sikerült", False: "nem sikerült",
-                                                    None: "megszakítva"}[eredmeny]))
+        if eredmeny is False and _alagut() and not beragadt:
+            # az alagút már áll, csak lassú: várunk még, nem indítunk rá másodszor
+            eredmeny = _var(orszag, TARTALEK_MP, dlg, szoveg)
+            if eredmeny is False:
+                naplo.append("Az alagút él, de az ország nem stimmel.")
+                break
+        naplo.append("Módszer '%s': %s" % (nev, _szoval(eredmeny)))
         if eredmeny:
             bevalt_nev = nev
             break
@@ -345,16 +423,21 @@ def biztosit(orszag, visszahoz=True, csendes=False, reszletek=None, profil=None)
 
     if eredmeny:
         _siker_ment(orszag, bevalt_nev)
-        _gyorsitotar_ment(orszag)
-        return True
-    if eredmeny is False and not csendes:
-        if bevalt:
-            xbmcgui.Dialog().ok("Kapcsolódás",
-                                "Most nem sikerült kapcsolódni. Kérlek, próbáld újra.")
-        else:
-            xbmcgui.Dialog().ok("Kapcsolódás",
-                                "Ehhez a műsorhoz még nincs beállítva kapcsolat.\nSzólj Tamásnak.")
-    return False
+        return True, None
+    if eredmeny is None:
+        return False, None
+    if beragadt:
+        _utolso["nem_valaszol"] = True
+        naplo.append(NEM_VALASZOL)
+        return False, NEM_VALASZOL
+    if bevalt:
+        return False, ("Most nem sikerült kapcsolódni. Kérlek, próbáld újra.\n"
+                       "Ha másodszorra sem megy, indítsd újra a boxot.")
+    return False, "Ehhez a műsorhoz még nincs beállítva kapcsolat.\nSzólj Tamásnak."
+
+
+def _szoval(eredmeny):
+    return {True: "sikerült", False: "nem sikerült", None: "megszakítva"}[eredmeny]
 
 
 # ---------------------------------------------------------------- kiegészítőknek
@@ -381,7 +464,7 @@ def kiegeszito_indul(orszag):
     orszag = (orszag or OTTHON).upper()
     if orszag == OTTHON:
         # magyar tartalom: megpróbáljuk kikapcsolni, de sosem akasztjuk meg a kiegészítőt
-        hiba_prop = "vpnvalto.hu_hiba"
+        hiba_prop = _HU_HIBA
         try:
             if time.time() - float(_WIN.getProperty(hiba_prop) or 0) < 600:
                 return True
@@ -390,10 +473,10 @@ def kiegeszito_indul(orszag):
         if biztosit(OTTHON, csendes=True):
             _WIN.clearProperty(hiba_prop)
         else:
-            # pl. a NordVPN alkalmazás van bekapcsolva, azt a VPN-váltó nem tudja bontani
+            # lefagyott az OpenVPN, vagy a NordVPN alkalmazás él, azt innen nem lehet bontani
             _WIN.setProperty(hiba_prop, str(time.time()))
-            xbmcgui.Dialog().notification("VPN-váltó", "A VPN-t nem sikerült kikapcsolni – így indul.",
-                                          time=6000)
+            xbmcgui.Dialog().notification("A VPN nem kapcsolt ki", "Ha nem megy a műsor, indítsd újra a boxot.",
+                                          time=10000)
         return True
     bevalt = orszag in bevalt_orszagok()
     nincs_prop = "vpnvalto.nincs." + orszag
@@ -401,6 +484,9 @@ def kiegeszito_indul(orszag):
         return True          # ebben a Kodi-futásban már kiderült, hogy nincs hozzá profil
     if biztosit(orszag, csendes=not bevalt):
         _WIN.clearProperty(nincs_prop)
+        return True
+    if not bevalt and _utolso["nem_valaszol"]:
+        xbmcgui.Dialog().notification("Lefagyott a VPN", "Indítsd újra a boxot.", time=10000)
         return True
     if not bevalt:
         # valószínűleg nincs ilyen profil: VPN nélkül engedjük tovább
