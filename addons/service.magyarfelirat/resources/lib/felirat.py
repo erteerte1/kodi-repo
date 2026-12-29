@@ -779,21 +779,32 @@ def _apply_async(player, path, token, state):
 
 
 ENGINE_SETTING = {'ivysilani': 'iv_engine'}          # a többinél: <csatorna>_engine
-STARTS = ('gemini', 'google', 'deepseek')
+STARTS = ('gemini', 'google', 'deepseek', 'deepseek')      # a negyedik: csak DeepSeek
+
+
+def channel_engine(a, src):
+    """A szolgáltatónál (vagy a letöltött feliratoknál) beállított fordító sorszáma, '' ha nincs."""
+    kind = src.get('kind') or ''
+    if src.get('downloaded'):
+        return a.getSetting('dl_engine')
+    if kind and kind != 'other':
+        value = a.getSetting(ENGINE_SETTING.get(kind, kind + '_engine'))
+        if not value and kind in ('ivysilani', 'stvr'):    # ezeknél alapból a Google az első
+            value = '1'
+        return value
+    return ''
 
 
 def first_engine(a, src):
     """Melyik fordítóval kezdjen: szolgáltatónként (és a letöltött feliratoknál) külön beállítható."""
-    kind = src.get('kind') or ''
-    if src.get('downloaded'):
-        value = a.getSetting('dl_engine')
-    elif kind and kind != 'other':
-        value = a.getSetting(ENGINE_SETTING.get(kind, kind + '_engine'))
-        if not value and kind in ('ivysilani', 'stvr'):    # ezeknél alapból a Google az első
-            value = '1'
-    else:
-        value = ''
-    return STARTS[int(value)] if value in ('0', '1', '2') else 'gemini'
+    value = channel_engine(a, src)
+    return STARTS[int(value)] if value in ('0', '1', '2', '3') else 'gemini'
+
+
+def engine_mode(a, src):
+    """A fő fordítómotor-beállítás; ha a szolgáltatónál „Csak DeepSeek” áll, az az erősebb.
+    0: Gemini+DeepSeek+Google, 1: csak Google, 2: csak Gemini, 3: csak DeepSeek"""
+    return '3' if channel_engine(a, src) == '3' else a.getSetting('engine')
 
 
 def google_first(a, src):
@@ -840,7 +851,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             if len(cues) != len(raw):
                 log('zajleírások kivéve: %d kiírás' % (len(raw) - len(cues)))
         src = dict(src, cues=cues, raw=raw)
-        only_ds = a.getSetting('engine') == '3'             # „Csak DeepSeek”: más gép fordítását nem veszi át
+        mode = engine_mode(a, src)
+        only_ds = mode == '3'             # „Csak DeepSeek”: más gép fordítását nem veszi át
         shared = None if only_ds or again else shared_get(a, src, roots)
         if shared:
             shared = csinositas.plain(shared)           # a színezés dobozonként külön beállítás
@@ -856,17 +868,17 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                     notify('Magyar felirat a közös tárból: %s' % short_path(saved), 6000)
                 return saved
         key = gemini_keys(a, roots)
-        use_google = a.getSetting('engine') not in ('2', '3')          # 0: Gemini+DeepSeek+Google, 1: csak Google, 2: csak Gemini, 3: csak DeepSeek
-        if again and a.getSetting('engine') != '1':
+        use_google = mode not in ('2', '3')
+        if again and mode != '1':
             use_google = False                              # újrafordításnál a szükségmegoldás nem lenne javulás
-        if a.getSetting('engine') in ('1', '3'):
+        if mode in ('1', '3'):
             key = []
-        ds_key = deepseek_key(roots) if a.getSetting('engine') not in ('1', '2') else ''
+        ds_key = deepseek_key(roots) if mode not in ('1', '2') else ''
         if only_ds and not ds_key:
             log('nincs DeepSeek-kulcs; keresett helyek: %r' % roots)
             notify('Nem találom a DeepSeek-kulcsot (Felirat/deepseek_kulcs.txt)', 8000)
             return None
-        if not key and a.getSetting('engine') not in ('1', '3'):
+        if not key and mode not in ('1', '3'):
             log('nincs Gemini-kulcs; keresett helyek: %r' % roots)
             notify('Nem találom a Gemini-kulcsot (Felirat/%s)' % KEY_FILE, 8000)
             if not use_google and not ds_key:
@@ -903,15 +915,15 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         forditas.THINK = sbool(a, 'think', True)
         forditas.SPELL = sbool(a, 'spell', True)
         start = first_engine(a, src)
-        if again and start == 'google' and a.getSetting('engine') != '1':
+        if again and start == 'google' and mode != '1':
             start = 'gemini'
-        if start == 'deepseek' and not ds_key and a.getSetting('engine') == '0':
+        if start == 'deepseek' and not ds_key and mode == '0':
             log('itt a DeepSeek lenne az első, de nincs kulcsa')
             if not quiet:
                 notify('Nem találom a DeepSeek-kulcsot, a Geminivel kezdem', 6000)
         glossary = None
         series = not src.get('film') and bool(src.get('series')) and bool(src.get('episode'))
-        use_glossary = series and sbool(a, 'glossary', True) and a.getSetting('engine') != '1'
+        use_glossary = series and sbool(a, 'glossary', True) and mode != '1'
         if use_glossary:
             import szoszedet
             glossary = szoszedet.load(a, src, series_dirs, roots, series_name)
@@ -1325,7 +1337,7 @@ def pc_transcribe(player, token, state, a, it, roots, again=False):
     NOW.update(id=iid, token=token)
     waiting = iid in posta.pending()
     try:
-        what, data = client.fetch(iid, own=a.getSetting('engine') == '3')
+        what, data = client.fetch(iid, own=engine_mode(a, {'kind': 'raiplay'}) == '3')
         if what in ('hu', 'src'):                     # egy másik doboz már kérte: rögtön használható
             posta.remember(iid, meta)
             pc_ready(a, client, iid, meta, what, data, player, state)
@@ -1420,7 +1432,7 @@ def pc_poll(player):
         if meta.get('retry', 0) > time.time():
             continue
         try:
-            what, data = client.fetch(iid, own=a.getSetting('engine') == '3')
+            what, data = client.fetch(iid, own=engine_mode(a, {'kind': 'raiplay'}) == '3')
         except posta.PostaHiba as e:
             posta_error(e)
             return

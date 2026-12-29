@@ -128,8 +128,8 @@ msgid "Ha minden Flash-modell kerete elfogyott: Flash Lite (különben Google Fo
 msgstr "Ha minden Flash-modell kerete elfogyott: Flash Lite (különben Google Fordító)"
 
 msgctxt "#32037"
-msgid "Letöltött feliratoknál kezdje ezzel"
-msgstr "Letöltött feliratoknál kezdje ezzel"
+msgid "Letöltött feliratoknál ez fordítson"
+msgstr "Letöltött feliratoknál ez fordítson"
 
 msgctxt "#32038"
 msgid "Gemini (jobb minőség)"
@@ -144,8 +144,8 @@ msgid "iVysílání (cseh televízió)"
 msgstr "iVysílání (cseh televízió)"
 
 msgctxt "#32041"
-msgid "iVysílánínál kezdje ezzel"
-msgstr "iVysílánínál kezdje ezzel"
+msgid "iVysílánínál ez fordítson"
+msgstr "iVysílánínál ez fordítson"
 
 msgctxt "#32042"
 msgid "Translate STVR (Slovak public TV)"
@@ -153,7 +153,7 @@ msgstr "STVR (szlovák közmédia)"
 
 msgctxt "#32043"
 msgid "STVR: translation engine"
-msgstr "STVR-nél kezdje ezzel"
+msgstr "STVR-nél ez fordítson"
 
 msgctxt "#32044"
 msgid "Manage machine translations (list, delete)"
@@ -165,7 +165,7 @@ msgstr "TF1+ (francia)"
 
 msgctxt "#32046"
 msgid "TF1+: start with"
-msgstr "TF1+-nál kezdje ezzel"
+msgstr "TF1+-nál ez fordítson"
 
 msgctxt "#32047"
 msgid "Swiss public media (RTS Play, RSI Play, SRF Play)"
@@ -173,7 +173,7 @@ msgstr "Svájci közmédia (RTS Play, RSI Play, SRF Play)"
 
 msgctxt "#32048"
 msgid "Swiss public media: start with"
-msgstr "Svájci közmédiánál kezdje ezzel"
+msgstr "Svájci közmédiánál ez fordítson"
 
 msgctxt "#32049"
 msgid "   RTS Play (French)"
@@ -193,7 +193,7 @@ msgstr "TVP VOD (lengyel)"
 
 msgctxt "#32053"
 msgid "TVP VOD: start with"
-msgstr "TVP VOD-nál kezdje ezzel"
+msgstr "TVP VOD-nál ez fordítson"
 
 msgctxt "#32054"
 msgid "Player.pl (Polish TVN)"
@@ -201,7 +201,7 @@ msgstr "Player.pl (lengyel TVN)"
 
 msgctxt "#32055"
 msgid "Player.pl: start with"
-msgstr "Player.pl-nél kezdje ezzel"
+msgstr "Player.pl-nél ez fordítson"
 
 msgctxt "#32056"
 msgid "france.tv (French public TV)"
@@ -209,7 +209,7 @@ msgstr "france.tv (francia közmédia)"
 
 msgctxt "#32057"
 msgid "france.tv: start with"
-msgstr "france.tv-nél kezdje ezzel"
+msgstr "france.tv-nél ez fordítson"
 
 msgctxt "#32058"
 msgid "DR TV (Danish public TV)"
@@ -217,7 +217,7 @@ msgstr "DR TV (dán közmédia)"
 
 msgctxt "#32059"
 msgid "DR TV: start with"
-msgstr "DR TV-nél kezdje ezzel"
+msgstr "DR TV-nél ez fordítson"
 
 msgctxt "#32060"
 msgid "SVT Play (Swedish public TV)"
@@ -225,7 +225,7 @@ msgstr "SVT Play (svéd közmédia)"
 
 msgctxt "#32061"
 msgid "SVT Play: start with"
-msgstr "SVT Play-nél kezdje ezzel"
+msgstr "SVT Play-nél ez fordítson"
 
 msgctxt "#32062"
 msgid "RÚV (Icelandic public TV)"
@@ -233,7 +233,7 @@ msgstr "RÚV (izlandi közmédia)"
 
 msgctxt "#32063"
 msgid "RÚV: start with"
-msgstr "RÚV-nál kezdje ezzel"
+msgstr "RÚV-nál ez fordítson"
 
 msgctxt "#32064"
 msgid "NRK TV (Norwegian public TV)"
@@ -241,7 +241,7 @@ msgstr "NRK TV (norvég közmédia)"
 
 msgctxt "#32065"
 msgid "NRK TV: start with"
-msgstr "NRK-nál kezdje ezzel"
+msgstr "NRK-nál ez fordítson"
 
 msgctxt "#32066"
 msgid "Show log (troubleshooting)"
@@ -253,7 +253,7 @@ msgstr "RTV Slovenija (szlovén közmédia)"
 
 msgctxt "#32068"
 msgid "RTV Slovenija: start with"
-msgstr "RTV Slovenijánál kezdje ezzel"
+msgstr "RTV Slovenijánál ez fordítson"
 
 msgctxt "#32069"
 msgid "Yle Areena (Finnish public TV)"
@@ -261,7 +261,7 @@ msgstr "Yle Areena (finn közmédia)"
 
 msgctxt "#32070"
 msgid "Yle Areena: start with"
-msgstr "Yle Areenánál kezdje ezzel"
+msgstr "Yle Areenánál ez fordítson"
 
 msgctxt "#32071"
 msgid "TVR+ (Romanian public TV)"
@@ -269,7 +269,7 @@ msgstr "TVR+ (román közmédia)"
 
 msgctxt "#32072"
 msgid "TVR+: start with"
-msgstr "TVR+-nál kezdje ezzel"
+msgstr "TVR+-nál ez fordítson"
 
 msgctxt "#32073"
 msgid "Yle: a svéd feliratot fordítsa elsőként (ha nincs, a finnt)"
@@ -285,7 +285,7 @@ msgstr "BBC iPlayer (brit közmédia)"
 
 msgctxt "#32076"
 msgid "BBC iPlayer: start with"
-msgstr "BBC iPlayernél kezdje ezzel"
+msgstr "BBC iPlayernél ez fordítson"
 
 msgctxt "#32077"
 msgid "RTÉ Player (Irish public TV)"
@@ -293,7 +293,7 @@ msgstr "RTÉ Player (ír közmédia)"
 
 msgctxt "#32078"
 msgid "RTÉ Player: start with"
-msgstr "RTÉ Playernél kezdje ezzel"
+msgstr "RTÉ Playernél ez fordítson"
 
 msgctxt "#32079"
 msgid "ORF ON (Austrian public TV)"
@@ -301,7 +301,7 @@ msgstr "ORF ON (osztrák közmédia)"
 
 msgctxt "#32080"
 msgid "ORF ON: start with"
-msgstr "ORF ON-nál kezdje ezzel"
+msgstr "ORF ON-nál ez fordítson"
 
 msgctxt "#32081"
 msgid "Subtitles from the PC"
@@ -340,12 +340,12 @@ msgid "DeepSeek (ha nem megy: Gemini, majd Google Fordító)"
 msgstr "DeepSeek (ha nem megy: Gemini, majd Google Fordító)"
 
 msgctxt "#32090"
-msgid "RaiPlaynél kezdje ezzel"
-msgstr "RaiPlaynél kezdje ezzel"
+msgid "RaiPlaynél ez fordítson"
+msgstr "RaiPlaynél ez fordítson"
 
 msgctxt "#32091"
-msgid "Mediasetnél kezdje ezzel"
-msgstr "Mediasetnél kezdje ezzel"
+msgid "Mediasetnél ez fordítson"
+msgstr "Mediasetnél ez fordítson"
 
 msgctxt "#32092"
 msgid "Minőség"
