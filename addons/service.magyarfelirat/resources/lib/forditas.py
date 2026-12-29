@@ -7,6 +7,7 @@ import http.client as httpclient
 import json
 import re
 import socket
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -191,7 +192,7 @@ PROMPT = (
     '- A sortöréseket (\\n) és a párbeszédjelet ("- ") tartsd meg.\n'
     '- Minden bemeneti elemhez pontosan egy kimeneti elem tartozzon, ugyanazzal az "i" '
     'sorszámmal; sorokat ne vonj össze és ne hagyj ki. Összesen {n} elem.\n'
-    '{heard}{joined}'
+    '{heard}{joined}{glossary}'
     '- Csak a JSON-tömböt add vissza: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
     '{before}Sorok:\n{lines}'
 )
@@ -208,6 +209,15 @@ JOINED = (
     'ne kezdődjön nagybetűvel (csak ha név), és a félbehagyott elem végére ne tegyél pontot. Egyik elem se maradjon '
     'üres. A válaszban csak "i" és "t" szerepeljen.\n'
 )
+GLOSSARY = '- A sorozat szószedete és szabályai; ezeket mindig tartsd be:\n{lines}\n'
+_CTX = threading.local()          # az épp futó fordítás szószedete (szálanként, mert egyszerre több is futhat)
+
+
+def glossary_rule():
+    g = getattr(_CTX, 'glossary', '')
+    return GLOSSARY.format(lines='\n'.join('  * ' + l for l in g.split('\n'))) if g else ''
+
+
 BEFORE = (
     'Részlet ugyanebből a műsorból ("e": eredeti, "m": a már elkészült magyar). Csak a megértéshez és az egységes '
     'hangnemhez kell: ugyanúgy tegezz vagy magázz, a neveket és a visszatérő szavakat ugyanígy írd. Ezt NE fordítsd '
@@ -223,7 +233,7 @@ FIXER = (
     '- Ha hosszú, tömörítsd a lényeg megtartásával; legfeljebb két sor, soronként kb. 42 karakter (sortörés: \\n).\n'
     '- A tegezés/magázás egyezzen a szomszédos kiírásokéval; neveket ne fordíts. Ne találj ki semmit.\n'
     '- Ahol "k": 1 áll, ott a mondat a következő kiírásban folytatódik: a kettő együtt adjon ki egy mondatot.\n'
-    '{heard}'
+    '{heard}{glossary}'
     '- Csak a JSON-tömböt add vissza, minden elemhez egyet: [{{"i": 1, "t": "magyar szöveg"}}, ...]\n\n'
     'Kiírások:\n{items}'
 )
@@ -297,7 +307,7 @@ def build_prompt(lines, src, show, heard, cont, before=None):
         if cont and cont[k] and k + 1 < len(lines):
             it['k'] = 1
         items.append(it)
-    return PROMPT.format(heard=HEARD if heard else '', joined=JOINED if any('k' in x for x in items) else '',
+    return PROMPT.format(glossary=glossary_rule(), heard=HEARD if heard else '', joined=JOINED if any('k' in x for x in items) else '',
                          src=src, n=len(lines), lines=json.dumps(items, ensure_ascii=False),
                          before=BEFORE.format(items=json.dumps(before, ensure_ascii=False)) if before else '',
                          show=(' (a(z) „%s” című sorozatból)' % show) if show else '')
@@ -816,7 +826,7 @@ def review(cues, out, cont, src, show, ask, log, only=None, limit=40, heard=Fals
             it['k'] = 1
         items.append(it)
     prompt = FIXER.format(src=SRC_NAMES.get(src, src), show=(' („%s”)' % show) if show else '',
-                          heard=HEARD if heard else '', items=json.dumps(items, ensure_ascii=False))
+                          glossary=glossary_rule(), heard=HEARD if heard else '', items=json.dumps(items, ensure_ascii=False))
     new = ask(prompt, [out[i] for i in idx])
     trial = list(out)
     for i, t in zip(idx, new):
@@ -845,12 +855,14 @@ class Incomplete(Exception):
 
 
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
-                   progress=None, log=lambda m: None, start_at=0, google_first=False, heard=False, deepseek=''):
+                   progress=None, log=lambda m: None, start_at=0, google_first=False, heard=False, deepseek='',
+                   deepseek_first=False, glossary=''):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
     Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
     a további munkát, Incomplete kivételt dob a részeredménnyel."""
     global LOG
     LOG = log
+    _CTX.glossary = glossary
     DS_USED.update({'in': 0, 'hit': 0, 'out': 0, 'usd': 0.0})
     texts = [b for _, b in cues]
     out = list(texts)
@@ -883,6 +895,23 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     def engine_name():
         return 'Gemini' if ki == 0 else 'Gemini (tartalékkulcs)'
 
+    def by_deepseek(piece, pc, before):
+        nonlocal ds_ok, ds_fails, reason
+        try:
+            done = deepseek_translate(piece, deepseek, sname, show, heard=heard, cont=pc, before=before)
+            engines.add('DeepSeek')
+            return done
+        except (QuotaError, KeyError_) as e:
+            log('DeepSeek: %s' % e)
+            reason = (reason + '; ' if reason else '') + str(e)
+            ds_ok = False
+        except Exception as e:
+            log('DeepSeek hiba: %r' % e)
+            reason = (reason + '; ' if reason else '') + 'DeepSeek-hiba'
+            ds_fails += 1
+            ds_ok = ds_fails < 2                        # másodszorra már nem várunk rá
+        return None
+
     for k, (a, b) in enumerate(parts):
         piece, pc, before = texts[a:b], cont[a:b], context(a)
         done, by_ai = None, False
@@ -893,6 +922,10 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             except Exception as e:
                 log('Google Fordító (első választás) nem megy: %r – Geminire váltok' % e)
                 google_ok = False
+        ds_tried = done is None and deepseek_first and ds_ok
+        if ds_tried:                                  # szolgáltatónként kérhető: DeepSeek elsőként
+            done = by_deepseek(piece, pc, before)
+            by_ai = done is not None
         while done is None and gemini_ok:
             cur = keys[ki]
             try:
@@ -935,20 +968,9 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                     log('Gemini megint hibázott: %r' % e2)
                     reason = 'Gemini-hiba: %s' % str(e2)[:70]
                     break
-        if done is None and ds_ok:
-            try:
-                done = deepseek_translate(piece, deepseek, sname, show, heard=heard, cont=pc, before=before)
-                by_ai = True
-                engines.add('DeepSeek')
-            except (QuotaError, KeyError_) as e:
-                log('DeepSeek: %s' % e)
-                reason = (reason + '; ' if reason else '') + str(e)
-                ds_ok = False
-            except Exception as e:
-                log('DeepSeek hiba: %r' % e)
-                reason = (reason + '; ' if reason else '') + 'DeepSeek-hiba'
-                ds_fails += 1
-                ds_ok = ds_fails < 2                    # másodszorra már nem várunk rá
+        if done is None and ds_ok and not ds_tried:
+            done = by_deepseek(piece, pc, before)
+            by_ai = done is not None
         if done is None and google_ok:
             try:
                 done = google_translate(piece, src, cont=pc)
@@ -971,7 +993,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             time.sleep(4)                               # ne fussunk bele a percenkénti keretbe
     if smart and (gemini_ok or ds_ok):
         def ask(prompt, now):
-            if gemini_ok:
+            if gemini_ok and not (deepseek_first and ds_ok):
                 time.sleep(4)
                 return gemini_translate(now, keys[ki], model, sname, prompt=prompt)
             return deepseek_translate(now, deepseek, sname, prompt=prompt)
@@ -982,3 +1004,18 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     if DS_USED['out']:
         log('DeepSeek-fogyasztás: %d be + %d ki token, becsült ár %.3f USD' % (DS_USED['in'], DS_USED['out'], DS_USED['usd']))
     return [(cues[i][0], out[i]) for i in range(len(cues))], engines
+
+
+def ask_lines(prompt, n, keys, model='', deepseek='', deepseek_first=False, log=lambda m: None):
+    """Egyetlen kérés, amelyre legfeljebb n rövid sor a válasz (szószedethez). Üres lista, ha nem megy."""
+    ways = [('Gemini', k) for k in keys] + ([('DeepSeek', deepseek)] if deepseek else [])
+    if deepseek_first:
+        ways.reverse()
+    for name, key in ways:
+        try:
+            if name == 'Gemini':
+                return [x for x in gemini_translate([''] * n, key, model, prompt=prompt) if x]
+            return [x for x in deepseek_translate([''] * n, key, prompt=prompt) if x]
+        except Exception as e:
+            log('%s, szószedet: %s' % (name, str(e)[:100]))
+    return []

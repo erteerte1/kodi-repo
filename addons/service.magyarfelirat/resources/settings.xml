@@ -15,52 +15,58 @@
     <setting id="action2" label="32066" type="action" action="RunScript(service.magyarfelirat,naplo)"/>
     <setting type="lsep" label="32022"/>
     <setting id="tr_raiplay" type="bool" label="32023" default="true"/>
+    <setting id="raiplay_engine" type="enum" label="32090" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_mediaset" type="bool" label="32024" default="true"/>
+    <setting id="mediaset_engine" type="enum" label="32091" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_ivysilani" type="bool" label="32040" default="true"/>
-    <setting id="iv_engine" type="enum" label="32041" lvalues="32038|32039" default="1" visible="eq(-1,true)"/>
+    <setting id="iv_engine" type="enum" label="32041" lvalues="32038|32039|32089" default="1" visible="eq(-1,true)"/>
     <setting id="tr_stvr" type="bool" label="32042" default="true"/>
-    <setting id="stvr_engine" type="enum" label="32043" lvalues="32038|32039" default="1" visible="eq(-1,true)"/>
+    <setting id="stvr_engine" type="enum" label="32043" lvalues="32038|32039|32089" default="1" visible="eq(-1,true)"/>
     <setting id="tr_tf1" type="bool" label="32045" default="true"/>
-    <setting id="tf1_engine" type="enum" label="32046" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="tf1_engine" type="enum" label="32046" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_srgssr" type="bool" label="32047" default="true"/>
-    <setting id="srgssr_engine" type="enum" label="32048" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="srgssr_engine" type="enum" label="32048" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_srg_rts" type="bool" label="32049" default="true" visible="eq(-2,true)"/>
     <setting id="tr_srg_rsi" type="bool" label="32050" default="true" visible="eq(-3,true)"/>
     <setting id="tr_srg_srf" type="bool" label="32051" default="false" visible="eq(-4,true)"/>
     <setting id="tr_tvp" type="bool" label="32052" default="true"/>
-    <setting id="tvp_engine" type="enum" label="32053" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="tvp_engine" type="enum" label="32053" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_playerpl" type="bool" label="32054" default="true"/>
-    <setting id="playerpl_engine" type="enum" label="32055" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="playerpl_engine" type="enum" label="32055" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_francetv" type="bool" label="32056" default="true"/>
-    <setting id="francetv_engine" type="enum" label="32057" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="francetv_engine" type="enum" label="32057" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_dr" type="bool" label="32058" default="true"/>
-    <setting id="dr_engine" type="enum" label="32059" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="dr_engine" type="enum" label="32059" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_svt" type="bool" label="32060" default="true"/>
-    <setting id="svt_engine" type="enum" label="32061" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="svt_engine" type="enum" label="32061" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_ruv" type="bool" label="32062" default="true"/>
-    <setting id="ruv_engine" type="enum" label="32063" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="ruv_engine" type="enum" label="32063" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_nrk" type="bool" label="32064" default="true"/>
-    <setting id="nrk_engine" type="enum" label="32065" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="nrk_engine" type="enum" label="32065" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_rtvslo" type="bool" label="32067" default="true"/>
-    <setting id="rtvslo_engine" type="enum" label="32068" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="rtvslo_engine" type="enum" label="32068" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_yle" type="bool" label="32069" default="true"/>
-    <setting id="yle_engine" type="enum" label="32070" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="yle_engine" type="enum" label="32070" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="yle_swedish" type="bool" label="32073" default="true" visible="eq(-2,true)"/>
     <setting id="tr_tvr" type="bool" label="32071" default="true"/>
-    <setting id="tvr_engine" type="enum" label="32072" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="tvr_engine" type="enum" label="32072" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_bbc" type="bool" label="32075" default="true"/>
-    <setting id="bbc_engine" type="enum" label="32076" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="bbc_engine" type="enum" label="32076" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_rte" type="bool" label="32077" default="true"/>
-    <setting id="rte_engine" type="enum" label="32078" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="rte_engine" type="enum" label="32078" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_orf" type="bool" label="32079" default="true"/>
-    <setting id="orf_engine" type="enum" label="32080" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="orf_engine" type="enum" label="32080" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting id="tr_other" type="bool" label="32025" default="false"/>
     <setting id="tr_downloaded" type="bool" label="32035" default="true"/>
-    <setting id="dl_engine" type="enum" label="32037" lvalues="32038|32039" default="0" visible="eq(-1,true)"/>
+    <setting id="dl_engine" type="enum" label="32037" lvalues="32038|32039|32089" default="0" visible="eq(-1,true)"/>
     <setting type="lsep" label="32026"/>
     <setting id="engine" type="enum" label="32027" lvalues="32028|32029|32030|32088" default="0"/>
     <setting id="gemini_key" type="text" label="32031" default="" option="hidden"/>
     <setting id="allow_lite" type="bool" label="32036" default="true"/>
+    <setting type="lsep" label="32092"/>
+    <setting id="glossary" type="bool" label="32093" default="true"/>
+    <setting id="clean_sdh" type="bool" label="32094" default="true"/>
+    <setting id="polish" type="bool" label="32095" default="true"/>
     <setting type="lsep" label="32032"/>
     <setting id="model" type="text" label="32033" default=""/>
     <setting id="prefetch" type="bool" label="32034" default="true"/>

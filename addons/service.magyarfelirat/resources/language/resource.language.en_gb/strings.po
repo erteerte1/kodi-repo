@@ -92,7 +92,7 @@ msgid "Fordítómotor"
 msgstr ""
 
 msgctxt "#32028"
-msgid "Gemini, ha elfogy: DeepSeek (ha van kulcsa), majd Google Fordító"
+msgid "1. Gemini, 2. ha elfogy: DeepSeek, 3. Google Fordító"
 msgstr ""
 
 msgctxt "#32029"
@@ -332,5 +332,33 @@ msgid "Upload existing Hungarian subtitles to the shared store"
 msgstr ""
 
 msgctxt "#32088"
-msgid "Csak DeepSeek (kipróbáláshoz)"
+msgid "Csak DeepSeek"
+msgstr ""
+
+msgctxt "#32089"
+msgid "DeepSeek (ha nem megy: Gemini, majd Google Fordító)"
+msgstr ""
+
+msgctxt "#32090"
+msgid "RaiPlaynél kezdje ezzel"
+msgstr ""
+
+msgctxt "#32091"
+msgid "Mediasetnél kezdje ezzel"
+msgstr ""
+
+msgctxt "#32092"
+msgid "Minőség"
+msgstr ""
+
+msgctxt "#32093"
+msgid "Szószedet sorozatonként (szoszedet.txt a sorozat mappájában)"
+msgstr ""
+
+msgctxt "#32094"
+msgid "Zajleírások kihagyása (pl. [zene], (nevet))"
+msgstr ""
+
+msgctxt "#32095"
+msgid "Szebb sortörés, magyar írásjelek, hosszabb olvasási idő"
 msgstr ""

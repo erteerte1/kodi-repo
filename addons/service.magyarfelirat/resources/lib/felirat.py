@@ -770,35 +770,26 @@ def _apply_async(player, path, token, state):
     t.start()
 
 
-def google_first(a, src):
-    """Letöltött feliratnál és az iVysíláninál beállítható, hogy a Google Fordítóval kezdjen."""
+ENGINE_SETTING = {'ivysilani': 'iv_engine'}          # a többinél: <csatorna>_engine
+STARTS = ('gemini', 'google', 'deepseek')
+
+
+def first_engine(a, src):
+    """Melyik fordítóval kezdjen: szolgáltatónként (és a letöltött feliratoknál) külön beállítható."""
+    kind = src.get('kind') or ''
     if src.get('downloaded'):
-        return a.getSetting('dl_engine') == '1'
-    if src.get('kind') == 'ivysilani':
-        return (a.getSetting('iv_engine') or '1') == '1'
-    if src.get('kind') == 'stvr':
-        return (a.getSetting('stvr_engine') or '1') == '1'
-    if src.get('kind') == 'tf1':
-        return (a.getSetting('tf1_engine') or '0') == '1'
-    if src.get('kind') == 'srgssr':
-        return (a.getSetting('srgssr_engine') or '0') == '1'
-    if src.get('kind') == 'tvp':
-        return (a.getSetting('tvp_engine') or '0') == '1'
-    if src.get('kind') == 'playerpl':
-        return (a.getSetting('playerpl_engine') or '0') == '1'
-    if src.get('kind') == 'francetv':
-        return (a.getSetting('francetv_engine') or '0') == '1'
-    if src.get('kind') == 'dr':
-        return (a.getSetting('dr_engine') or '0') == '1'
-    if src.get('kind') == 'svt':
-        return (a.getSetting('svt_engine') or '0') == '1'
-    if src.get('kind') == 'ruv':
-        return (a.getSetting('ruv_engine') or '0') == '1'
-    if src.get('kind') == 'nrk':
-        return (a.getSetting('nrk_engine') or '0') == '1'
-    if src.get('kind') in ('rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf'):
-        return (a.getSetting(src['kind'] + '_engine') or '0') == '1'
-    return False
+        value = a.getSetting('dl_engine')
+    elif kind and kind != 'other':
+        value = a.getSetting(ENGINE_SETTING.get(kind, kind + '_engine'))
+        if not value and kind in ('ivysilani', 'stvr'):    # ezeknél alapból a Google az első
+            value = '1'
+    else:
+        value = ''
+    return STARTS[int(value)] if value in ('0', '1', '2') else 'gemini'
+
+
+def google_first(a, src):
+    return first_engine(a, src) == 'google'
 
 
 def run_translation(a, src, roots, series_dirs, player=None, token=None, state=None, quiet=False):
@@ -829,7 +820,14 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if forditas.looks_hungarian(cues):
             log('a forrásfelirat már magyar, nem fordítom')
             return None
-        only_ds = a.getSetting('engine') == '3'             # „Csak DeepSeek”: kipróbáláshoz, a közös tárat kihagyva
+        raw = cues
+        if sbool(a, 'clean_sdh', True):
+            import csinositas
+            cues = csinositas.clean(cues)
+            if len(cues) != len(raw):
+                log('zajleírások kivéve: %d kiírás' % (len(raw) - len(cues)))
+        src = dict(src, cues=cues, raw=raw)
+        only_ds = a.getSetting('engine') == '3'             # „Csak DeepSeek”: más gép fordítását nem veszi át
         shared = None if only_ds else shared_get(a, src, roots)
         if shared:
             saved = forras.save(shared, series_dirs, roots, series_name, src.get('season'),
@@ -884,17 +882,36 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             except Exception:
                 start_at = 0
         forditas.ALLOW_LITE = sbool(a, 'allow_lite', True)
+        start = first_engine(a, src)
+        if start == 'deepseek' and not ds_key and a.getSetting('engine') == '0':
+            log('itt a DeepSeek lenne az első, de nincs kulcsa')
+            if not quiet:
+                notify('Nem találom a DeepSeek-kulcsot, a Geminivel kezdem', 6000)
+        glossary = None
+        series = not src.get('film') and bool(src.get('series')) and bool(src.get('episode'))
+        use_glossary = series and sbool(a, 'glossary', True) and a.getSetting('engine') != '1'
+        if use_glossary:
+            import szoszedet
+            glossary = szoszedet.load(a, src, series_dirs, roots, series_name)
+            if glossary:
+                log('szószedet: %d sor' % len(szoszedet.rules(glossary).split('\n')))
+        model = (a.getSetting('model') or '').strip()
         hu, engines = forditas.translate_cues(
-            cues, key=key, model=(a.getSetting('model') or '').strip(), src=src.get('lang', 'it'),
+            cues, key=key, model=model, src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
-            start_at=start_at, google_first=google_first(a, src),
+            start_at=start_at, google_first=start == 'google', deepseek_first=start == 'deepseek',
+            glossary=szoszedet.rules(glossary) if glossary else '',
             heard=bool(src.get('heard')), deepseek=ds_key)
-        text = forditas.build_srt(hu)
+        final_cues = hu
+        if sbool(a, 'polish', True):
+            import csinositas
+            final_cues = csinositas.polish(hu)
+        text = forditas.build_srt(final_cues)
         saved = forras.save(text, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
         # szükségből (elfogyott keret miatt) Google-lel készült fordítást nem osztunk meg: a többi doboz készíthet jobbat
-        if not only_ds and (google_first(a, src) or not any(e.startswith('Google') for e in engines)):
+        if (start == 'google' or not any(e.startswith('Google') for e in engines)):
             shared_put(a, src, roots, text)
         token = holder['token']                   # ha közben újraindult a rész, az új lejátszás kapja
         if player is not None and (state['token'] != token or not player.isPlayingVideo()):
@@ -907,6 +924,13 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 with open(final, 'w', encoding='utf-8') as f:
                     f.write(text)
             _apply_async(player, final, token, state)
+        if use_glossary and saved:
+            if glossary is not None:
+                szoszedet.keep(glossary, re.sub(r'[^\\/]+$', '', saved), series_name)
+            elif not all(e.startswith('Google') for e in engines):
+                szoszedet.create(a, src, cues, [b for _, b in hu], roots, saved, series_name,
+                                 lambda prompt, n: forditas.ask_lines(prompt, n, key, model, ds_key,
+                                                                      start == 'deepseek' or 'DeepSeek' in engines, log))
         if not saved:
             notify('A magyar feliratot nem tudtam elmenteni', 6000)
         elif not quiet:
@@ -1020,12 +1044,13 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
 
 
 # ---------------------------------------------------------------- közös tár: amit egy doboz lefordított, a többi megkapja
-def shared_fits(text, cues):
-    """Csak akkor használjuk a közös fordítást, ha ugyanehhez a felirathoz készült (egyezik az időzítés)."""
+def shared_fits(text, cues, raw=None):
+    """Csak akkor használjuk a közös fordítást, ha ugyanehhez a felirathoz készült. Csak a kezdések számítanak
+    (a kiírások végét mi is kitolhatjuk), és a kivett zajleírások hiányozhatnak belőle."""
     import forditas
-    got = {t for t, _ in forditas.parse_subs(text)}
-    own = {t for t, _ in cues}
-    return bool(own) and len(got & own) >= 0.95 * max(len(got), len(own))
+    start = lambda c: {t.split(' ')[0] for t, _ in c}
+    got, own, whole = start(forditas.parse_subs(text)), start(cues), start(raw or cues)
+    return bool(own) and bool(got) and len(got & own) >= 0.95 * len(own) and len(got & whole) >= 0.95 * len(got)
 
 
 def shared_get(a, src, roots):
@@ -1046,7 +1071,7 @@ def shared_get(a, src, roots):
         if text:
             return text
         text = client.read(path)
-        if text and shared_fits(text, src['cues']):
+        if text and shared_fits(text, src['cues'], src.get('raw')):
             log('a közös tárból: %s' % path)
             return text
         if text:
@@ -1255,8 +1280,6 @@ def pc_ready(a, client, iid, meta, what, text, player, state):
         posta.forget(iid)
         if playing is None:
             notify('Elkészült a magyar felirat: %s' % (meta['title'] or meta['series']), 8000)
-    if a.getSetting('engine') == '3':                 # próbafordítást nem osztunk meg
-        return
     try:
         f = xbmcvfs.File(saved)
         hu = forditas.decode(bytes(f.readBytes()))
