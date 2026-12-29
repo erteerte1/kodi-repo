@@ -21,6 +21,8 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
+from leiras import Idegen, fordit, idegen
+
 # ---- Magyar felirat előfordítás: „mfprefetch=1” esetén nincs lejátszás, a rész feliratát csak
 # bejelentjük (magyarfelirat.prefetch), így a fordító a következő részt előre lefordíthatja.
 import sys as _mf_sys
@@ -217,10 +219,32 @@ def add_item(label, url, plot='', thumb='', fanart='', folder=True, playable=Fal
         li.setProperty('IsPlayable', 'true')
     if cm:
         li.addContextMenuItems(cm)
-    xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+    _sorok.append((url, li, folder, plot))
+
+
+_sorok = []
+
+
+def leirasok():
+    """Az összegyűlt sorok idegen nyelvű leírásait egyben fordítja le."""
+    rows = [(li, p) for _, li, _, p in _sorok if isinstance(p, Idegen)]
+    if not rows or xbmcaddon.Addon().getSetting('leiras_hu') == 'false':
+        return
+    hu = fordit([p[len(p.elotag):] for _, p in rows], 'is', profile_path('leirasok.json'), log)
+    for li, p in rows:
+        t = hu.get(p[len(p.elotag):])
+        if t:
+            li.getVideoInfoTag().setPlot(p.elotag + t)
 
 
 def end(content='videos'):
+    try:
+        leirasok()
+    except Exception as e:
+        log('leírások: %r' % e, xbmc.LOGWARNING)
+    for url, li, folder, _ in _sorok:
+        xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+    del _sorok[:]
     xbmcplugin.setContent(HANDLE, content)
     xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=False)
 
@@ -239,9 +263,9 @@ def add_program(p):
     if not pid:
         return False
     title = p.get('title') or ''
-    plot = p.get('description') or p.get('short_description') or ''
+    plot = idegen(p.get('description') or p.get('short_description'))
     if p.get('foreign_title') and p['foreign_title'] != title:
-        plot = '[B]%s[/B]\n%s' % (p['foreign_title'], plot)
+        plot = idegen(plot, '[B]%s[/B]\n' % p['foreign_title'])
     eps = p.get('episodes') or []
     if len(eps) == 1 and 'episodes' in p:
         add_item(title, url_for(m='play', p=pid, e=eps[0]['id'], t=title), plot, p.get('image', ''),
@@ -271,7 +295,7 @@ def live():
         now = ((oa.get(key) or {}).get('now') or {})
         label = '[B]%s[/B]' % name + (' – ' + now['title'] if now.get('title') else '')
         add_item(label, url_for(m='live_play', c=cid, n=name, t=now.get('title') or name),
-                 now.get('description') or '', folder=False, playable=True)
+                 idegen(now.get('description')), folder=False, playable=True)
     end('videos')
 
 
@@ -339,7 +363,7 @@ def program(pid):
             marks.append(grey('VPN nélkül is'))
         if marks:
             label += '  ' + ' · '.join(marks)
-        add_item(label, url_for(m='play', p=pid, e=e['id'], t=title), e.get('description') or P.get('description') or '',
+        add_item(label, url_for(m='play', p=pid, e=e['id'], t=title), idegen(e.get('description') or P.get('description')),
                  (e.get('image') or fan or '').replace('$$IMAGESIZE$$', '960'), fan, folder=False, playable=True,
                  info={'show': show, 'season': season or (1 if P.get('reverse_episode_order') else None),
                        'episode': e.get('number'), 'duration': e.get('duration')})
@@ -384,7 +408,7 @@ def search(q=None):
             continue
         seen.add(h.get('id'))
         name = (h.get('title') or '').split(':')[0].strip()      # 'Kastljós: aznapi téma' -> 'Kastljós'
-        add_item(name or h.get('title', ''), url_for(m='program', p=h['id']), h.get('description') or '', h.get('image') or '')
+        add_item(name or h.get('title', ''), url_for(m='program', p=h['id']), idegen(h.get('description')), h.get('image') or '')
     if not hits:
         add_item(grey('Nincs találat: %s' % q), url_for(m='noop'), folder=False)
     end('tvshows')
@@ -496,6 +520,7 @@ def show_debug():
 def run(argv):
     global sys_argv, HANDLE
     sys_argv, HANDLE = argv, int(argv[1])
+    del _sorok[:]
     p = dict(urllib.parse.parse_qsl(argv[2][1:]))
     m = p.get('m')
     try:

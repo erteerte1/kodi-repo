@@ -20,6 +20,8 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
+from leiras import Idegen, fordit, idegen
+
 # ---- Magyar felirat előfordítás: „mfprefetch=1” esetén nincs lejátszás, a rész feliratát csak
 # bejelentjük (magyarfelirat.prefetch), így a fordító a következő részt előre lefordíthatja.
 import sys as _mf_sys
@@ -196,10 +198,32 @@ def add_item(label, url, plot='', thumb='', fanart='', folder=True, playable=Fal
             cm = (cm or []) + [('Letöltés', 'RunPlugin(%s)' % url.replace('?m=play&', '?m=dl&', 1))]
     if cm:
         li.addContextMenuItems(cm)
-    xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+    _sorok.append((url, li, folder, plot))
+
+
+_sorok = []
+
+
+def leirasok():
+    """Az összegyűlt sorok idegen nyelvű leírásait egyben fordítja le."""
+    rows = [(li, p) for _, li, _, p in _sorok if isinstance(p, Idegen)]
+    if not rows or xbmcaddon.Addon().getSetting('leiras_hu') == 'false':
+        return
+    hu = fordit([p[len(p.elotag):] for _, p in rows], 'no', profile_path('leirasok.json'), log)
+    for li, p in rows:
+        t = hu.get(p[len(p.elotag):])
+        if t:
+            li.getVideoInfoTag().setPlot(p.elotag + t)
 
 
 def end(content='videos'):
+    try:
+        leirasok()
+    except Exception as e:
+        log('leírások: %r' % e, xbmc.LOGWARNING)
+    for url, li, folder, _ in _sorok:
+        xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+    del _sorok[:]
     xbmcplugin.setContent(HANDLE, content)
     xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=False)
 
@@ -274,7 +298,7 @@ def add_plug(pl):
     t = pl.get('targetType')
     c = pl.get('displayContractContent') or {}
     title = c.get('contentTitle') or ''
-    plot = c.get('description') or ''
+    plot = idegen(c.get('description'))
     thumb = pick_img((c.get('displayContractImage') or {}).get('webImages'))
     tgt = pl.get(t) or {}
     blocked = (tgt.get('usageRights') or {}).get('isGeoBlocked', True)
@@ -297,7 +321,7 @@ def series_meta(sid):
 def series(sid):
     d, typ, title, head, seasons = series_meta(sid)
     fan = pick_img(head.get('backdropImage') or head.get('image'), 1920)
-    plot = (head.get('titles') or {}).get('subtitle') or ''
+    plot = idegen((head.get('titles') or {}).get('subtitle'))
     if typ == 'news' or (seasons and not seasons[0][0].isdigit()):
         # hírműsor: havi „évadok”, a legfrissebb elöl
         add_item('[B]Legújabb adások[/B]', url_for(m='season', s=sid, n=seasons[0][0] if seasons else ''), plot, fan, fan)
@@ -334,7 +358,7 @@ def season(sid, name):
         if not pid:
             continue
         t = (e.get('titles') or {}).get('title') or ''
-        plot = (e.get('titles') or {}).get('subtitle') or ''
+        plot = idegen((e.get('titles') or {}).get('subtitle'))
         blocked = ((e.get('usageRights') or {}).get('geoBlock') or {}).get('isGeoBlocked', True)
         avail = (e.get('availability') or {}).get('status')
         label = t + geo_mark(blocked)
@@ -391,9 +415,9 @@ def search(q=None):
         thumb = pick_img((hit.get('image') or {}).get('webImages'))
         parts = url.split('/')
         if h.get('type') == 'serie' and len(parts) >= 2:
-            add_item(title, url_for(m='series', s=parts[1]), hit.get('description') or '', thumb)
+            add_item(title, url_for(m='series', s=parts[1]), idegen(hit.get('description')), thumb)
         elif len(parts) >= 2:
-            add_item(title, url_for(m='play', i=parts[-1], t=title), hit.get('description') or '', thumb,
+            add_item(title, url_for(m='play', i=parts[-1], t=title), idegen(hit.get('description')), thumb,
                      folder=False, playable=True)
         else:
             continue
@@ -824,6 +848,7 @@ def show_kodi_log():
 def run(argv):
     global sys_argv, HANDLE
     sys_argv, HANDLE = argv, int(argv[1])
+    del _sorok[:]
     p = dict(urllib.parse.parse_qsl(argv[2][1:]))
     m = p.get('m')
     try:

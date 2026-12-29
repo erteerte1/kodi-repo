@@ -21,6 +21,8 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
+from leiras import Idegen, fordit, idegen
+
 # ---- Magyar felirat előfordítás: „mfprefetch=1” esetén nincs lejátszás, a rész feliratát csak
 # bejelentjük (magyarfelirat.prefetch), így a fordító a következő részt előre lefordíthatja.
 import sys as _mf_sys
@@ -257,10 +259,32 @@ def add_item(label, url, plot='', thumb='', fanart='', folder=True, playable=Fal
         li.setProperty('IsPlayable', 'true')
     if cm:
         li.addContextMenuItems(cm)
-    xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+    _sorok.append((url, li, folder, plot))
+
+
+_sorok = []
+
+
+def leirasok():
+    """Az összegyűlt sorok idegen nyelvű leírásait egyben fordítja le."""
+    rows = [(li, p) for _, li, _, p in _sorok if isinstance(p, Idegen)]
+    if not rows or xbmcaddon.Addon().getSetting('leiras_hu') == 'false':
+        return
+    hu = fordit([p[len(p.elotag):] for _, p in rows], 'sv', profile_path('leirasok.json'), log)
+    for li, p in rows:
+        t = hu.get(p[len(p.elotag):])
+        if t:
+            li.getVideoInfoTag().setPlot(p.elotag + t)
 
 
 def end(content='videos'):
+    try:
+        leirasok()
+    except Exception as e:
+        log('leírások: %r' % e, xbmc.LOGWARNING)
+    for url, li, folder, _ in _sorok:
+        xbmcplugin.addDirectoryItem(HANDLE, url, li, folder)
+    del _sorok[:]
     xbmcplugin.setContent(HANDLE, content)
     xbmcplugin.endOfDirectory(HANDLE, cacheToDisc=False)
 
@@ -286,10 +310,10 @@ def add_teaser(t, season_title='', show_fanart=''):
     if not path:
         return False
     heading = clean(t.get('heading') or it.get('name'))
-    plot = clean(t.get('description'))
+    plot = idegen(clean(t.get('description')))
     sub = clean(t.get('subHeading'))
     if sub:
-        plot = '[B]%s[/B]\n%s' % (sub, plot)
+        plot = idegen(plot, '[B]%s[/B]\n' % sub)
     images = t.get('images') or {}
     thumb = img(images.get('wide') or images.get('cleanWide') or (it.get('images') or {}).get('cleanWide'))
     geo = (it.get('restrictions') or {}).get('onlyAvailableInSweden')
@@ -343,7 +367,7 @@ def live():
         if run_.get('name'):
             label += ' – ' + run_['name']
         add_item(label, url_for(m='play', v=cid, n=name, t=run_.get('name') or name, live=1),
-                 clean(run_.get('description')), img(run_.get('image')), folder=False, playable=True)
+                 idegen(clean(run_.get('description'))), img(run_.get('image')), folder=False, playable=True)
     end('videos')
 
 
@@ -428,7 +452,7 @@ def show(path, sel=None):
         for i, s in enumerate(sels):
             name = re.sub(r'^Säsong', 'Évad', SEL_HU.get(s.get('name'), s.get('name') or s.get('id')))
             add_item('%s %s' % (name, grey('(%d)' % len(s['items']))), url_for(m='show', p=path, s=i),
-                     clean(d.get('description')), fan, fan)
+                     idegen(clean(d.get('description'))), fan, fan)
         end('files')
         return
     chosen = sels[int(sel)] if sel is not None and int(sel) < len(sels) else (sels[0] if sels else None)
@@ -616,6 +640,7 @@ def show_debug():
 def run(argv):
     global sys_argv, HANDLE
     sys_argv, HANDLE = argv, int(argv[1])
+    del _sorok[:]
     p = dict(urllib.parse.parse_qsl(argv[2][1:]))
     m = p.get('m')
     try:

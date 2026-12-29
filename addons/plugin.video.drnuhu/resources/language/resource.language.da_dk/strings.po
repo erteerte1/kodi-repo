@@ -365,3 +365,11 @@ msgstr ""
 msgctxt "#30991"
 msgid "Automatikus VPN-váltás (OpenVPN, VPN-váltó)"
 msgstr ""
+
+msgctxt "#30992"
+msgid "Leírások"
+msgstr "Leírások"
+
+msgctxt "#30993"
+msgid "Műsorleírások fordítása magyarra (Google Fordító, ingyenes)"
+msgstr "Műsorleírások fordítása magyarra (Google Fordító, ingyenes)"

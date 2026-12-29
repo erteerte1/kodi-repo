@@ -2,6 +2,7 @@
 <settings>
   <category label="Lejátszás">
     <setting id="subs" type="bool" label="Izlandi felirat betöltése (a magyar fordításhoz kell)" default="true"/>
+    <setting id="leiras_hu" type="bool" label="Műsorleírások fordítása magyarra (Google Fordító, ingyenes)" default="true"/>
     <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.ruvhu/?m=debug)"/>
   </category>
   <category label="VPN">

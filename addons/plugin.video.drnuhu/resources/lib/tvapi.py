@@ -106,6 +106,7 @@ class Api:
         self.cleanup_every = int(get_setting('recache.cleanup'))
         self.expire_hours = int(get_setting('recache.expiration'))
         self.caching = get_setting('recache.enabled') == 'true'
+        self.pending_plots = []  # (InfoTagVideo, plot) pairs to translate before listing
         self.fetch_full_plot = get_setting('fetch.full_plot') == 'true'
         self.expire_seconds = 3600*self.expire_hours if self.expire_hours >= 0 else None
         retry = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504])
@@ -703,10 +704,14 @@ class Api:
         if self.fetch_full_plot:
             item = self.fix_item_description(item)
         tag.setTitle(title)
+        plot = ''
         if item.get('shortDescription', '') and item['shortDescription'] != 'LinkItem':
-            tag.setPlot(item['shortDescription'])
+            plot = item['shortDescription']
         if item.get('description', ''):
-            tag.setPlot(item['description'])
+            plot = item['description']
+        if plot:
+            tag.setPlot(plot)
+            self.pending_plots.append((tag, plot))
         if item.get('tagline', ''):
             tag.setPlotOutline(item['tagline'])
         if item.get('customFields') and item['customFields'].get('BroadcastTimeDK'):

@@ -28,7 +28,7 @@ import xbmcgui
 import xbmcplugin
 from xbmcvfs import translatePath
 
-from resources.lib import gui, tvapi, tvgui
+from resources.lib import gui, leiras, tvapi, tvgui
 from resources.lib.cronjob import remove_cronjob
 from resources.lib.iptvmanager import IPTVManager
 from resources.lib.kodiutils import (
@@ -329,6 +329,19 @@ class DrDkTvAddon:
     def kodi_item(self, item, is_season=False):
         return gui.kodi_item(self._plugin_url, self.api, self.menuItems, self.fanart_image, item, is_season)
 
+    def translate_plots(self):
+        """Translate the collected Danish plots to Hungarian; on any error the originals stay."""
+        pending, self.api.pending_plots = self.api.pending_plots, []
+        if not pending or not bool_setting('leiras_hu'):
+            return
+        try:
+            hu = leiras.fordit([plot for _, plot in pending], 'da', str(self.cache_path / 'leirasok.json'), log)
+            for tag, plot in pending:
+                if hu.get(plot):
+                    tag.setPlot(hu[plot])
+        except Exception as ex:
+            log(f'plot translation: {ex!r}')
+
     def listEpisodes(self, items, addSortMethods=False, seasons=False):
         directoryItems = []
         for item in items:
@@ -336,6 +349,7 @@ class DrDkTvAddon:
             if gui_item is not None:
                 directoryItems.append(gui_item)
 
+        self.translate_plots()
         xbmcplugin.setContent(self._plugin_handle, 'episodes')
         xbmcplugin.addDirectoryItems(self._plugin_handle, directoryItems)
         if addSortMethods:

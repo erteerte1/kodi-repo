@@ -132,7 +132,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.drnuhu" version="7.3.0+hu.2" name="DR TV (VPN)" provider-name="TermeHansen">
+<addon id="plugin.video.drnuhu" version="7.3.0+hu.3" name="DR TV (VPN)" provider-name="TermeHansen">
     <requires>
     <import addon="script.vpnvalto" version="1.2.1"/>
         <import addon="xbmc.python" version="3.0.1"/>
@@ -166,7 +166,7 @@
             <screenshot>resources/media/screenshot3.jpg</screenshot>
             <screenshot>resources/media/screenshot4.jpg</screenshot>
        </assets>
-       <news>7.3.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+       <news>7.3.0+hu.3: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 7.3.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
 [B]Version 7.3.0 - 2026-11-27[/B]
         - Move to DR's new drtv-platform API. The old host's editorial lists
           were frozen, so "Nye programmer" and the other front page rows
@@ -335,7 +335,7 @@ v2.3.6 (8.9.2026)
   </extension>
 </addon>
 
-<addon id="plugin.video.nrkhu" name="NRK TV (norvég közmédia)" version="1.5.3" provider-name="Tamas">
+<addon id="plugin.video.nrkhu" name="NRK TV (norvég közmédia)" version="1.6.0" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -351,7 +351,7 @@ v2.3.6 (8.9.2026)
     <description lang="hu_HU">NRK TV: élő adás, hírek (Dagsrevyen, Urix, Debatten), sorozatok, filmek, dokumentumfilmek, az összes kategória és keresés előzményekkel. A műsorok norvég feliratát a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A legtöbb műsorhoz és az élő adáshoz norvég VPN kell; ami külföldről is nézhető, azt a lista jelzi.</description>
     <summary lang="en_GB">NRK TV (Norway) live and on demand, with Norwegian subtitles</summary>
     <description lang="en_GB">Norwegian public TV catalogue and live channels; Norwegian subtitles are passed to the Hungarian translator service.</description>
-    <news>1.5.3: továbbadja a beszélők színét a Magyar felirat fordítónak (a kijelzett eredeti felirat színtelen marad). 1.5.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.5.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.5.0: automatikus VPN-váltás – megnyitáskor magától norvég szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.4.0: az akadásjavítás most a megszokott lejátszási módon működik – tekerhető, folytatható, a norvég és a magyar felirat is megjelenik. 1.3.0: az akadás oka megvan és javítva – az NRK darabjaiban a kép és a hang nincs összefésülve (előbb 4,8 mp kép, aztán a hang), emiatt a Kodi minden darabnál kifogyott a hangból és kiürítette a puffert. A folyamatos lejátszás és a letöltés most időrendben összefésüli őket. 1.2.2: a Kodi-napló nézet rövid összesítést ad. 1.2.1: a beállításokban a Kodi lejátszási naplója megnézhető (akadás vizsgálatához). 1.2.0: letöltés – egy rész helyi menüjében „Letöltés”; a „Letöltött részek” mappából akadás nélkül, felirattal és magyar fordítással játszható le. 1.1.2: a folyamatos lejátszás pótolja az NRK adásából hiányzó órajelet (PCR). 1.1.1: a folyamatos lejátszásnál a darabok összefűzése javítva (az első darabhatár után megálló kép). 1.1.0: folyamatos lejátszás – a kiegészítő maga tölti a darabokat előre (memóriában), és egyetlen folyamatos adásként adja a Kodinak, így a darabhatárokon nem áll meg; a részen belüli tekerés ilyenkor nem működik. Kikapcsolható a beállításokban. 1.0.4: felbontáskorlát (alapból 720p) a Kodi saját lejátszójánál – kisebb adatfolyam, kevesebb akadás; állítható. 1.0.3: alapból a Telenor-szerverről tölt (azzal nem akad). 1.0.2: nem kényszeríti az Akamai-szervert (az NRK választ); a beállításokban kiválasztható a letöltési szerver. 1.0.1: alapból a Kodi saját lejátszója játssza le (az InputStream Adaptive-vel pár másodpercenként megakadt); a beállításokban visszaváltható. 1.0.0: első kiadás.</news>
+    <news>1.6.0: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 1.5.3: továbbadja a beszélők színét a Magyar felirat fordítónak (a kijelzett eredeti felirat színtelen marad). 1.5.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.5.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.5.0: automatikus VPN-váltás – megnyitáskor magától norvég szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.4.0: az akadásjavítás most a megszokott lejátszási módon működik – tekerhető, folytatható, a norvég és a magyar felirat is megjelenik. 1.3.0: az akadás oka megvan és javítva – az NRK darabjaiban a kép és a hang nincs összefésülve (előbb 4,8 mp kép, aztán a hang), emiatt a Kodi minden darabnál kifogyott a hangból és kiürítette a puffert. A folyamatos lejátszás és a letöltés most időrendben összefésüli őket. 1.2.2: a Kodi-napló nézet rövid összesítést ad. 1.2.1: a beállításokban a Kodi lejátszási naplója megnézhető (akadás vizsgálatához). 1.2.0: letöltés – egy rész helyi menüjében „Letöltés”; a „Letöltött részek” mappából akadás nélkül, felirattal és magyar fordítással játszható le. 1.1.2: a folyamatos lejátszás pótolja az NRK adásából hiányzó órajelet (PCR). 1.1.1: a folyamatos lejátszásnál a darabok összefűzése javítva (az első darabhatár után megálló kép). 1.1.0: folyamatos lejátszás – a kiegészítő maga tölti a darabokat előre (memóriában), és egyetlen folyamatos adásként adja a Kodinak, így a darabhatárokon nem áll meg; a részen belüli tekerés ilyenkor nem működik. Kikapcsolható a beállításokban. 1.0.4: felbontáskorlát (alapból 720p) a Kodi saját lejátszójánál – kisebb adatfolyam, kevesebb akadás; állítható. 1.0.3: alapból a Telenor-szerverről tölt (azzal nem akad). 1.0.2: nem kényszeríti az Akamai-szervert (az NRK választ); a beállításokban kiválasztható a letöltési szerver. 1.0.1: alapból a Kodi saját lejátszója játssza le (az InputStream Adaptive-vel pár másodpercenként megakadt); a beállításokban visszaváltható. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>
@@ -674,7 +674,7 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
-<addon id="plugin.video.ruvhu" name="RÚV (izlandi közmédia)" version="1.1.3" provider-name="Tamas">
+<addon id="plugin.video.ruvhu" name="RÚV (izlandi közmédia)" version="1.2.0" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -689,7 +689,7 @@ v2.1.0 (2022-06-01)
     <description lang="hu_HU">RÚV: élő adás, izlandi sorozatok és filmek, dokumentumműsorok, angol feliratos műsorok, hírek, kategóriák, keresés előzményekkel. Az izlandi műsorok többségéhez külön izlandi felirat tartozik, ezt a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A külföldi műsorok izlandi felirata a képbe van égetve. A legtöbb műsorhoz és az élő adáshoz izlandi VPN kell.</description>
     <summary lang="en_GB">RÚV (Iceland) live and on demand, with Icelandic subtitles</summary>
     <description lang="en_GB">Icelandic public TV catalogue and live channels; Icelandic subtitles are passed to the Hungarian translator service.</description>
-    <news>1.1.3: továbbadja a beszélők színét a Magyar felirat fordítónak (a kijelzett eredeti felirat színtelen marad). 1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától izlandi szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.1: a listában külön jelzés, ha a felirat a képbe van égetve. 1.0.0: első kiadás.</news>
+    <news>1.2.0: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 1.1.3: továbbadja a beszélők színét a Magyar felirat fordítónak (a kijelzett eredeti felirat színtelen marad). 1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától izlandi szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.1: a listában külön jelzés, ha a felirat a képbe van égetve. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>
@@ -786,7 +786,7 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
-<addon id="plugin.video.svtplayhu" name="SVT Play (svéd közmédia)" version="1.1.3" provider-name="Tamas">
+<addon id="plugin.video.svtplayhu" name="SVT Play (svéd közmédia)" version="1.2.0" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -801,7 +801,7 @@ v2.1.0 (2022-06-01)
     <description lang="hu_HU">SVT Play: élő adás, hírek (Aktuellt, Rapport, Agenda), népszerű és legújabb műsorok, kategóriák, műsorok A–Ö, keresés előzményekkel. Az adásokat az InputStream Adaptive játssza le, így a külön hangsávos sorozatok is elindulnak. A műsorok nagy része Svédországon kívül is nézhető, a „csak Svédországban” jelzésűekhez és az élő adáshoz svéd VPN kell. A svéd feliratot betölti, és a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A lekérdezések azonosítói a régi SVT Play kiegészítőből (nilzen, GPL-3.0) származnak.</description>
     <summary lang="en_GB">SVT Play live and on demand, with Swedish subtitles</summary>
     <description lang="en_GB">Swedish public TV catalogue and live channels played through InputStream Adaptive; Swedish subtitles are passed to the Hungarian translator service.</description>
-    <news>1.1.3: továbbadja a beszélők színét a Magyar felirat fordítónak (a kijelzett eredeti felirat színtelen marad). 1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától svéd szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.2: a katalógust a régi SVT Play kiegészítővel azonos módon (requests modul) kéri le. 1.0.1: a katalógus kapcsolatbontása (SSL: UNEXPECTED_EOF) ellen több fejléc-változat és újrapróbálás. 1.0.0: első kiadás.</news>
+    <news>1.2.0: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 1.1.3: továbbadja a beszélők színét a Magyar felirat fordítónak (a kijelzett eredeti felirat színtelen marad). 1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától svéd szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.2: a katalógust a régi SVT Play kiegészítővel azonos módon (requests modul) kéri le. 1.0.1: a katalógus kapcsolatbontása (SSL: UNEXPECTED_EOF) ellen több fejléc-változat és újrapróbálás. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>
@@ -925,7 +925,7 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
-<addon id="plugin.video.yleareenahu" name="Yle Areena (finn közmédia)" version="1.1.2" provider-name="Tamas">
+<addon id="plugin.video.yleareenahu" name="Yle Areena (finn közmédia)" version="1.2.0" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.0"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -940,7 +940,7 @@ v2.1.0 (2022-06-01)
     <description lang="hu_HU">Yle Areena: élő adás, hírek (Yle Uutiset, A-studio), az Areena válogatásai (sorozatok, filmek, dokumentumfilmek), évadokra bontott sorozatok, keresés előzményekkel. A finn feliratot a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A műsorok nagy részéhez finn VPN kell.</description>
     <summary lang="en_GB">Yle Areena (Finland) live and on demand</summary>
     <description lang="en_GB">Finnish public TV catalogue and live channels; Finnish subtitles are passed to the Hungarian translator service.</description>
-    <news>1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától finn szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.1: a lejátszási cím lekérése a böngészőhöz hasonló fejlécekkel; pontosabb hibaüzenet. 1.0.0: első kiadás.</news>
+    <news>1.2.0: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 1.1.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 1.1.1: a Magyar felirat előfordításához (a következő rész felirata lejátszás nélkül). 1.1.0: automatikus VPN-váltás – megnyitáskor magától finn szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható. 1.0.1: a lejátszási cím lekérése a böngészőhöz hasonló fejlécekkel; pontosabb hibaüzenet. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>
