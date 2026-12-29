@@ -220,8 +220,8 @@ class Posta(object):
                 pass
         return None, None
 
-    def share_hungarian(self, iid, text):
-        self.write('kesz/%s.hu.srt' % iid, text, 'Magyar felirat', overwrite=False)
+    def share_hungarian(self, iid, text, overwrite=False):
+        self.write('kesz/%s.hu.srt' % iid, text, 'Magyar felirat', overwrite=overwrite)
 
 
 # ---------------------------------------------------------------- a doboz függő kérései

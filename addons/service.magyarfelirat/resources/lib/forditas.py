@@ -295,13 +295,25 @@ JOINED = (
     'ne kezdődjön nagybetűvel (csak ha név), és a félbehagyott elem végére ne tegyél pontot. Egyik elem se maradjon '
     'üres. A válaszban csak "i" és "t" szerepeljen.\n'
 )
+ABOUT = ('- A műsor ismertetője (csak háttér a megértéshez; olyat ne írj a feliratba, ami nem hangzik el): {text}\n')
 GLOSSARY = '- A sorozat szószedete és szabályai; ezeket mindig tartsd be:\n{lines}\n'
 _CTX = threading.local()          # az épp futó fordítás szószedete (szálanként, mert egyszerre több is futhat)
 
 
 def glossary_rule():
     g = getattr(_CTX, 'glossary', '')
-    return GLOSSARY.format(lines='\n'.join('  * ' + l for l in g.split('\n'))) if g else ''
+    about = getattr(_CTX, 'about', '')
+    return (ABOUT.format(text=about) if about else '') + \
+        (GLOSSARY.format(lines='\n'.join('  * ' + l for l in g.split('\n'))) if g else '')
+
+
+def about_text(text):
+    """A csatorna műsorleírása egy sorban, formázás nélkül, rövidre vágva."""
+    t = re.sub(r'\[/?(?:COLOR|B|I|CR|LIGHT|UPPERCASE|LOWERCASE)[^\]]*\]|<[^>]+>', ' ', text or '')
+    t = re.sub(r'\s+', ' ', re.sub(r'https?://\S+', ' ', t)).strip()
+    if len(t) > 500:
+        t = t[:500].rsplit(' ', 1)[0] + '…'
+    return t if len(t) >= 20 else ''
 
 
 BEFORE = (
@@ -943,13 +955,14 @@ class Incomplete(Exception):
 
 def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                    progress=None, log=lambda m: None, start_at=0, google_first=False, heard=False, deepseek='',
-                   deepseek_first=False, glossary=''):
+                   deepseek_first=False, glossary='', about=''):
     """Darabonként fordít. progress(kész_darab_szám, összes, eddigi_cues) minden darab után.
     Visszaad: (magyar cues, használt motor(ok) halmaza). Ha félúton minden fordító megtagadja
     a további munkát, Incomplete kivételt dob a részeredménnyel."""
     global LOG
     LOG = log
     _CTX.glossary = glossary
+    _CTX.about = about_text(about)
     DS_USED.update({'in': 0, 'hit': 0, 'out': 0, 'usd': 0.0})
     texts = [b for _, b in cues]
     out = list(texts)
@@ -1091,6 +1104,95 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     if DS_USED['out']:
         log('DeepSeek-fogyasztás: %d be + %d ki token, becsült ár %.3f USD' % (DS_USED['in'], DS_USED['out'], DS_USED['usd']))
     return [(cues[i][0], out[i]) for i in range(len(cues))], engines
+
+
+PROOF = (
+    'Te egy profi magyar filmfelirat-lektor vagy. Egy {src} nyelvű műsor{show} magyar feliratát olvasod át az '
+    'eredetivel összevetve. "e" az eredeti, "m" a mostani magyar.\n'
+    'Csak azokat az elemeket javítsd, amelyekben valódi hiba van:\n'
+    '- félreértett vagy félrefordított mondat, kimaradt fontos információ;\n'
+    '- magyartalan, szó szerint fordított vagy értelmetlen fordulat;\n'
+    '- a tegezés és a magázás indokolatlan váltakozása ugyanazok között a beszélők között;\n'
+    '- következetlenül írt név, nyelvtani vagy helyesírási hiba.\n'
+    'Ami jó, azt hagyd békén: ízlésbeli átfogalmazást ne végezz.\n'
+    'Szabályok:\n'
+    '- A javított szöveg nagyjából ugyanolyan hosszú legyen; a sortörést (\\n) és a párbeszédjelet tartsd meg.\n'
+    '- A szöveg maradjon a saját sorszámánál, ne csússzon át másik elembe. Ahol "k": 1 áll, ott a mondat a '
+    'következő elemben folytatódik.\n'
+    '- Kerüld a csúnya szavakat; szólásnál, imánál, idézetnél az ismert magyar változat a jó.\n'
+    '{heard}{glossary}'
+    '- Csak JSON-tömböt adj vissza, és csak a javított elemekkel: [{{"i": 12, "t": "javított szöveg"}}, ...] '
+    'Ha semmit sem kell javítani: []\n\n'
+    '{before}Kiírások:\n{items}'
+)
+PROOF_CHUNK = 150
+
+
+def _accept(tim, texts, old, new, cont, src):
+    """A lektor javításaiból az elfogadhatók: {sorszám: szöveg}. Az összetartozó kiírásokat együtt bírálja el."""
+    before, after = problems(tim, texts, old, cont, src), problems(tim, texts, new, cont, src)
+    good, i, n = {}, 0, len(old)
+    while i < n:
+        j = i
+        while cont[j] and j + 1 < n:
+            j += 1
+        ch = [k for k in range(i, j + 1) if new[k] != old[k]]
+        ok = bool(ch) and not any(k in after and k not in before for k in range(i, j + 1))
+        for k in ch:
+            p = _plain(new[k])
+            if not p or (p == _plain(texts[k]) and p != _plain(old[k])):
+                ok = False                                 # kiürült, vagy visszakerült az eredeti nyelvű szöveg
+            for m in (k - 1, k + 1):                       # elcsúszott: a szomszéd szövegét kapta
+                if 0 <= m < n and len(p) > 8 and p == _plain(old[m]) and p != _plain(old[k]):
+                    ok = False
+        if ok:
+            good.update((k, new[k]) for k in ch)
+        i = j + 1
+    return good
+
+
+def proofread(cues, hu, src, show, deepseek, heard=False, glossary='', about='', log=lambda m: None):
+    """Lektori kör a DeepSeekkel a kész fordításon. Visszaad: (magyar szövegek, javított kiírások száma).
+    Hiba esetén az addig javított szöveget adja; a kész fordítást nem ronthatja el."""
+    _CTX.glossary, _CTX.about = glossary, about_text(about)
+    DS_USED.update({'in': 0, 'hit': 0, 'out': 0, 'usd': 0.0})
+    tim, texts, out = [t for t, _ in cues], [b for _, b in cues], list(hu)
+    cont = continuations(cues)
+    fixed, a, n = 0, 0, len(out)
+    while a < n:
+        b = n if n - (a + PROOF_CHUNK) < 40 else _whole(a + PROOF_CHUNK, cont, n)
+        items = []
+        for k in range(a, b):
+            it = {'i': k - a + 1, 'e': texts[k], 'm': out[k]}
+            if cont[k] and k + 1 < b:
+                it['k'] = 1
+            items.append(it)
+        near = [{'e': texts[k], 'm': out[k]} for k in range(max(0, a - CONTEXT), a)]
+        prompt = PROOF.format(
+            src=SRC_NAMES.get(src, src), show=(' („%s”)' % show) if show else '', heard=HEARD if heard else '',
+            glossary=glossary_rule(), items=json.dumps(items, ensure_ascii=False),
+            before=BEFORE.format(items=json.dumps(near, ensure_ascii=False)) if near else '')
+        try:
+            new = deepseek_translate(out[a:b], deepseek, prompt=prompt)
+        except (QuotaError, KeyError_) as e:
+            log('a lektorálás megállt: %s' % e)
+            break
+        except Exception as e:
+            log('lektorálás, kihagyott részlet (%d–%d): %s' % (a + 1, b, str(e)[:100]))
+            a = b
+            continue
+        changed = sum(x != y for x, y in zip(new, out[a:b]))
+        if changed > 0.5 * (b - a):                        # ennyi valódi hiba nem lehet: nem bízunk benne
+            log('lektorálás: %d/%d kiírást írna át, ezt a részletet kihagyom' % (changed, b - a))
+        elif changed:
+            good = _accept(tim[a:b], texts[a:b], out[a:b], new, cont[a:b - 1] + [False], src)
+            for k, t in good.items():
+                out[a + k] = t
+            fixed += len(good)
+        a = b
+    log('lektorálás kész: %d javított kiírás; %d be + %d ki token, becsült ár %.3f USD'
+        % (fixed, DS_USED['in'], DS_USED['out'], DS_USED['usd']))
+    return out, fixed
 
 
 def ask_lines(prompt, n, keys, model='', deepseek='', deepseek_first=False, log=lambda m: None):

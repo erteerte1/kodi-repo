@@ -120,10 +120,38 @@ def show_log():
                                 '\n'.join(lines) or 'A napló még üres.')
 
 
+def redo():
+    """Az épp nézett rész újrafordítása; a munkát a háttérszolgáltatás végzi."""
+    import xbmc
+    dlg = xbmcgui.Dialog()
+    if not xbmc.Player().isPlayingVideo():
+        dlg.ok('Magyar felirat', 'Indítsd el azt a részt, amelyet újra akarsz fordíttatni, és lejátszás közben '
+                                 'válaszd ezt a menüpontot.')
+        return
+    if dlg.yesno('Magyar felirat', 'Újrafordítsam az épp nézett rész feliratát?[CR]A mostani a végéig a képernyőn '
+                 'marad, a régi gépi változatot félreteszem. A saját feliratodhoz nem nyúlok.',
+                 nolabel='Nem', yeslabel='Igen'):
+        xbmcgui.Window(10000).setProperty(felirat.REDO_PROP, '1')
+
+
+def menu():
+    """A Programok közül vagy a Kedvencekből indítva."""
+    items = [('Az épp nézett rész újrafordítása', redo), ('Gépi fordítások kezelése (lista, törlés)', manage),
+             ('Meglévő magyar feliratok feltöltése', upload), ('Napló', show_log),
+             ('Beállítások', lambda: xbmcaddon.Addon().openSettings())]
+    i = xbmcgui.Dialog().select('Magyar felirat', [t for t, _ in items])
+    if i >= 0:
+        items[i][1]()
+
+
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'naplo':
         show_log()
     elif len(sys.argv) > 1 and sys.argv[1] == 'feltoltes':
         upload()
-    else:
+    elif len(sys.argv) > 1 and sys.argv[1] == 'ujra':
+        redo()
+    elif len(sys.argv) > 1 and sys.argv[1] == 'lista':
         manage()
+    else:
+        menu()

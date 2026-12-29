@@ -101,7 +101,7 @@ def source_kind(it_path, prop):
     return ''
 
 
-def read_prop(min_ts=0):
+def read_prop(min_ts=0, max_age=300):
     """A kiegészítő jelzése, ha ehhez a lejátszáshoz tartozik (min_ts: a kattintás ideje)."""
     raw = xbmcgui.Window(10000).getProperty(PROP)
     if not raw:
@@ -111,7 +111,7 @@ def read_prop(min_ts=0):
     except ValueError:
         return {}
     ts = d.get('ts', 0)
-    if time.time() - ts > 300 or ts < min_ts:       # régi jelzés: nem ehhez a részhez tartozik
+    if time.time() - ts > max_age or ts < min_ts:       # régi jelzés: nem ehhez a részhez tartozik
         log('a jelzés túl régi, nem használom: %s (%.0f mp)' % (d.get('title', ''), time.time() - ts))
         return {}
     stream = (d.get('stream') or '').split('|')[0]
@@ -153,6 +153,16 @@ def _int(v):
         return None
 
 
+def rai_about(data):
+    """A rész és a műsor ismertetője a RaiPlay adataiból: ebből érti a fordító, miről van szó."""
+    out = []
+    for t in (data.get('description'), (data.get('program_info') or {}).get('description')):
+        t = re.sub(r'\s+', ' ', t).strip() if isinstance(t, str) else ''
+        if t and t not in ' '.join(out):
+            out.append(t[:400])
+    return ' '.join(out)
+
+
 def rai_episode(path_id):
     """RaiPlay rész adatai + olasz felirat letöltve: dict vagy None."""
     data = json.loads(forditas.http(rai_url(path_id), timeout=30))
@@ -172,6 +182,7 @@ def rai_episode(path_id):
         'episode': _int(data.get('episode')),
         'title': data.get('episode_title') or data.get('name') or '',
         'lang': 'it',
+        'about': rai_about(data),
     }
     urls = []
     for s in subs:
@@ -215,6 +226,7 @@ def rai_without_subs(path_id):
             'series': pi.get('name') or data.get('program_name') or '',
             'season': _int(data.get('season')), 'episode': episode,
             'title': (data.get('episode_title') if episode else '') or data.get('name') or ''}
+    meta['about'] = rai_about(data)
     if not episode:
         meta['film'] = True
         meta['title'] = meta['title'].replace('/', '.')      # „… 27/12/2026” fájlnévben is olvasható legyen

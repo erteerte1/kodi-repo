@@ -276,7 +276,7 @@ def remember_focused_item():
     LAST_ITEM.update(time=now, label=label, title=lab('ListItem.Title'),
                      path=lab('ListItem.FileNameAndPath'), container=path,
                      show=lab('ListItem.TVShowTitle'), season=lab('ListItem.Season'),
-                     episode=lab('ListItem.Episode'), folder=lab('Container.FolderName'),
+                     episode=lab('ListItem.Episode'), plot=lab('ListItem.Plot'), folder=lab('Container.FolderName'),
                      parents=ancestors(path))
 
 
@@ -548,8 +548,15 @@ def skip_source():
     return any(a in p for a in NO_SUB_ADDONS) or 'idokep.hu' in p
 
 
+PLAY = {}            # az épp futó lejátszás adatai, hogy később is újra lehessen fordítani
+REDO_PROP = 'magyarfelirat.ujra'
+
+
 def handle(player, token, state):
     a = addon()
+    it = fresh_item()
+    PLAY.clear()
+    PLAY.update(token=token, item=it, min_ts=(it.get('since', it.get('time', 0)) - 30) if it else (time.time() - 120))
     try:
         delay = int(float(a.getSetting('delay') or 2))
     except ValueError:
@@ -564,6 +571,7 @@ def handle(player, token, state):
     info = get_play_info(player)
     fill_from_plugin(info, token, state)
     log('lejátszás: %r' % info)
+    PLAY['info'] = info
     if debug:
         notify('Kiolvasva: %s | S%sE%s' % (' / '.join(info['titles'][:3]) or '?',
                info['season'] if info['season'] is not None else '?',
@@ -792,8 +800,10 @@ def google_first(a, src):
     return first_engine(a, src) == 'google'
 
 
-def run_translation(a, src, roots, series_dirs, player=None, token=None, state=None, quiet=False):
-    """Lefordítja és elmenti; ha player meg van adva, menet közben be is tölti."""
+def run_translation(a, src, roots, series_dirs, player=None, token=None, state=None, quiet=False, again=None):
+    """Lefordítja és elmenti; ha player meg van adva, menet közben be is tölti.
+    again={'old': a mostani gépi felirat vagy None}: újrafordítás. A régi felirat a végéig a képernyőn marad, és csak
+    akkor cseréljük le, ha elkészült az új; hiba esetén semmi sem változik."""
     import forditas
     import forras
     if src.get('film'):
@@ -831,7 +841,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 log('zajleírások kivéve: %d kiírás' % (len(raw) - len(cues)))
         src = dict(src, cues=cues, raw=raw)
         only_ds = a.getSetting('engine') == '3'             # „Csak DeepSeek”: más gép fordítását nem veszi át
-        shared = None if only_ds else shared_get(a, src, roots)
+        shared = None if only_ds or again else shared_get(a, src, roots)
         if shared:
             shared = csinositas.plain(shared)           # a színezés dobozonként külön beállítás
             if with_color:
@@ -847,6 +857,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 return saved
         key = gemini_keys(a, roots)
         use_google = a.getSetting('engine') not in ('2', '3')          # 0: Gemini+DeepSeek+Google, 1: csak Google, 2: csak Gemini, 3: csak DeepSeek
+        if again and a.getSetting('engine') != '1':
+            use_google = False                              # újrafordításnál a szükségmegoldás nem lenne javulás
         if a.getSetting('engine') in ('1', '3'):
             key = []
         ds_key = deepseek_key(roots) if a.getSetting('engine') not in ('1', '2') else ''
@@ -857,7 +869,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
         if not key and a.getSetting('engine') not in ('1', '3'):
             log('nincs Gemini-kulcs; keresett helyek: %r' % roots)
             notify('Nem találom a Gemini-kulcsot (Felirat/%s)' % KEY_FILE, 8000)
-            if not use_google:
+            if not use_google and not ds_key:
                 return None
             xbmc.sleep(3000)
         xbmcvfs.mkdirs(WORK_DIR)
@@ -865,7 +877,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
 
         def progress(done, total, partial):
             tok = holder['token']
-            if player is None or state['token'] != tok or not player.isPlayingVideo():
+            if again or player is None or state['token'] != tok or not player.isPlayingVideo():
                 return
             # A részleges felirat cseréje a lejátszót egy pillanatra megakaszthatja, ezért az elsőt azonnal,
             # utána legfeljebb percenként egyszer töltjük be (a végleges a fordítás végén úgyis jön).
@@ -879,7 +891,7 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 _apply_async(player, p, tok, state)
 
         if not quiet:
-            notify('Magyar felirat készül…', 5000)
+            notify('Újrafordítás folyik, addig a mostani felirat marad…' if again else 'Magyar felirat készül…', 6000)
         t0 = time.time()
         start_at = 0
         if player is not None:
@@ -889,6 +901,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 start_at = 0
         forditas.ALLOW_LITE = sbool(a, 'allow_lite', True)
         start = first_engine(a, src)
+        if again and start == 'google' and a.getSetting('engine') != '1':
+            start = 'gemini'
         if start == 'deepseek' and not ds_key and a.getSetting('engine') == '0':
             log('itt a DeepSeek lenne az első, de nincs kulcsa')
             if not quiet:
@@ -906,30 +920,63 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             cues, key=key, model=model, src=src.get('lang', 'it'),
             show=src.get('series') or series_name, use_google=use_google, progress=progress, log=log,
             start_at=start_at, google_first=start == 'google', deepseek_first=start == 'deepseek',
-            glossary=szoszedet.rules(glossary) if glossary else '',
+            glossary=szoszedet.rules(glossary) if glossary else '', about=src.get('about') or '',
             heard=bool(src.get('heard')), deepseek=ds_key)
-        final_cues = hu
-        if sbool(a, 'polish', True):
-            final_cues = csinositas.polish(hu)
-        text = forditas.build_srt(final_cues)           # ez megy a közös tárba: színek nélkül
-        own = forditas.build_srt(csinositas.colorize(final_cues, colors)) if with_color else text
+
+        def finish(lines):
+            """A magyar kiírásokból a kész szöveg: (színek nélkül, a közös tárba; a doboz saját változata)."""
+            if sbool(a, 'polish', True):
+                lines = csinositas.polish(lines)
+            plain = forditas.build_srt(lines)
+            return plain, forditas.build_srt(csinositas.colorize(lines, colors)) if with_color else plain
+
+        def load(path, own):
+            tok = holder['token']                 # ha közben újraindult a rész, az új lejátszás kapja
+            if player is None:
+                return
+            if state['token'] != tok or not player.isPlayingVideo():
+                log('a fordítás kész, de közben másik lejátszás indult, ezért nem töltöm be (token %s/%s)'
+                    % (tok, state['token']))
+                return
+            if not path:
+                path = xbmcvfs.translatePath(WORK_DIR + 'kesz.srt')
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(own)
+            _apply_async(player, path, tok, state)
+
+        text, own = finish(hu)
+        old = again.get('old') if again else None
+        if old:
+            keep_old(old)
         saved = forras.save(own, series_dirs, roots, series_name, src.get('season'),
                             src.get('episode'), src.get('title', ''), fallback_root())
+        if old and saved and os.path.normpath(saved) != os.path.normpath(old):
+            xbmcvfs.delete(old)
         log('fordítás kész (%s, %.0f mp): %s' % ('+'.join(sorted(engines)), time.time() - t0, saved))
+        load(saved, own)
+        if not saved:
+            notify('A magyar feliratot nem tudtam elmenteni', 6000)
+        elif not quiet:
+            notify('%s (%s) – %s' % ('Újrafordítva' if again else 'Magyar felirat kész',
+                                     ' + '.join(sorted(engines)), short_path(saved)), 7000)
+        if saved and ds_key and sbool(a, 'proof', False):
+            # lektori kör: a felirat közben már látszik, a javított változat a végén veszi át a helyét
+            holder['partial'] = xbmcvfs.translatePath(saved)
+            better, fixed = forditas.proofread(
+                cues, [b for _, b in hu], src.get('lang', 'it'), src.get('series') or series_name, ds_key,
+                heard=bool(src.get('heard')), glossary=szoszedet.rules(glossary) if glossary else '',
+                about=src.get('about') or '', log=log)
+            if fixed:
+                hu2 = [(t, b) for (t, _), b in zip(hu, better)]
+                text2, own2 = finish(hu2)
+                if forras.write_text(saved, own2):
+                    hu, text = hu2, text2
+                    load(saved, own2)
+                    if not quiet:
+                        notify('Lektorálva: %d kiírás javítva' % fixed, 5000)
         # szükségből (elfogyott keret miatt) Google-lel készült fordítást nem osztunk meg: a többi doboz készíthet jobbat
-        if (start == 'google' or not any(e.startswith('Google') for e in engines)):
-            shared_put(a, src, roots, text)
-        token = holder['token']                   # ha közben újraindult a rész, az új lejátszás kapja
-        if player is not None and (state['token'] != token or not player.isPlayingVideo()):
-            log('a fordítás kész, de közben másik lejátszás indult, ezért nem töltöm be (token %s/%s)'
-                % (token, state['token']))
-        if player is not None and state['token'] == token and player.isPlayingVideo():
-            final = saved
-            if not final:
-                final = xbmcvfs.translatePath(WORK_DIR + 'kesz.srt')
-                with open(final, 'w', encoding='utf-8') as f:
-                    f.write(own)
-            _apply_async(player, final, token, state)
+        if start == 'google' or not any(e.startswith('Google') for e in engines):
+            shared_put(a, src, roots, text, overwrite=bool(again))
         if use_glossary and saved:
             if glossary is not None:
                 szoszedet.keep(glossary, re.sub(r'[^\\/]+$', '', saved), series_name)
@@ -937,32 +984,42 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
                 szoszedet.create(a, src, cues, [b for _, b in hu], roots, saved, series_name,
                                  lambda prompt, n: forditas.ask_lines(prompt, n, key, model, ds_key,
                                                                       start == 'deepseek' or 'DeepSeek' in engines, log))
-        if not saved:
-            notify('A magyar feliratot nem tudtam elmenteni', 6000)
-        elif not quiet:
-            notify('Magyar felirat kész (%s) – %s' % (' + '.join(sorted(engines)), short_path(saved)), 7000)
         return saved
     except forditas.Incomplete as e:
         COOLDOWN['until'] = time.time() + 1800
         log('részleges fordítás: %s' % e)
         token = holder['token']
-        if player is not None and state['token'] == token and player.isPlayingVideo():
+        if not again and player is not None and state['token'] == token and player.isPlayingVideo():
             p = xbmcvfs.translatePath(WORK_DIR + 'reszleges_vege.srt')
             with open(p, 'w', encoding='utf-8') as f:
                 f.write(forditas.build_srt(e.cues))
             _apply_async(player, p, token, state)
         if not quiet:
-            notify('Csak részben lett magyar (%s). Később újra próbálom.' % e, 9000)
+            notify(('Az újrafordítás félbeszakadt (%s), a régi felirat marad.' if again else
+                    'Csak részben lett magyar (%s). Később újra próbálom.') % e, 9000)
         return None
     except Exception as e:
         log('fordítási hiba: %r' % e)
         if '429' in str(e) or 'kerete' in str(e) or 'nem fogad' in str(e):
             COOLDOWN['until'] = time.time() + 1800
         if not quiet:
-            notify('Nem sikerült lefordítani: %s' % str(e)[:90], 9000)
+            notify('Nem sikerült %s: %s' % ('újrafordítani, a régi felirat marad' if again else 'lefordítani', str(e)[:90]), 9000)
         return None
     finally:
         IN_PROGRESS.pop(job, None)
+
+
+def keep_old(path):
+    """A lecserélt gépi felirat félretétele mellé: <név>.srt.regi (ezt a bővítmény nem tölti be)."""
+    try:
+        f = xbmcvfs.File(path)
+        data = bytes(f.readBytes())
+        f.close()
+        import forditas
+        import forras
+        forras.write_text(path + '.regi', forditas.decode(data))
+    except Exception as e:
+        log('a régi felirat félretétele nem sikerült: %r' % e)
 
 
 def existing_translation(src):
@@ -992,16 +1049,44 @@ def existing_translation(src):
     return pick(idx, src.get('season'), src.get('episode'))
 
 
-def translate_if_possible(player, token, state, a, info, roots, paths):
-    """True, ha fordítással kezeltük a részt (akkor nem kell a régi felajánló ablak)."""
+def redo(player):
+    """Az épp nézett rész újrafordítása (gomb a beállításokban / a Programok közül indítva)."""
+    state = player.state
+    token = state['token']
+    if not player.isPlayingVideo() or PLAY.get('token') != token or not PLAY.get('info'):
+        notify('Előbb indítsd el azt a részt, amelyet újra akarsz fordíttatni', 7000)
+        return
+    a = addon()
+    roots = sub_roots(a)
+    info = PLAY['info']
+    paths = match_series(all_series_dirs(roots), info['titles'], info.get('strong')) if roots else []
+    log('újrafordítás kérve')
+    if not translate_if_possible(player, token, state, a, info, roots, paths, again=True):
+        notify('Ehhez a műsorhoz nem találok lefordítható eredeti feliratot', 8000)
+
+
+def redo_blocked(old):
+    """A saját (nem gépi) feliratot soha nem cseréljük le."""
     import forras
-    it = fresh_item()
-    min_ts = (it.get('since', it.get('time', 0)) - 30) if it else (time.time() - 120)
-    prop = forras.read_prop(min_ts)
+    if old and not forras.is_auto(old):
+        log('nem fordítom újra, mert saját felirat: %s' % old)
+        notify('Ehhez saját felirat van (%s), ahhoz nem nyúlok' % basename(old), 9000)
+        return True
+    return False
+
+
+def translate_if_possible(player, token, state, a, info, roots, paths, again=False):
+    """True, ha fordítással kezeltük a részt (akkor nem kell a régi felajánló ablak).
+    again: újrafordítás kérésre; ilyenkor a lejátszás indulásakor megjegyzett adatokból dolgozik."""
+    import forras
+    it = PLAY.get('item') or {} if again else fresh_item()
+    min_ts = PLAY.get('min_ts', 0) if again else \
+        (it.get('since', it.get('time', 0)) - 30) if it else (time.time() - 120)
+    prop = forras.read_prop(min_ts, 43200) if again else forras.read_prop(min_ts)
     kind = forras.source_kind(it.get('path', ''), prop)
     log('forrás: %s, jelzés: %s, lejátszott: %s' % (kind or '?', 'van' if prop else 'nincs',
                                                    xbmc.getInfoLabel('Player.Filenameandpath')[:120]))
-    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf') and not prop:
+    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf') and not prop and not again:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(300 if kind in ('tf1', 'francetv') else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)
@@ -1021,10 +1106,10 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
         log('nincs fordítható forrásfelirat (%s)' % (kind or '?'))
         if kind == 'yle':
             notify('Ehhez a Yle-műsorhoz nem találtam svéd vagy finn feliratot', 7000)
-        if shared_by_name(player, token, state, a, info, prop, roots):
+        if not again and shared_by_name(player, token, state, a, info, prop, roots):
             return True
         if kind == 'raiplay':
-            return pc_transcribe(player, token, state, a, it, roots)
+            return pc_transcribe(player, token, state, a, it, roots, again)
         return False
     src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']
@@ -1034,7 +1119,13 @@ def translate_if_possible(player, token, state, a, info, roots, paths):
     if not src.get('episode'):                     # nincs részszám: filmként mentjük (Felirat/Filmek)
         src['film'] = True
         src['title'] = src.get('title') or info['title'] or (info['titles'] or ['felirat'])[0]
+    if not src.get('about'):
+        src['about'] = it.get('plot') or ''
     done = existing_translation(src)
+    if again:
+        if not redo_blocked(done):
+            run_translation(a, src, roots, paths, player, token, state, again={'old': done})
+        return True
     if done:                                       # korábban már lefordítottuk: azt töltjük be
         log('már van magyar felirat ehhez (%s): %s' % (src.get('series'), done))
         apply_subtitle(player, done, token, state)
@@ -1121,14 +1212,14 @@ def shared_by_name(player, token, state, a, info, prop, roots):
         return False
 
 
-def shared_put(a, src, roots, text):
+def shared_put(a, src, roots, text, overwrite=False):
     def work():
         try:
             client = posta_client(a, roots, 'share')
             if client:
                 client.check()
                 name = '%s %s' % (src.get('series') or '', src.get('title') or '')
-                if client.write(path, text, 'Fordítás: %s' % name.strip()[:60], overwrite=False):
+                if client.write(path, text, 'Fordítás: %s' % name.strip()[:60], overwrite=overwrite):
                     log('feltéve a közös tárba: %s' % path)
         except Exception as e:                         # csak kényelem: hiba esetén a saját példány megvan
             log('közös tár (írás): %s' % e)
@@ -1188,7 +1279,7 @@ def posta_error(e):
         notify('Felirat-posta: %s' % e, 8000)
 
 
-def pc_transcribe(player, token, state, a, it, roots):
+def pc_transcribe(player, token, state, a, it, roots, again=False):
     """Felirat nélküli RaiPlay-rész: a kész leirat letöltése, vagy kérés a PC-nek. True, ha kezeltük."""
     import forras
     import posta
@@ -1208,6 +1299,21 @@ def pc_transcribe(player, token, state, a, it, roots):
     if not meta['series'] and not meta['title']:
         return False
     done = existing_translation(meta)
+    if again:
+        if redo_blocked(done):
+            return True
+        iid = posta.item_id('raiplay', path_id)
+        try:
+            what, data = client.fetch(iid, own=True)
+        except posta.PostaHiba as e:
+            posta_error(e)
+            return True
+        if what != 'src':
+            return False
+        NOW.update(id=iid, token=token)
+        posta.remember(iid, meta)
+        pc_ready(a, client, iid, meta, what, data, player, state, again={'old': done})
+        return True
     if done:
         apply_subtitle(player, done, token, state)
         if sbool(a, 'notify', True):
@@ -1245,7 +1351,7 @@ def pc_transcribe(player, token, state, a, it, roots):
         return False
 
 
-def pc_ready(a, client, iid, meta, what, text, player, state):
+def pc_ready(a, client, iid, meta, what, text, player, state, again=None):
     """Megérkezett a felirat: ha kell, lefordítjuk, elmentjük, és betöltjük, ha épp ezt a részt nézi."""
     import forditas
     import forras
@@ -1278,7 +1384,10 @@ def pc_ready(a, client, iid, meta, what, text, player, state):
             return
         log('leirat megérkezett (%d sor), fordítom: %s' % (len(cues), meta['title']))
         src = dict(meta, cues=cues, heard=True)
-        saved = run_translation(a, src, roots, dirs, playing, token, state, quiet=playing is None)
+        saved = run_translation(a, src, roots, dirs, playing, token, state, quiet=playing is None, again=again)
+        if not saved and again:
+            posta.forget(iid)
+            return
         if not saved:                                 # pl. elfogyott a keret: később újra
             entry['retry'] = time.time() + 1800
             posta.remember(iid, {'retry': entry['retry']})
@@ -1290,7 +1399,7 @@ def pc_ready(a, client, iid, meta, what, text, player, state):
         f = xbmcvfs.File(saved)
         hu = forditas.decode(bytes(f.readBytes()))
         f.close()
-        client.share_hungarian(iid, hu)
+        client.share_hungarian(iid, hu, overwrite=bool(again))
     except Exception as e:                            # csak a többi doboznak kényelem, nem baj, ha kimarad
         log('a magyar felirat megosztása nem sikerült: %r' % e)
 
@@ -1637,6 +1746,14 @@ class Player(xbmc.Player):
         self.state['file'] = None
 
 
+def _redo_safe(player):
+    try:
+        redo(player)
+    except Exception as e:
+        log('újrafordítási hiba: %r' % e)
+        notify('Az újrafordítás nem sikerült, a régi felirat marad', 7000)
+
+
 def run():
     log('elindult')
     monitor = xbmc.Monitor()
@@ -1644,8 +1761,15 @@ def run():
     t = threading.Thread(target=pc_watch, args=(player, monitor))
     t.daemon = True
     t.start()
+    home = xbmcgui.Window(10000)
+    home.clearProperty(REDO_PROP)
     while not monitor.abortRequested():
         try:
+            if home.getProperty(REDO_PROP):
+                home.clearProperty(REDO_PROP)
+                r = threading.Thread(target=_redo_safe, args=(player,))
+                r.daemon = True
+                r.start()
             if not player.isPlayingVideo() and \
                     xbmc.getCondVisibility('Window.IsActive(videos)'):
                 remember_focused_item()

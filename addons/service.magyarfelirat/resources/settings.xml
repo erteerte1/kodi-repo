@@ -11,7 +11,8 @@
   </category>
   <category label="32020">
     <setting id="translate" type="bool" label="32021" default="true"/>
-    <setting id="action1" label="32044" type="action" action="RunScript(service.magyarfelirat)"/>
+    <setting id="action1" label="32044" type="action" action="RunScript(service.magyarfelirat,lista)"/>
+    <setting id="action4" label="32097" type="action" action="RunScript(service.magyarfelirat,ujra)"/>
     <setting id="action2" label="32066" type="action" action="RunScript(service.magyarfelirat,naplo)"/>
     <setting type="lsep" label="32022"/>
     <setting id="tr_raiplay" type="bool" label="32023" default="true"/>
@@ -68,6 +69,7 @@
     <setting id="clean_sdh" type="bool" label="32094" default="true"/>
     <setting id="polish" type="bool" label="32095" default="true"/>
     <setting id="colors" type="bool" label="32096" default="false"/>
+    <setting id="proof" type="bool" label="32098" default="false"/>
     <setting type="lsep" label="32032"/>
     <setting id="model" type="text" label="32033" default=""/>
     <setting id="prefetch" type="bool" label="32034" default="true"/>

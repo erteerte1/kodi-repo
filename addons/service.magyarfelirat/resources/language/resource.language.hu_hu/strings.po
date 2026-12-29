@@ -366,3 +366,11 @@ msgstr "Szebb sortörés, magyar írásjelek, hosszabb olvasási idő"
 msgctxt "#32096"
 msgid "Beszélők színe a magyar feliratban (ahol a forrás színes)"
 msgstr "Beszélők színe a magyar feliratban (ahol a forrás színes)"
+
+msgctxt "#32097"
+msgid "Az épp nézett rész újrafordítása (lejátszás közben)"
+msgstr "Az épp nézett rész újrafordítása (lejátszás közben)"
+
+msgctxt "#32098"
+msgid "Lektori kör a DeepSeekkel (részenként kb. 1-2 cent)"
+msgstr "Lektori kör a DeepSeekkel (részenként kb. 1-2 cent)"
