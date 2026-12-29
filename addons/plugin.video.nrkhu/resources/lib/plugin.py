@@ -414,14 +414,15 @@ def save_srt(pid, i, lang, srt):
         except Exception:
             pass
     path = os.path.join(folder, '%s.%d.%s.srt' % (re.sub(r'\W', '', pid)[:40], i, lang))
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(srt)
+    import mpdsub
+    mpdsub.write(path, srt)
     return path
 
 
 def announce(path, lang, show, title, season, episode, stream):
+    import mpdsub
     xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
-        'addon': ADDON_ID, 'kind': 'nrk', 'path': path, 'lang': lang, 'series': show or title,
+        'addon': ADDON_ID, 'kind': 'nrk', 'path': mpdsub.coloured(path), 'lang': lang, 'series': show or title,
         'season': season, 'episode': episode, 'title': title, 'stream': stream, 'ts': time.time()}))
 
 
@@ -641,9 +642,10 @@ def download(pid, show, title, season, episode):
     subs = fetch_subs(pid, pl, 1)
     sub_path = ''
     if subs:
+        import mpdsub
         sub_path = base + '.%s.srt' % subs[0][1]
         with open(sub_path, 'w', encoding='utf-8') as f:
-            f.write(subs[0][0])
+            f.write(mpdsub.plain(subs[0][0]))
     with open(base + '.nrk.json', 'w', encoding='utf-8') as f:
         json.dump({'pid': pid, 'show': show if en else '', 'title': title or show, 'season': sn, 'episode': en,
                    'sub': os.path.basename(sub_path), 'lang': subs[0][1] if subs else ''}, f, ensure_ascii=False)

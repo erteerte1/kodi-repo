@@ -444,14 +444,15 @@ def save_srt(key, i, srt):
         except Exception:
             pass
     path = os.path.join(folder, '%s.%d.en.srt' % (re.sub(r'\W', '', key)[:40], i))
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(srt)
+    import mpdsub
+    mpdsub.write(path, srt)
     return path
 
 
 def announce(path, show, title, season, episode, stream):
+    import mpdsub
     xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
-        'addon': ADDON_ID, 'kind': 'rte', 'path': path, 'lang': 'en', 'series': show or title,
+        'addon': ADDON_ID, 'kind': 'rte', 'path': mpdsub.coloured(path), 'lang': 'en', 'series': show or title,
         'season': season, 'episode': episode, 'title': title, 'stream': stream, 'ts': time.time()}))
 
 

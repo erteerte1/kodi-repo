@@ -459,7 +459,8 @@ def find_subtitles(d):
 
 
 def to_srt(text):
-    """WebVTT / TTML -> SRT."""
+    """WebVTT / TTML -> SRT (a beszélők színe <font> címkében)."""
+    import mpdsub
     text = text.replace('\ufeff', '')
     if '<tt' in text[:2000]:
         def ts(t):
@@ -475,12 +476,15 @@ def to_srt(text):
                 return '%02d:%02d:%02d,%03d' % (x // 3600, x % 3600 // 60, x % 60, (x % 1) * 1000)
             return '00:00:00,000'
         out = []
+        styles = mpdsub.ttml_styles(text)
         for i, m in enumerate(re.finditer(r'<p\b[^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>(.*?)</p>', text, re.S), 1):
-            body = re.sub(r'<br\s*/?>', '\n', m.group(3))
-            body = re.sub(r'<[^>]+>', '', body).strip()
+            attrs = m.group(0).split('>', 1)[0]
+            body = '\n'.join(mpdsub.join_lines(mpdsub.trim(mpdsub.paint(
+                m.group(3), lambda name, a: mpdsub.attr_colour(a, styles), mpdsub.attr_colour(attrs, styles) or '', br=True))))
             out.append('%d\n%s --> %s\n%s\n' % (i, ts(m.group(1)), ts(m.group(2)), body))
         return '\n'.join(out)
     out, n = [], 0
+    styles = mpdsub.vtt_styles(text)
     for block in re.split(r'\r?\n\r?\n', text):
         lines = block.strip().splitlines()
         for i, line in enumerate(lines):
@@ -488,7 +492,7 @@ def to_srt(text):
                 t = re.sub(r'(?<![\d:])(\d\d:\d\d\.\d{3})', r'00:\1', line)
                 t = re.sub(r'(\d\d:\d\d:\d\d)\.(\d{3})', r'\1,\2', t)
                 t = re.sub(r'\s+(position|size|line|align|region):\S+', '', t).strip()
-                body = '\n'.join(re.sub(r'<[^>]+>', '', x) for x in lines[i + 1:]).strip()
+                body = mpdsub.vtt_body('\n'.join(lines[i + 1:]), styles)
                 if body:
                     n += 1
                     out.append('%d\n%s\n%s\n' % (n, t, body))
@@ -497,6 +501,7 @@ def to_srt(text):
 
 
 def fetch_subtitles(d, vid):
+    import mpdsub
     out = []
     folder = xbmcvfs.translatePath(SUB_DIR)
     os.makedirs(folder, exist_ok=True)
@@ -517,8 +522,7 @@ def fetch_subtitles(d, vid):
             if not srt.strip():
                 continue
             path = os.path.join(folder, '%s.%d.%s.srt' % (re.sub(r'\W', '', vid), i, lang))
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(srt)
+            mpdsub.write(path, srt)
             out.append((path, lang))
         except Exception as e:
             log('felirat %s: %r' % (url, e), xbmc.LOGWARNING)
@@ -529,8 +533,9 @@ STREAM = {'url': ''}
 
 
 def announce(path, lang, show, title, season, episode):
+    import mpdsub
     xbmcgui.Window(10000).setProperty('magyarfelirat.source', json.dumps({
-        'addon': ADDON_ID, 'kind': 'tf1', 'path': path, 'lang': lang, 'series': show or title,
+        'addon': ADDON_ID, 'kind': 'tf1', 'path': mpdsub.coloured(path), 'lang': lang, 'series': show or title,
         'season': season, 'episode': episode, 'title': title, 'stream': STREAM['url'], 'ts': time.time()}))
 
 
@@ -607,8 +612,7 @@ def subs_from_manifest(d, vid, show, title, se):
         folder = xbmcvfs.translatePath(SUB_DIR)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, '%s.%s.srt' % (re.sub(r'\W', '', vid), lang))
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(srt)
+        mpdsub.write(path, srt)
         report.append('Kész: %s (%d felirat)' % (path, srt.count('-->')))
         announce(path, lang, show, title, *se)
         player = xbmc.Player()
