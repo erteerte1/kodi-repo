@@ -1125,7 +1125,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
         # a PC-n leírt részek frissített fordítása megelőzi a közös tár név szerinti, régebbi gépi feliratait
         done = pc_transcribe(player, token, state, a, it, roots, again, kind, prop, info)
         if done is None:
-            return not again and shared_by_name(player, token, state, a, info, prop, roots)
+            return not again and shared_by_name(player, token, state, a, info, prop, roots, kind=kind)
         return done
     src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']
@@ -1166,6 +1166,40 @@ def shared_fits(text, cues, raw=None):
     return bool(own) and bool(got) and len(got & own) >= 0.95 * len(own) and len(got & whole) >= 0.95 * len(got)
 
 
+def shared_match(text, cues, raw=None):
+    """A közös fordítás ehhez a lejátszáshoz igazítva, vagy ''. Akkor is felismeri, ha az itt letöltött eredeti
+    felirat hiányos (lassú kapcsolat), vagy az egész állandó idővel el van csúszva (pl. reklám a műsor előtt)."""
+    import collections
+    import forditas
+    if shared_fits(text, cues, raw):
+        return text
+
+    def ms(t):
+        h, m, s = t.split(' ')[0].replace('.', ',').split(':')
+        return (int(h) * 60 + int(m)) * 60000 + int(s.replace(',', ''))
+    got = sorted({ms(t) for t, _ in forditas.parse_subs(text)})
+    own = sorted({ms(t) for t, _ in cues})
+    if len(own) < 100 or len(own) < 0.4 * len(got):       # ennyiből nem dönthető el biztosan
+        return ''
+    have = set(got)
+    if sum(1 for x in own if x in have) >= 0.95 * len(own):
+        log('az itteni eredeti felirat hiányos (%d kiírás a %d helyett), a közös fordítás illik hozzá' % (len(own), len(got)))
+        return text
+    # állandó eltolás: ugyanaz a különbség (ezredmásodpercre) a kiírások szinte mindegyikénél
+    votes = collections.Counter(x - y for x in own[::max(1, len(own) // 40)] for y in got if abs(x - y) <= 600000)
+    if not votes:
+        return ''
+    shift = votes.most_common(1)[0][0]
+    if sum(1 for x in own if x - shift in have) < 0.95 * len(own):
+        return ''
+    log('a közös fordítás %.1f mp-cel eltolva illik ide' % (shift / 1000.0))
+
+    def move(m):
+        v = max(0, ms(m.group(0)) + shift)
+        return '%02d:%02d:%02d,%03d' % (v // 3600000, v // 60000 % 60, v // 1000 % 60, v % 1000)
+    return '\n'.join(re.sub(r'\d+:\d\d:\d\d[,.]\d{3}', move, l) if '-->' in l else l for l in text.split('\n'))
+
+
 def shared_get(a, src, roots):
     try:
         import posta
@@ -1184,9 +1218,10 @@ def shared_get(a, src, roots):
         if text:
             return text
         text = client.read(path)
-        if text and shared_fits(text, src['cues'], src.get('raw')):
+        fit = shared_match(text, src['cues'], src.get('raw')) if text else ''
+        if fit:
             log('a közös tárból: %s' % path)
-            return text
+            return fit
         if text:
             log('a közös tárban lévő fordítás más változathoz készült, nem használom: %s' % path)
         return old(megosztas.DIRS[1])
@@ -1195,8 +1230,9 @@ def shared_get(a, src, roots):
         return None
 
 
-def shared_by_name(player, token, state, a, info, prop, roots, bases=(0, 1)):
-    """Nincs forrásfelirat (pl. Mediaset): kézzel feltett magyar felirat a közös tárból, sorozat és rész alapján."""
+def shared_by_name(player, token, state, a, info, prop, roots, bases=(0, 1), kind=''):
+    """Nincs forrásfelirat (pl. Mediaset, vagy nem érkezett meg időben): magyar felirat a közös tárból, sorozat és
+    rész alapján. A kind a csatorna: az ott készült fordítás megelőzi a régi, ismeretlen eredetű gépit."""
     try:
         import forras
         import megosztas
@@ -1212,7 +1248,10 @@ def shared_by_name(player, token, state, a, info, prop, roots, bases=(0, 1)):
         client.timeout = 8
         client.check()
         text = None
-        for base in [megosztas.DIRS[i] for i in bases]:
+        places = [megosztas.DIRS[i] for i in bases]
+        if kind and kind != 'other':
+            places.insert(1, 'magyar/%s' % posta_slug(kind))
+        for base in places:
             text = text or megosztas.find(client, base, names, season, episode)
         if not text:
             return False
@@ -1226,6 +1265,11 @@ def shared_by_name(player, token, state, a, info, prop, roots, bases=(0, 1)):
     except Exception as e:
         log('közös tár (név szerint): %s' % e)
         return False
+
+
+def posta_slug(s):
+    import posta
+    return posta._slug(s)
 
 
 def shared_put(a, src, roots, text, overwrite=False):

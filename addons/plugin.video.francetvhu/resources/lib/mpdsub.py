@@ -9,6 +9,7 @@ import os
 import re
 import struct
 import threading
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -445,8 +446,43 @@ def mdhd_timescale(init):
     return struct.unpack('>I', init[m[0] + (20 if ver == 1 else 12):m[0] + (24 if ver == 1 else 16)])[0]
 
 
+def fetch_all(urls, fetch, workers=8, rounds=3, pause=1.0, limit=100):
+    """A feliratdarabok letöltése; ami nem jön le, azt újra kéri. (darabok, végleg hiányzók száma)
+    Hiányos eredeti felirathoz a máshol már elkészült fordítás sem ismerhető fel."""
+    res, gone = [None] * len(urls), set()
+    stop = time.time() + limit
+    for n in range(rounds):
+        todo = [i for i, r in enumerate(res) if r is None and i not in gone]
+        if not todo or (n and time.time() > stop):
+            break
+        if n:
+            time.sleep(pause * n)
+        it, lock = iter(todo), threading.Lock()
+
+        def work():
+            while True:
+                with lock:
+                    i = next(it, None)
+                if i is None:
+                    return
+                if n and time.time() > stop:
+                    return
+                try:
+                    res[i] = fetch(urls[i])
+                except Exception as e:
+                    if getattr(e, 'code', 0) in (404, 410):      # ilyen darab nincs (pl. az adás végén túl)
+                        gone.add(i)
+        threads = [threading.Thread(target=work) for _ in range(workers)]
+        for t in threads:
+            t.daemon = True
+            t.start()
+        for t in threads:
+            t.join(300)
+    return res, sum(1 for i, r in enumerate(res) if r is None and i not in gone)
+
+
 def extract(track, fetch, workers=8):
-    """A sávból SRT-szöveg. fetch(url) -> bytes."""
+    """A sávból SRT-szöveg. fetch(url) -> bytes. A track['missing'] a végleg le nem jött darabok száma."""
     if track['kind'] == 'file':
         raw = fetch(track['urls'][0])
         txt = raw.decode('utf-8', 'replace')
@@ -460,28 +496,7 @@ def extract(track, fetch, workers=8):
             timescale = mdhd_timescale(fetch(track['init'])) or timescale
         except Exception:
             pass
-    urls = track['urls']
-    res = [None] * len(urls)
-    lock = threading.Lock()
-    idx = {'i': 0}
-
-    def work():
-        while True:
-            with lock:
-                i = idx['i']
-                idx['i'] += 1
-            if i >= len(urls):
-                return
-            try:
-                res[i] = fetch(urls[i])
-            except Exception:
-                res[i] = b''
-    threads = [threading.Thread(target=work) for _ in range(workers)]
-    for t in threads:
-        t.daemon = True
-        t.start()
-    for t in threads:
-        t.join(300)
+    res, track['missing'] = fetch_all(track['urls'], fetch, workers)
     cues = []
     wv = 'wvtt' in track['codec']
     for seg in res:

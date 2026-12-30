@@ -443,32 +443,14 @@ def hls_text(master_url):
     lang, _, pl_url = subs[0]
     pl = request(pl_url, raw=True).decode('utf-8', 'replace')
     segs = [urllib.parse.urljoin(pl_url, l.strip()) for l in pl.splitlines() if l.strip() and not l.startswith('#')]
-    import threading
-    res = [''] * len(segs)
-    idx = {'i': 0}
-    lock = threading.Lock()
-
-    def work():
-        while True:
-            with lock:
-                i = idx['i']
-                idx['i'] += 1
-            if i >= len(segs):
-                return
-            try:
-                res[i] = request(segs[i], raw=True).decode('utf-8', 'replace')
-            except Exception:
-                res[i] = ''
-    threads = [threading.Thread(target=work) for _ in range(8)]
-    for t in threads:
-        t.daemon = True
-        t.start()
-    for t in threads:
-        t.join(240)
     import mpdsub
+    res, missing = mpdsub.fetch_all(segs, lambda u: request(u, raw=True))
+    if missing:
+        log('hiányos felirat: %d darab nem jött le a(z) %d-ból' % (missing, len(segs)), xbmc.LOGWARNING)
     cues = []
-    for text in res:
-        cues += mpdsub.vtt_cues(text)
+    for raw in res:
+        if raw:
+            cues += mpdsub.vtt_cues(raw.decode('utf-8', 'replace'))
     return lang[:2], mpdsub.to_srt(cues)
 
 
@@ -508,6 +490,9 @@ def subs_from_manifest(url, kind, vid, show, title, se):
             lang, srt = None, ''
             for t in tracks[:2]:
                 srt = mpdsub.extract(t, lambda u: request(u, raw=True, timeout=30))
+                if t.get('missing'):
+                    report.append('HIÁNYOS: %d darab többszöri próbára sem jött le' % t['missing'])
+                    log('hiányos felirat: %d darab nem jött le a(z) %d-ból' % (t['missing'], len(t['urls'])), xbmc.LOGWARNING)
                 if srt.strip():
                     lang = t['lang'][:2]
                     break
