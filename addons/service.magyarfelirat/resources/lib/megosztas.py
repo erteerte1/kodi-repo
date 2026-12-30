@@ -36,8 +36,18 @@ def _read(path):
     return raw.decode('latin-1')
 
 
-def collect(roots, step=lambda name: None):
-    """{tárolóbeli útvonal: szöveg} – részenként a legjobb (a saját megelőzi a gépit), csak magyar nyelvűek."""
+def _mixed_root(path, roots):
+    """Maga a Felirat mappa (vagy más gyűjtőmappa) nem sorozat. Egyetlen, sorozatmappán kívül hagyott felirat miatt
+    az összes sorozat feliratai egy közös „felirat” sorozatként is felkerülnének."""
+    if path.rstrip('/\\') not in {r.rstrip('/\\') for r in roots}:
+        return False
+    return felirat.norm(felirat.basename(path)) in ('felirat', 'feliratok') or \
+        any(not felirat.RE_FILE_SEASON.search(d) for d in felirat.listdir(path)[0])
+
+
+def collect(roots, step=lambda name: None, loose=None):
+    """{tárolóbeli útvonal: szöveg} – részenként a legjobb (a saját megelőzi a gépit), csak magyar nyelvűek.
+    A loose listába kerülnek a sorozatmappán kívül talált, ezért kihagyott feliratfájlok."""
     internal = felirat.fallback_root().rstrip('/\\').lower()
     out, skipped = {}, 0
 
@@ -58,6 +68,12 @@ def collect(roots, step=lambda name: None):
     for name, paths in sorted(felirat.all_series_dirs(roots).items()):
         slug = posta._slug(name)
         if not slug or slug == 'filmek':
+            continue
+        for p in [p for p in paths if _mixed_root(p, roots)]:
+            if loose is not None:
+                loose += [felirat.join(p, f) for f in felirat.listdir(p)[1] if f.lower().endswith(felirat.SUB_EXT)]
+        paths = [p for p in paths if not _mixed_root(p, roots)]
+        if not paths:
             continue
         step(name)
         idx, _ = felirat.index_episodes(paths)

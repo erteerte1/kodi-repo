@@ -88,8 +88,11 @@ def upload():
         roots.append(fb)
     bar = xbmcgui.DialogProgress()
     bar.create('Magyar felirat', 'Feliratok keresése…')
+    loose = []
     try:
-        files, skipped = megosztas.collect(roots, lambda name: bar.update(0, 'Feliratok olvasása: %s' % name))
+        files, skipped = megosztas.collect(roots, lambda name: bar.update(0, 'Feliratok olvasása: %s' % name), loose)
+        for f in loose:
+            felirat.log('sorozatmappán kívül van, kihagyva: %s' % f)
         own = sum(1 for p in files if p.startswith(megosztas.DIRS[0]))
         felirat.log('feltöltésre: %d saját, %d gépi; kihagyva: %d' % (own, len(files) - own, skipped))
 
@@ -108,7 +111,8 @@ def upload():
         return
     bar.close()
     dlg.ok('Magyar felirat', 'Magyar felirat a meghajtókon: %d (saját: %d, gépi: %d).[CR]Most feltöltve: %d. A többi már fent volt.[CR]'
-           'Kihagyva (nem magyar vagy nem olvasható): %d.' % (len(files), own, len(files) - own, n, skipped)
+           'Kihagyva: %d (nem magyar vagy nem olvasható), %d (nincs sorozatmappában).'
+           % (len(files), own, len(files) - own, n, skipped, len(loose))
            if not (n < len(files) and bar.iscanceled()) else 'Megszakítva. Eddig feltöltve: %d.' % n)
 
 
