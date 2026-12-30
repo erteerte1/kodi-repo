@@ -27,6 +27,10 @@ class KeyError_(Exception):
     """Hibás vagy hiányzó Gemini-kulcs."""
 
 
+class Tired(Exception):
+    """A Gemini túl sokszor hibázott ebben a fordításban: a DeepSeek folytatja."""
+
+
 # ---------------------------------------------------------------- SRT / VTT
 RE_TIME = re.compile(r'(\d{1,2}:)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}:)?(\d{1,2}):(\d{2})[,.](\d{1,3})')
 
@@ -211,6 +215,8 @@ _MODEL_CACHE = {}
 _BAD_MODELS = {}                 # (kulcs, modell) -> eddig ne próbáljuk (a napi keret reggel 9-kor újraindul)
 ALLOW_LITE = True                # a szolgáltatás beállítja
 THINK = True                     # kevés gondolkodás a Gemininek (a szolgáltatás beállítja)
+GEMINI_FAILS = 4                 # egy fordításon belül ennyi Gemini-hiba után a DeepSeek folytatja (ha van kulcsa)
+GEMINI_TIMEOUTS = 2              # időtúllépésből ennyi is elég: egy-egy 1,5-3 perc várakozás
 SPELL = True                     # nem létező magyar szavak keresése a kész fordításban (a szolgáltatás beállítja)
 LOG = lambda m: None          # a szolgáltatás beállítja
 
@@ -502,7 +508,9 @@ def base_config(model_name):
 
 
 def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard=False, cont=None,
-                     before=None, prompt=''):
+                     before=None, prompt='', guard=None):
+    """guard(ok): minden sikertelen próbálkozásnál meghívjuk; Tired kivétellel leállíthatja az újrapróbálást."""
+    guard = guard or (lambda why, slow=False: None)
     model_name = pick_model(key, model)
     fixed = bool(prompt)                                # kész kérés (lektorálás): a hiányzó sor marad, ami volt
     prompt = prompt or build_prompt(lines, src, show, heard, cont, before)
@@ -538,6 +546,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
                 del gc['maxOutputTokens']
                 continue
             if e.code == 400 and 'location' in msg.lower():
+                guard('nem elérhető ebből az országból')
                 raise RuntimeError('a Gemini a mostani (VPN-) országból nem érhető el')
             if e.code == 400 and 'api key' not in msg.lower():
                 # „Request contains an invalid argument”: egy opcionális beállítást nem ismer a modell
@@ -558,6 +567,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
                         model_name = pick_model(key)
                         body['generationConfig'] = base_config(model_name)
                     else:
+                        guard('HTTP 400')
                         raise RuntimeError('Gemini 400: %s' % msg[:150])
                 continue
             if e.code in (429, 404) and not model:
@@ -578,6 +588,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
                 raise QuotaError(msg[:300])
             if e.code in (401, 403) or (e.code == 400 and 'api key' in msg.lower()):
                 raise KeyError_('A Gemini-kulcs nem működik.')
+            guard('HTTP %d' % e.code)
             if e.code >= 500 and waits < 2:
                 waits += 1
                 time.sleep(5)
@@ -586,6 +597,8 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
         except NET_ERRORS as e:
             net_fail += 1
             LOG('Gemini hálózati hiba (%d.): %r' % (net_fail, e))
+            slow = isinstance(e, socket.timeout) or 'timed out' in str(e)
+            guard('időtúllépés' if slow else 'megszakadt kapcsolat', slow)
             if net_fail > 3:
                 raise RuntimeError('a Gemini-kapcsolat megszakadt (%s)' % (str(e)[:50] or type(e).__name__))
             time.sleep(4 * net_fail)
@@ -613,7 +626,7 @@ def gemini_translate(lines, key, model='', src='olasz', show='', _depth=0, heard
         for part, idx in ((todo[:h], missing[:h]), (todo[h:], missing[h:])):
             if part:
                 fill += gemini_translate(part, key, model, src, show, _depth=_depth + 1, heard=heard,
-                                         cont=_sub(cont, idx), before=before)
+                                         cont=_sub(cont, idx), before=before, guard=guard)
         for i, t in zip(missing, fill):
             res[i] = t
         return res
@@ -1003,7 +1016,9 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
     keys = [k for k in (key if isinstance(key, (list, tuple)) else [key]) if k]
     ki = 0                                            # az épp használt kulcs (0 = fő, 1.. = tartalék)
     gemini_ok = bool(keys)
-    ds_ok, ds_fails = bool(deepseek), 0
+    ds_ok, ds_fails, ds_tried = bool(deepseek), 0, False
+    slow_bad = 0                                      # ebből időtúllépés
+    bad = 0                                           # a Gemini sikertelen próbálkozásai ebben a fordításban
     google_ok = use_google
     cont = continuations(cues)
     parts = list(chunks(len(texts), start_at, cont))
@@ -1024,6 +1039,18 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             log('%s – a(z) %d. (tartalék) Gemini-kulcsra váltok (…%s)' % (why, ki + 1, keys[ki][-4:]))
             return True
         return False
+
+    def tired():
+        return (bad >= GEMINI_FAILS or slow_bad >= GEMINI_TIMEOUTS) and ds_ok
+
+    def guard(why, slow=False):
+        """Minden Gemini-hibát számol. A korlátnál leállítja, de csak ha a DeepSeek át tudja venni."""
+        nonlocal bad, slow_bad
+        bad += 1
+        slow_bad += bool(slow)
+        log('Gemini-hiba ebben a fordításban: %d. (%s)' % (bad, why))
+        if tired() and not ds_tried:
+            raise Tired('%d Gemini-hiba' % bad)
 
     def engine_name():
         return 'Gemini' if ki == 0 else 'Gemini (tartalékkulcs)'
@@ -1055,14 +1082,15 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             except Exception as e:
                 log('Google Fordító (első választás) nem megy: %r – Geminire váltok' % e)
                 google_ok = False
-        ds_tried = done is None and deepseek_first and ds_ok
-        if ds_tried:                                  # szolgáltatónként kérhető: DeepSeek elsőként
+        ds_tried = done is None and ds_ok and (deepseek_first or tired())
+        if ds_tried:                                  # szolgáltatónként kérhető, vagy a Gemini túl sokat hibázott
             done = by_deepseek(piece, pc, before)
             by_ai = done is not None
         while done is None and gemini_ok:
             cur = keys[ki]
             try:
-                done = gemini_translate(piece, cur, model, sname, show, heard=heard, cont=pc, before=before)
+                done = gemini_translate(piece, cur, model, sname, show, heard=heard, cont=pc, before=before,
+                                        guard=guard)
                 by_ai = True
                 engines.add(engine_name())
                 break
@@ -1078,9 +1106,15 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                     continue
                 reason = str(e)
                 gemini_ok = False
+            except Tired as e:
+                log('%s: a hátralévő részt a DeepSeek fordítja' % e)
+                reason = 'a Gemini túl sokszor hibázott'
+                break
             except Exception as e:                      # rossz válasz: kisebb darabokban újra
-                log('Gemini hiba (%r), két részben próbálom' % e)
                 try:
+                    if isinstance(e, ValueError):       # használhatatlan válasz (a többi hibát már megszámoltuk)
+                        guard('használhatatlan válasz')
+                    log('Gemini hiba (%r), két részben próbálom' % e)
                     h = _whole(len(piece) // 2, pc, len(piece))
                     halves = []                         # csak akkor lesz belőle „done”, ha mindkét fele sikerült
                     for x, y in ((0, h), (h, len(piece))):
@@ -1088,7 +1122,7 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                             near = before if not halves else \
                                 [{'e': e, 'm': m} for e, m in list(zip(piece[:x], halves))[-CONTEXT:]]
                             halves += gemini_translate(piece[x:y], cur, model, sname, show, heard=heard,
-                                                       cont=pc[x:y], before=near)
+                                                       cont=pc[x:y], before=near, guard=guard)
                     done, by_ai = halves, True
                     engines.add(engine_name())
                     break
@@ -1097,7 +1131,13 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
                         continue
                     reason = 'elfogyott a Gemini mai kerete'
                     gemini_ok = False
+                except Tired as e2:
+                    log('%s: a hátralévő részt a DeepSeek fordítja' % e2)
+                    reason = 'a Gemini túl sokszor hibázott'
+                    break
                 except Exception as e2:
+                    if isinstance(e2, ValueError):
+                        bad += 1
                     log('Gemini megint hibázott: %r' % e2)
                     reason = 'Gemini-hiba: %s' % str(e2)[:70]
                     break
@@ -1122,13 +1162,18 @@ def translate_cues(cues, key='', model='', src='it', show='', use_google=True,
             smart.update(range(a, b))
         if progress:
             progress(k + 1, len(parts), [(cues[i][0], out[i]) for i in range(len(cues))])
-        if k + 1 < len(parts) and any(e.startswith('Gemini') for e in engines) and gemini_ok:
+        if k + 1 < len(parts) and any(e.startswith('Gemini') for e in engines) and gemini_ok and not tired():
             time.sleep(4)                               # ne fussunk bele a percenkénti keretbe
     if smart and (gemini_ok or ds_ok):
         def ask(prompt, now):
-            if gemini_ok and not (deepseek_first and ds_ok):
+            nonlocal ds_tried
+            ds_tried = False
+            if gemini_ok and not (deepseek_first and ds_ok) and not tired():
                 time.sleep(4)
-                return gemini_translate(now, keys[ki], model, sname, prompt=prompt)
+                try:
+                    return gemini_translate(now, keys[ki], model, sname, prompt=prompt, guard=guard)
+                except Tired as e:
+                    log('%s: az ellenőrzést a DeepSeek folytatja' % e)
             return deepseek_translate(now, deepseek, sname, prompt=prompt)
         spell = None
         if SPELL:
