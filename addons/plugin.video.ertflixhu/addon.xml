@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.ertflixhu" name="ERTFLIX (görög közmédia)" version="1.0.0" provider-name="Tamas">
+<addon id="plugin.video.ertflixhu" name="ERTFLIX (görög közmédia)" version="1.0.1" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.5"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -14,7 +14,7 @@
     <description lang="hu_HU">ERTFLIX: élő ERT-csatornák és rádiók műsorújsággal, görög és külföldi sorozatok, filmek, dokumentumfilmek, hírek, sport, gyerekműsorok, keresés előzményekkel, angol címekkel és leírásokkal. Regisztráció nem kell, de görög VPN igen (megnyitáskor magától átvált, VPN-váltó). Ahol van külön angol vagy görög felirat (a görög sorozatok nagy részénél), azt a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja. A külföldi műsorok eredeti hanggal, a képbe égetett görög felirattal mennek: ezekhez a PC-n futó Feliratgyár írhatja le a hangot, vagy az OpenSubtitles adhat magyar feliratot. A nem védett részek le is tölthetők.</description>
     <summary lang="en_GB">ERTFLIX (Greek public TV) live and on demand</summary>
     <description lang="en_GB">Live channels, radio and catalogue of ERTFLIX as a guest (Greek IP needed); English or Greek subtitles are passed to the Hungarian translator service.</description>
-    <news>1.0.0: első kiadás.</news>
+    <news>1.0.1: a feliratos műsorok (pl. a görög sorozatok) lejátszása nem indult el, csak forgott a karika – javítva; ha a felirat nem jön le időben, a műsor felirat nélkül elindul. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>

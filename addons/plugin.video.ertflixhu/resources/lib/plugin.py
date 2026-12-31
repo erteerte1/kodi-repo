@@ -162,7 +162,8 @@ def number(v):
 
 
 # ---------------------------------------------------------------- hálózat
-def http_get(url, headers=None, data=None, timeout=30):
+def http_get(url, headers=None, data=None, timeout=30, final=False):
+    """final: (törzs, végleges cím) – a műsortár fájljait a CDN egy másik kiszolgálóra irányítja át"""
     h = {'User-Agent': UA, 'Accept': '*/*', 'Origin': SITE, 'Referer': SITE + '/', 'Accept-Encoding': 'gzip'}
     h.update(headers or {})
     last = None
@@ -173,7 +174,7 @@ def http_get(url, headers=None, data=None, timeout=30):
                 if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
                     import gzip
                     body = gzip.decompress(body)
-                return body
+                return (body, r.geturl()) if final else body
         except urllib.error.HTTPError as e:
             if e.code < 500 and e.code != 429:
                 raise HttpError(e.code)
@@ -605,48 +606,62 @@ def search(q=None, page=1):
 
 
 # ---------------------------------------------------------------- felirat
-def fetch_many(urls, workers=24):
-    """Sok apró darab gyors letöltése, szálanként egy nyitva tartott kapcsolaton."""
-    res, idx, lock = [None] * len(urls), {'i': 0}, threading.Lock()
+def fetch_many(urls, workers=24, limit=40):
+    """Sok apró darab gyors letöltése, szálanként egy nyitva tartott kapcsolaton. Követi az átirányítást.
+    Legfeljebb limit másodpercig tart, és feladja, ha az első darabok sem jönnek: a lejátszás ne várjon rá."""
+    res, st, lock = [None] * len(urls), {'i': 0, 'ok': 0, 'bad': 0}, threading.Lock()
+    stop = time.time() + limit
+
+    def one(pool, url):
+        for attempt in range(3):
+            try:
+                target = url
+                for _ in range(4):
+                    u = urllib.parse.urlsplit(target)
+                    key = (u.scheme, u.netloc)
+                    if key not in pool:
+                        cls = http.client.HTTPConnection if u.scheme == 'http' else http.client.HTTPSConnection
+                        pool[key] = cls(u.netloc, timeout=10)
+                    pool[key].request('GET', u.path + ('?' + u.query if u.query else ''), headers={'User-Agent': UA})
+                    r = pool[key].getresponse()
+                    body = r.read()
+                    if r.status in (301, 302, 303, 307, 308) and r.getheader('Location'):
+                        target = urllib.parse.urljoin(target, r.getheader('Location'))
+                        continue
+                    if r.status == 200:
+                        return body
+                    break
+                if r.status in (401, 403, 404):
+                    return None
+            except Exception:
+                for c in pool.values():
+                    c.close()
+                pool.clear()
+            if time.time() > stop:
+                return None
+            time.sleep(0.3 * (attempt + 1))
+        return None
 
     def work():
-        con, host = None, ''
-        while True:
+        pool = {}
+        while time.time() < stop:
             with lock:
-                i = idx['i']
-                idx['i'] += 1
-            if i >= len(urls):
-                break
-            u = urllib.parse.urlsplit(urls[i])
-            for attempt in range(3):
-                try:
-                    if con is None or host != u.netloc:
-                        con, host = http.client.HTTPSConnection(u.netloc, timeout=20), u.netloc
-                    con.request('GET', u.path + ('?' + u.query if u.query else ''), headers={'User-Agent': UA})
-                    r = con.getresponse()
-                    body = r.read()
-                    if r.status == 200:
-                        res[i] = body
-                        break
-                    if r.status == 404:
-                        break
-                except Exception:
-                    pass
-                try:
-                    con.close()
-                except Exception:
-                    pass
-                con = None
-                time.sleep(0.3 * (attempt + 1))
-        if con:
-            con.close()
+                i = st['i']
+                if i >= len(urls) or st['bad'] >= 20 and st['bad'] > st['ok']:
+                    break
+                st['i'] += 1
+            body = one(pool, urls[i])
+            with lock:
+                res[i] = body
+                st['ok' if body is not None else 'bad'] += 1
+        for c in pool.values():
+            c.close()
     ts = [threading.Thread(target=work, daemon=True) for _ in range(min(workers, len(urls)))]
     for t in ts:
         t.start()
-    limit = time.time() + 90
     for t in ts:
-        t.join(max(0.1, limit - time.time()))
-    return res
+        t.join(max(0.1, stop + 1 - time.time()))
+    return list(res)
 
 
 def sub_tracks(master, url):
@@ -668,15 +683,17 @@ def subtitle(eid, hls):
     key = re.sub(r'\W', '', eid)[:60]
     tidy(folder)
     order = ['el', 'en'] if ADDON.getSetting('sub_first') == '1' else ['en', 'el']
-    tracks = sub_tracks(http_get(hls).decode('utf-8', 'replace'), hls)
+    body, final = http_get(hls, timeout=15, final=True)
+    tracks = sub_tracks(body.decode('utf-8', 'replace'), final)
     for lang in order:
         if lang not in tracks:
             continue
         path = os.path.join(folder, '%s.%s.srt' % (key, lang))
         if os.path.isfile(path) and os.path.getsize(path) > 100:
             return path, lang
-        lst = http_get(tracks[lang]).decode('utf-8', 'replace')
-        urls = [urllib.parse.urljoin(tracks[lang], l.strip()) for l in lst.splitlines() if l.strip() and not l.startswith('#')]
+        body, final = http_get(tracks[lang], timeout=15, final=True)
+        lst = body.decode('utf-8', 'replace')
+        urls = [urllib.parse.urljoin(final, l.strip()) for l in lst.splitlines() if l.strip() and not l.startswith('#')]
         if not urls:
             continue
         if not PREFETCH:
@@ -689,7 +706,11 @@ def subtitle(eid, hls):
             if p:
                 cues += mpdsub.vtt_cues(p.decode('utf-8', 'replace').replace('\r\n', '\n'))
         log('felirat (%s): %d darab, %d hiányzik, %d kiírás, %.1f mp' % (lang, len(urls), missing, len(cues), time.time() - t0))
-        if not cues or missing > len(urls) * 0.02:                        # hiányos feliratot nem fordíttatunk le
+        if missing > len(urls) * 0.02:                                    # hiányos feliratot nem fordíttatunk le
+            if not PREFETCH:
+                notify('A felirat most nem jött le, a műsor felirat nélkül indul', 6000)
+            return '', ''                                                 # a másik nyelvvel sem váratjuk a lejátszást
+        if not cues:
             continue
         mpdsub.write(path, mpdsub.to_srt(merge(cues)))
         return path, lang
