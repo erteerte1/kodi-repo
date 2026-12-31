@@ -44,6 +44,7 @@ CHANNELS = [
     ('bbc', ['GB'], r'^bbc', 'BBC iPlayer', 'plugin.video.iplayerwwwhu'),
     ('rte', ['IE'], r'^rt[eé]', 'RTÉ Player', 'plugin.video.rteplayerhu'),
     ('orf', ['AT'], r'^orf', 'ORF ON', 'plugin.video.orfonhu'),
+    ('hrt', ['HR'], r'^hrti\b', 'HRTi', 'plugin.video.hrtihu'),
 ]
 BY_KEY = {c[0]: c for c in CHANNELS}
 
@@ -146,7 +147,7 @@ def lang_order():
 
 def details(kind, tmdb_id):
     """Lelőhelyek és leírások egyetlen TMDb-hívással; a gyorsítótárba csak a szükséges rész kerül."""
-    ck = 'reszletek/%s/%s' % (kind, tmdb_id)
+    ck = 'reszletek2/%s/%s' % (kind, tmdb_id)     # 2: a horvát lelőhelyek és címek is benne vannak
     c = _cache()
     if ck in c and time.time() - c[ck][0] < 24 * 3600:
         return c[ck][1]
@@ -160,7 +161,7 @@ def details(kind, tmdb_id):
     texts = {}
     for t in (raw.get('translations') or {}).get('translations') or []:
         lang, d = t.get('iso_639_1'), t.get('data') or {}
-        if lang in LANGS or lang == orig:
+        if lang in LANGS or lang in (orig, 'hr'):
             e = texts.setdefault(lang, {'cim': '', 'leiras': ''})
             e['cim'] = e['cim'] or (d.get('name') or d.get('title') or '').strip()
             e['leiras'] = e['leiras'] or (d.get('overview') or '').strip()
@@ -187,6 +188,13 @@ def pick_title(det):
         if lang == det.get('eredeti') and det.get('eredeti_cim'):
             return det['eredeti_cim']
     return det.get('eredeti_cim') or ''
+
+
+def channel_url(key, det):
+    """A csatorna bővítménye; a HRTi-nél rögtön a cím keresése, horvát címmel (a katalógusa csak azt ismeri)."""
+    base = 'plugin://%s/' % BY_KEY[key][4]
+    q = ((det.get('szoveg') or {}).get('hr') or {}).get('cim') or det.get('eredeti_cim')
+    return base + '?' + urllib.parse.urlencode({'m': 'search_q', 'q': q}) if key == 'hrt' and q else base
 
 
 def pick_plot(det):
@@ -354,8 +362,10 @@ def title(kind, tid):
         li = xbmcgui.ListItem(label)
         tag = li.getVideoInfoTag()
         tag.setTitle(label)
-        tag.setPlot('%s\n\n„%s” – nyisd meg a %s bővítményt, és keress rá a címre.' % (plot_text(det), name, ch[3]))
-        xbmcplugin.addDirectoryItem(HANDLE, 'plugin://%s/' % ch[4], li, True)
+        url = channel_url(key, det)
+        how = 'rögtön a találatokat nyitja meg' if '?' in url else 'nyisd meg a %s bővítményt, és keress rá a címre' % ch[3]
+        tag.setPlot('%s\n\n„%s” – %s.' % (plot_text(det), name, how))
+        xbmcplugin.addDirectoryItem(HANDLE, url, li, True)
     _save_cache()
     xbmcplugin.setContent(HANDLE, 'movies')
     xbmcplugin.endOfDirectory(HANDLE)

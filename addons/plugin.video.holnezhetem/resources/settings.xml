@@ -23,5 +23,6 @@
     <setting id="ch_bbc" type="bool" label="BBC iPlayer (GB)" default="true"/>
     <setting id="ch_rte" type="bool" label="RTÉ Player (IE)" default="true"/>
     <setting id="ch_orf" type="bool" label="ORF ON (AT)" default="true"/>
+    <setting id="ch_hrt" type="bool" label="HRTi (HR)" default="true"/>
   </category>
 </settings>

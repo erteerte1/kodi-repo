@@ -223,7 +223,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.holnezhetem" name="Hol nézhetem?" version="1.2.0" provider-name="Tamás">
+<addon id="plugin.video.holnezhetem" name="Hol nézhetem?" version="1.3.0" provider-name="Tamás">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -232,15 +232,15 @@
   </extension>
   <extension point="xbmc.addon.metadata">
     <summary lang="hu_HU">Megmutatja, melyik saját csatornádon nézhető egy film vagy sorozat</summary>
-    <description lang="hu_HU">Gyűjtőoldal, amely nem streameket gyűjt, hanem azt mutatja meg, hol érhető el egy film vagy sorozat a tárolódban lévő csatornák közül (RaiPlay, Mediaset, france.tv, TF1+, ARTE, ARD, ZDF, SVT, NRK, DR, Yle, RÚV, TVP, iVysílání, svájci adók, BBC iPlayer, RTÉ Player, ORF ON). Az adatok a TMDb-ből (JustWatch) jönnek, a bővítményeket nem kell bejárni, VPN-t sem kell váltani. A TMDb-kulcsot a Magyar Stream Gyűjtő beállításaiból is átveszi.</description>
+    <description lang="hu_HU">Gyűjtőoldal, amely nem streameket gyűjt, hanem azt mutatja meg, hol érhető el egy film vagy sorozat a tárolódban lévő csatornák közül (RaiPlay, Mediaset, france.tv, TF1+, ARTE, ARD, ZDF, SVT, NRK, DR, Yle, RÚV, TVP, iVysílání, svájci adók, BBC iPlayer, RTÉ Player, ORF ON, HRTi). Az adatok a TMDb-ből (JustWatch) jönnek, a bővítményeket nem kell bejárni, VPN-t sem kell váltani. A TMDb-kulcsot a Magyar Stream Gyűjtő beállításaiból is átveszi.</description>
     <summary lang="en_GB">Where to watch – which of your channels carries a film or series</summary>
-    <news>1.2.0: tartalomleírás minden cím mellett, választható nyelven (magyar, angol, német). 1.1.0: BBC iPlayer (brit), RTÉ Player (ír) és ORF ON (osztrák) is. 1.0.0: első kiadás.</news>
+    <news>1.3.0: HRTi (horvát) is; onnan rögtön a cím találatait nyitja meg. 1.2.0: tartalomleírás minden cím mellett, választható nyelven (magyar, angol, német). 1.1.0: BBC iPlayer (brit), RTÉ Player (ír) és ORF ON (osztrák) is. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <assets><icon>icon.png</icon></assets>
   </extension>
 </addon>
 
-<addon id="plugin.video.hrtihu" name="HRTi (horvát közmédia)" version="1.1.0" provider-name="Tamas">
+<addon id="plugin.video.hrtihu" name="HRTi (horvát közmédia)" version="1.1.1" provider-name="Tamas">
   <requires>
     <import addon="script.vpnvalto" version="1.2.3"/>
     <import addon="xbmc.python" version="3.0.0"/>
@@ -254,7 +254,7 @@
     <description lang="hu_HU">HRTi: élő HRT-csatornák és rádiók műsorújsággal, sorozatok, filmek, dokumentumfilmek, híradók, rádióműsorok, gyerekműsorok, műfajok, keresés előzményekkel. Ahol a HRT ad horvát feliratot, azt a „Magyar felirat automatikusan” szolgáltatás magyarra fordítja; a következő rész előfordítása és automatikus lejátszása is működik. A kínálat egy része vendégként, fiók nélkül is megy; a HRT 1–3 élő adásához és a legtöbb sorozathoz ingyenes HRTi-fiók kell (belépés a főmenüből, e-mailben kapott kóddal). A csak Horvátországban elérhető műsorokhoz horvát VPN kell (megnyitáskor magától átvált, VPN-váltó).</description>
     <summary lang="en_GB">HRTi (Croatian public TV) live and on demand</summary>
     <description lang="en_GB">Live channels, radio and catalogue of the new HRTi service; Croatian subtitles are passed to the Hungarian translator service.</description>
-    <news>1.1.0: belépés az új HRTi módszerével: jelszó helyett e-mailben kapott hatjegyű kóddal, dobozonként egyszer. 1.0.0: első kiadás, a 2026 végén indult új HRTi-felülethez.</news>
+    <news>1.1.1: ha a keresésnek nincs találata, már nem a legnézettebb műsorokat mutatja. 1.1.0: belépés az új HRTi módszerével: jelszó helyett e-mailben kapott hatjegyű kóddal, dobozonként egyszer. 1.0.0: első kiadás, a 2026 végén indult új HRTi-felülethez.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>

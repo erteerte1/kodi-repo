@@ -641,7 +641,9 @@ def search_menu():
 
 
 def find(kind, q, limit, offset=0):
-    return catalog(SEARCH % (kind, urllib.parse.quote(q.replace('/', ' '), safe=''), limit, offset))
+    d = catalog(SEARCH % (kind, urllib.parse.quote(q.replace('/', ' '), safe=''), limit, offset))
+    # ha nincs találat, a szerver a legnézettebb műsorok listáját adja vissza: az nem találat
+    return d if number(d.get('total_results')) else {}
 
 
 def search(q=None):
