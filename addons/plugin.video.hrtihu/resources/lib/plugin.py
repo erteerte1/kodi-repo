@@ -3,6 +3,8 @@
 
 Munkamenet: config/identify (POST: uuid, PUT: beállítások és session_id), majd user/login. Fiók nélkül a
 weboldal vendégként lép be (felhasználónév = jelszó = uuid), mi is így. access_token = sha1(uuid + session_token).
+Fiókkal nincs jelszó: az e-mail-címre hatjegyű kódot küldenek, azzal egyszer kell belépni; a kapott session_token
+tartósan érvényes, országváltás után is (a PUT identify frissíti az országot). Lejártakor 401-et kapunk.
 Katalógus: vod_catalog/search az identify válaszában kapott címen, a látogató zónájával (delivery_zone_id).
 Lejátszás: video/get_streaming_url (videó) és channel/list (élő) adja a DASH-címet; Widevine-licenc: nyers kérés
 a drm.php-hoz. Amihez nincs jogosultság (nem horvát kapcsolat vagy nincs fiók), ahhoz a szerver hibakód nélkül
@@ -101,6 +103,12 @@ class NoAccess(RuntimeError):
     pass
 
 
+class HttpError(RuntimeError):
+    def __init__(self, code, status, message):
+        RuntimeError.__init__(self, message or 'a HRTi elutasította a kérést (HTTP %s)' % code)
+        self.code, self.status = code, status
+
+
 def url_for(**kw):
     return sys_argv[0] + '?' + urllib.parse.urlencode({k: v for k, v in kw.items() if v not in (None, '')})
 
@@ -169,8 +177,12 @@ def request(url, data=None, method=None, timeout=30, raw=False):
                     body = gzip.decompress(body)
             break
         except urllib.error.HTTPError as e:
-            if e.code in (400, 401, 403, 404, 451):
-                raise RuntimeError('a HRTi elutasította a kérést (HTTP %s)' % e.code)
+            if e.code in (400, 401, 403, 404, 406, 422, 429, 451):
+                try:
+                    err = json.loads(e.read().decode('utf-8', 'replace')).get('error') or {}
+                except Exception:
+                    err = {}
+                raise HttpError(e.code, text(err.get('status')), text(err.get('message')))
             last = e
         except Exception as e:
             last = e
@@ -188,63 +200,98 @@ def request(url, data=None, method=None, timeout=30, raw=False):
 
 
 # ---------------------------------------------------------------- munkamenet
-def account():
-    return (ADDON.getSetting('email') or '').strip(), ADDON.getSetting('password') or ''
-
-
-def session(force=False):
-    email, pw = account()
-    who = hashlib.sha1(('%s|%s' % (email, pw)).encode('utf-8')).hexdigest() if email and pw else 'vendeg'
-    old = load_json('munkamenet.json', {}) or {}
-    fresh = PREFETCH or 0 <= time.time() - old.get('t', 0) < SESSION_AGE     # előfordításkor nem lépünk be újra
-    if not force and old.get('at') and old.get('who') == who and fresh:
-        return old
-    uuid = old.get('uuid') or text(request(IDENTIFY, {'application_publication_id': 'web'}, 'POST').get('uuid'))
+def new_uuid():
+    uuid = text(request(IDENTIFY, {'application_publication_id': 'web'}, 'POST').get('uuid'))
     if not uuid:
         raise RuntimeError('a HRTi nem adott eszközazonosítót')
+    return uuid
+
+
+def identify(uuid):
+    """-> (beállítások, session_id, API-alapcím); az ország és a zóna mindig a mostani kapcsolaté"""
     c = request(IDENTIFY, {'uuid': uuid, 'application_version': '1.0.0', 'app_platform': 'Chrome',
                            'app_platform_version': '131'}, 'PUT')
     sid = text(c.get('session_id'))
     if not sid:
-        save_json('munkamenet.json', {})                 # legközelebb új azonosítót kérünk
         raise RuntimeError('a HRTi nem adott munkamenetet')
-    base = (text(c.get('base_url')) or 'https://prd-hrti.spectar.tv/client_api.php').rstrip('/')
-    login = '%s/user/login/session_id/%s/format/json' % (base, sid)
-    guest, failed = True, False
-    u = {}
-    if who != 'vendeg':
+    return c, sid, (text(c.get('base_url')) or 'https://prd-hrti.spectar.tv/client_api.php').rstrip('/')
+
+
+def login_url(base, sid):
+    return '%s/user/login/session_id/%s/format/json' % (base, sid)
+
+
+def access_token(uuid, session_token):
+    return hashlib.sha1((uuid + session_token).encode('utf-8')).hexdigest()
+
+
+def remove(*names):
+    for n in names:
         try:
-            u = request(login, {'username': email, 'password': pw}, 'POST')
-        except RuntimeError as e:
-            log('bejelentkezés: %s' % e, xbmc.LOGWARNING)
-        # rossz adatokra is „sikeres” választ ad, de csak vendégként léptet be
-        guest = not text(u.get('session_token')) or text(u.get('is_demo_user')) == '1'
-        failed = guest
-    if guest:
-        u = request(login, {'username': uuid, 'password': uuid}, 'POST')
-    tok = text(u.get('session_token'))
-    if not tok:
-        raise RuntimeError('a HRTi nem engedett be (%s)' % text((u.get('error') or {}).get('message'))[:60])
+            os.remove(profile_path(n))
+        except OSError:
+            pass
+
+
+def account_session(acc):
+    """Munkamenet a tárolt belépéssel; None, ha a belépés már nem érvényes."""
+    c, sid, base = identify(acc['uuid'])
+    at = access_token(acc['uuid'], acc['tok'])
+    try:
+        request('%s/user/profile/session_id/%s/access_token/%s/format/json' % (base, sid, at))
+    except HttpError as e:
+        if e.code != 401:
+            raise
+        return None
+    return c, sid, base, at
+
+
+def session(force=False):
+    acc = load_json('fiok.json', {}) or {}
+    who = acc.get('uuid') if acc.get('tok') else 'vendeg'
+    old = load_json('munkamenet.json', {}) or {}
+    fresh = PREFETCH or 0 <= time.time() - old.get('t', 0) < SESSION_AGE     # előfordításkor nem lépünk be újra
+    if not force and old.get('at') and old.get('who') == who and fresh:
+        return old
+    got = None
+    if who != 'vendeg':
+        got = account_session(acc)
+        if got:
+            uuid, st, partner = acc['uuid'], acc['st'], acc['partner']
+        else:
+            remove('fiok.json')
+            who = 'vendeg'
+            log('a tárolt belépés lejárt', xbmc.LOGWARNING)
+            if not PREFETCH:
+                notify('A HRTi-belépés lejárt – lépj be újra a bővítmény főmenüjében', 8000, err=True)
+    if not got:
+        uuid = old.get('uuid') if old.get('who') == 'vendeg' and old.get('uuid') else new_uuid()
+        try:
+            c, sid, base = identify(uuid)
+            u = request(login_url(base, sid), {'username': uuid, 'password': uuid}, 'POST')
+        except HttpError:                                 # a tárolt eszközazonosító lejárt: új kell
+            uuid = new_uuid()
+            c, sid, base = identify(uuid)
+            u = request(login_url(base, sid), {'username': uuid, 'password': uuid}, 'POST')
+        tok = text(u.get('session_token'))
+        if not tok:
+            raise RuntimeError('a HRTi nem engedett be (%s)' % text((u.get('error') or {}).get('message'))[:60])
+        got = c, sid, base, access_token(uuid, tok)
+        st, partner = text(u.get('secure_streaming_token')), text(u.get('partner_id'))
+    c, sid, base, at = got
     try:
         search = c['modules']['vod_catalog']['resources']['search']['uri']
     except (KeyError, TypeError):
         raise RuntimeError('a HRTi felülete megváltozott (nincs katalóguscím)')
-    zone = text(u.get('delivery_zone_id')) or text(c.get('delivery_zone_id'))
-    partner = text(u.get('partner_id')) or text(c.get('partner_id')) or '2'
-    search = search.replace('{language}', 'hr').replace('{partner_id}', partner).replace('{delivery_zone_id}', zone)
-    s = {'t': time.time(), 'uuid': uuid, 'who': who, 'sid': sid, 'base': base, 'guest': guest, 'failed': failed,
-         'at': hashlib.sha1((uuid + tok).encode('utf-8')).hexdigest(), 'st': text(u.get('secure_streaming_token')),
+    search = search.replace('{language}', 'hr').replace('{partner_id}', partner or '2')
+    search = search.replace('{delivery_zone_id}', text(c.get('delivery_zone_id')))
+    guest = who == 'vendeg'
+    s = {'t': time.time(), 'uuid': uuid, 'who': who, 'sid': sid, 'base': base, 'guest': guest, 'at': at, 'st': st,
          'search': search + '/format/json', 'country': text(c.get('country_code')),
          'img': text(((c.get('modules') or {}).get('image', {}).get('resources', {}).get('transform') or {}).get('uri')),
          'epg': text(c.get('epg_mini_dump_v2_json_url'))}
     save_json('munkamenet.json', s)
-    try:
-        os.remove(profile_path('jogosultsag.json'))
-    except OSError:
-        pass
     log('munkamenet: ország=%s, %s' % (s['country'], 'vendég' if guest else 'fiókkal'))
-    if failed and not PREFETCH:
-        notify('A HRTi-bejelentkezés nem sikerült – ellenőrizd az e-mail-címet és a jelszót', 8000, err=True)
     return s
 
 
@@ -259,10 +306,12 @@ def catalog(params):
 
 
 def entitled(s=None):
-    """A bejelentkezett felhasználó (vendég vagy fiók) számára engedélyezett tartalmak azonosítói; None, ha nem tudjuk."""
+    """A vendégként is nézhető tartalmak azonosítói; None, ha nem tudjuk vagy fiókkal vagyunk bent (azzal minden elérhető)."""
     s = s or session()
+    if not s['guest']:
+        return None
     d = load_json('jogosultsag.json', {}) or {}
-    if d.get('sid') == s['sid'] and d.get('ids'):
+    if d.get('sid') == s['sid'] and d.get('ids') and 0 <= time.time() - d.get('t', 0) < 6 * 3600:
         return set(d['ids'])
     try:
         ids = [text(x.get('id')) for x in api('purchase/list', s).get('purchased_contents') or []]
@@ -271,7 +320,7 @@ def entitled(s=None):
         return None
     if not ids:
         return None
-    save_json('jogosultsag.json', {'sid': s['sid'], 'ids': ids})
+    save_json('jogosultsag.json', {'sid': s['sid'], 't': time.time(), 'ids': ids})
     return set(ids)
 
 
@@ -372,7 +421,7 @@ def marks(v, own):
     if v.get('available_in_delivery_zone') is False:
         out.append('horvát VPN kell')
     if own is not None and text(v.get('id')) not in own:
-        out.append('HRTi-fiók kell' if session()['guest'] else 'a fiókodhoz nem elérhető')
+        out.append('HRTi-fiók kell')
     return '  ' + grey('(%s)' % ', '.join(out)) if out else ''
 
 
@@ -428,9 +477,10 @@ def nothing(msg):
 def root():
     s = session()
     if s['guest']:
-        add_item('[COLOR yellow]HRTi-fiók megadása…[/COLOR]', url_for(m='settings'),
-                 'Most vendégként vagy bent. A HRT 1, 2 és 3 élő adásához és a legtöbb sorozathoz ingyenes HRTi-fiók kell: '
-                 'regisztrálj a hrti.hrt.hr oldalon, majd itt add meg az adataidat.', folder=False)
+        add_item('[COLOR yellow]Belépés a HRTi-fiókba…[/COLOR]', url_for(m='login'),
+                 'Most vendégként vagy bent. A HRT 1, 2 és 3 élő adásához és a legtöbb sorozathoz ingyenes HRTi-fiók kell. '
+                 'Jelszó nincs: beírod az e-mail-címedet, a HRTi levélben küld egy hatjegyű kódot, és azt is beírod. '
+                 'Dobozonként egyszer kell megcsinálni.', folder=False)
     add_item('Élő tévé', url_for(m='live'), 'HRT 1–4, HRT Int. és az alkalmi csatornák, a most futó műsorral')
     add_item('Élő rádió', url_for(m='live', r='1'), 'A HRT országos, regionális és zenei adói')
     add_item('Híradók, aktuális műsorok', url_for(m='listing', l=NEWS_LISTING), 'Dnevnik 1, 2, 3, Otvoreno, Regionalni dnevnik…')
@@ -565,7 +615,7 @@ def live(radio=False):
             if not radio and s['country'] != 'HR' and cid in ('5978', '6878', '7449', '202903', '202905'):
                 why.append('horvát VPN')
             if own is not None and cid not in own:
-                why.append('HRTi-fiók' if s['guest'] else 'jogosultság')
+                why.append('HRTi-fiók')
             if why:
                 label += '  ' + grey('(%s kell)' % ' és '.join(why))
         add_item(label, url_for(m='playlive', id=cid), plot, text(c.get('img')), folder=False, playable=True)
@@ -663,8 +713,7 @@ def check_stream(s, vid, url, protected):
     if protected and WIDEVINE not in body.lower():
         own = entitled(s)
         if own is not None and vid not in own:
-            raise NoAccess('ehhez ingyenes HRTi-fiók kell – add meg a kiegészítő beállításaiban' if s['guest']
-                           else 'ez a műsor a HRTi-fiókoddal nem érhető el')
+            raise NoAccess('ehhez HRTi-fiók kell – lépj be a bővítmény főmenüjének első sorában')
         if s['country'] != 'HR':
             raise NoAccess('ez csak Horvátországból nézhető – horvát VPN kell (most: %s)' % (s['country'] or '?'))
         raise NoAccess('a HRTi ezt most nem engedi lejátszani')
@@ -750,18 +799,56 @@ def play_live(cid):
 
 
 # ---------------------------------------------------------------- beállítások gombjai
-def login_test():
-    if not all(account()):
-        return xbmcgui.Dialog().ok('HRTi', 'Előbb írd be az e-mail-címet és a jelszót, majd az OK gombbal zárd be a '
-                                           'beállításokat, és nyisd meg újra ehhez a próbához.')
-    s = session(force=True)
-    if s['failed']:
-        msg = 'A bejelentkezés nem sikerült. Ellenőrizd az e-mail-címet és a jelszót (a hrti.hrt.hr oldalon is ezekkel lépsz be).'
+def do_login():
+    """Jelszó nélküli belépés: e-mail-cím, majd a levélben kapott kód (mint a weboldalon)."""
+    dlg = xbmcgui.Dialog()
+    last = text((load_json('email.json', {}) or {}).get('email'))
+    email = (dlg.input('HRTi – az e-mail-címed', defaultt=last) or '').strip()
+    if not email:
+        return
+    if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        return dlg.ok('HRTi', 'Ez nem érvényes e-mail-cím: %s' % email)
+    save_json('email.json', {'email': email})
+    uuid = new_uuid()
+    c, sid, base = identify(uuid)
+    u = request(login_url(base, sid), {'email': email, 'auto_login': 'false'}, 'POST')
+    if text(u.get('message')) == 'registration_required':
+        return dlg.ok('HRTi', 'Ezzel a címmel még nincs HRTi-fiók:\n%s\nElőbb regisztrálj a hrti.hrt.hr oldalon.' % email)
+    if text(u.get('message')) != 'verification_code_sent':
+        raise RuntimeError('a HRTi nem küldött kódot (%s)' % (text(u.get('message')) or 'ismeretlen válasz')[:60])
+    head = 'A levélben kapott 6 jegyű kód'
+    for attempt in range(3):
+        code = re.sub(r'\D', '', dlg.input(head, type=xbmcgui.INPUT_NUMERIC) or '')
+        if not code:
+            return notify('A belépés megszakítva')
+        try:
+            u = request(login_url(base, sid), {'email': email, 'verification_code': code, 'auto_login': 'false'}, 'POST')
+        except HttpError as e:
+            log('kód: %s' % e, xbmc.LOGWARNING)
+            u = {}
+        if text(u.get('session_token')) and text(u.get('is_demo_user')) != '1':
+            break
+        head = 'Hibás vagy lejárt kód – próbáld újra'
     else:
-        own = entitled(s)
-        msg = 'Sikeres bejelentkezés.\nElérhető műsorok: %s\nA HRTi szerint most itt vagy: %s' % (
-            len(own) if own else '?', s['country'] or '?')
-    xbmcgui.Dialog().ok('HRTi', msg)
+        return dlg.ok('HRTi', 'A belépés nem sikerült. A kód 5 percig érvényes; kezdd újra, és az új levélben lévő kódot írd be.')
+    save_json('fiok.json', {'uuid': uuid, 'tok': text(u['session_token']), 'st': text(u.get('secure_streaming_token')),
+                            'partner': text(u.get('partner_id')), 'email': email})
+    s = session(force=True)
+    dlg.ok('HRTi', 'Sikeres belépés, ezen a dobozon többet nem kell.\nA HRTi szerint most itt vagy: %s' % (s['country'] or '?'))
+    xbmc.executebuiltin('Container.Refresh')
+
+
+def do_logout():
+    if not (load_json('fiok.json', {}) or {}).get('tok'):
+        return notify('Nem vagy belépve')
+    try:
+        s = session()
+        request('%s/user/logout/session_id/%s/access_token/%s/format/json' % (s['base'], s['sid'], s['at']), {}, 'POST')
+    except Exception as e:
+        log('kijelentkezés: %r' % e, xbmc.LOGWARNING)
+    remove('fiok.json', 'munkamenet.json')
+    notify('Kijelentkeztél a HRTi-ből')
+    xbmc.executebuiltin('Container.Refresh')
 
 
 def show_debug():
@@ -811,20 +898,15 @@ def run(argv):
             play(p['id'], p.get('s', ''))
         elif m == 'playlive':
             play_live(p['id'])
-        elif m == 'settings':
-            ADDON.openSettings()
-            xbmc.executebuiltin('Container.Refresh')
-        elif m == 'logintest':
-            login_test()
+        elif m == 'login':
+            do_login()
+        elif m == 'logout':
+            do_logout()
         elif m == 'debug':
             show_debug()
         elif m == 'reset':
-            for f in ('munkamenet.json', 'jogosultsag.json', 'utolso_hiba.txt', 'utolso_lejatszas.json'):
-                try:
-                    os.remove(profile_path(f))
-                except OSError:
-                    pass
-            notify('A tárolt hozzáférést töröltem')
+            remove('munkamenet.json', 'jogosultsag.json', 'utolso_hiba.txt', 'utolso_lejatszas.json')
+            notify('A tárolt adatokat töröltem (a belépésed megmaradt)')
     except Exception as e:
         log('hiba (%s): %r' % (m, e), xbmc.LOGERROR)
         if PREFETCH:
@@ -842,7 +924,7 @@ def run(argv):
             pass
         if m in ('play', 'playlive'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'reset', 'logintest', 'settings'):
+        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'reset', 'login', 'logout'):
             log(tb, xbmc.LOGERROR)
             add_item('[COLOR red]Hiba: %s[/COLOR]' % str(e)[:120], url_for(m='debug'), tb[-1500:], folder=False)
             end()
