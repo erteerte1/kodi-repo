@@ -3,6 +3,8 @@
   magyar/sajat/<sorozat>/sSSeRR.srt   kézzel odatett (pl. ChatGPT-vel készült) feliratok
   magyar/regi/<sorozat>/sSSeRR.srt    korábbi gépi fordítások
   magyar/sajat|regi/filmek/<cím>.srt  filmek
+  eredeti/<sorozat>/sSSeRR.<nyelv>.srt, eredeti/filmek/<cím>.<nyelv>.srt
+                                      a PC-n saját videóból leírt, még le nem fordított feliratok
 A csatorna a fájlnévből nem derül ki, ezért ezeket a sorozat neve alapján keressük, és ha van forrásfelirat,
 csak akkor használjuk, ha az időzítésük illik hozzá."""
 import re
@@ -15,6 +17,7 @@ import posta
 from naplo import write as log
 
 DIRS = ('magyar/sajat', 'magyar/regi')
+ORIGINALS = 'eredeti'
 _LISTS = {}
 
 
@@ -127,4 +130,45 @@ def find(client, base, names, season, episode, title='', cues=None):
             return text
         if text:
             log('a közös tárban lévő felirat időzítése más, nem használom: %s' % p)
+    return None
+
+
+def _year_off(slug):
+    return re.sub(r'-(?:19|20)\d\d$', '', slug)
+
+
+def find_original(client, names, season, episode, titles=()):
+    """A PC-n leírt, eredeti nyelvű felirat helye: (útvonal, nyelv, a magyar párjának a helye) vagy None.
+    Sorozatnál cím és rész, filmnél a teljes cím alapján (az évszám eltérhet)."""
+    base = client.names(ORIGINALS)                     # nem gyorsítótárazzuk: a frissen feltöltött is kell
+    if not base:
+        return None
+    if episode:
+        dirs = {d: [d] for d in base if d != 'filmek'}
+        names = [n for n in names if n]
+        for d in felirat.match_series(dirs, names, names)[:2]:
+            idx = {}
+            for f in sorted(client.names('%s/%s' % (ORIGINALS, d))):
+                m = re.match(r's(\d+)e(\d+)\.([a-z]{2})\.srt$', f)
+                if m:
+                    idx.setdefault((int(m.group(1)), int(m.group(2))), (f, m.group(3)))
+            hit = felirat.pick(idx, int(season) if season is not None else None, int(episode))
+            if hit:
+                return '%s/%s/%s' % (ORIGINALS, d, hit[0]), hit[1], '%s/%s/%s.srt' % (DIRS[1], d, hit[0][:-7])
+        return None
+    want = [film_slug(t) for t in titles if t]
+    want = [w for w in want if len(w) >= 3]
+    if 'filmek' not in base or not want:
+        return None
+    files = {}
+    for f in sorted(client.names(ORIGINALS + '/filmek')):
+        m = re.match(r'(.+)\.([a-z]{2})\.srt$', f)
+        if m:
+            files.setdefault(m.group(1), (f, m.group(2)))
+    for same in (lambda a, b: a == b, lambda a, b: _year_off(a) == _year_off(b) and (a == _year_off(a) or b == _year_off(b))):
+        for w in want:
+            for stem in sorted(files):
+                if same(w, stem):
+                    f, lang = files[stem]
+                    return '%s/filmek/%s' % (ORIGINALS, f), lang, '%s/filmek/%s.srt' % (DIRS[1], stem)
     return None
