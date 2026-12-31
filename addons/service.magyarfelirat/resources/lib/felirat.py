@@ -941,6 +941,8 @@ def run_translation(a, src, roots, series_dirs, player=None, token=None, state=N
             start_at=start_at, google_first=start == 'google', deepseek_first=start == 'deepseek',
             glossary=szoszedet.rules(glossary) if glossary else '', about=src.get('about') or '',
             heard=bool(src.get('heard')), deepseek=ds_key)
+        if isinstance(src.get('used'), dict):
+            src['used']['engines'] = set(engines)          # a hívónak: szükségből Google-lel készült-e
 
         def finish(lines):
             """A magyar kiírásokból a kész szöveg: (színek nélkül, a közös tárba; a doboz saját változata)."""
@@ -1115,7 +1117,9 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
             if prop:
                 break
     if not translation_enabled(a, kind):
-        return False
+        # ismeretlen forrásnál (pl. saját videófájl) is megnézzük, írt-e le hozzá feliratot a PC
+        return kind in ('', 'other') and sbool(a, 'translate', True) and \
+            original_by_name(player, token, state, a, info, prop, roots, it, kind, again)
     if kind == 'yle' and prop:
         prop = dict(prop)
         prop['lang_order'] = ['sv', 'fi'] if sbool(a, 'yle_swedish', True) else ['fi', 'sv']
@@ -1128,7 +1132,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
         # a PC-n leírt részek frissített fordítása megelőzi a közös tár név szerinti, régebbi gépi feliratait
         done = pc_transcribe(player, token, state, a, it, roots, again, kind, prop, info)
         if done is None:
-            return not again and shared_by_name(player, token, state, a, info, prop, roots, kind=kind)
+            return (not again and shared_by_name(player, token, state, a, info, prop, roots, kind=kind)) or \
+                original_by_name(player, token, state, a, info, prop, roots, it, kind, again)
         return done
     src['kind'] = src.get('kind') or kind
     src['season'] = src.get('season') if src.get('season') is not None else info['season']
@@ -1291,6 +1296,90 @@ def shared_by_name(player, token, state, a, info, prop, roots, bases=(0, 1), kin
         return False
 
 
+def original_by_name(player, token, state, a, info, prop, roots, it=None, kind='', again=False):
+    """Nincs sem magyar, sem a csatornától kapott felirat: a PC-n saját videóból leírt eredeti a közös tárból.
+    Az első doboz lefordítja, és a magyart is felteszi; a többi már azt kapja. True, ha kezeltük a részt."""
+    try:
+        import forditas
+        import forras
+        import megosztas
+        prop = prop or {}
+        strong = info.get('strong') or []
+        names = [prop.get('series')] if prop.get('series') else ([info['show']] if info['show'] else strong)
+        episode = prop.get('episode') or info['episode']
+        season = prop.get('season') if prop.get('season') is not None else info['season']
+        titles = [prop.get('title'), info.get('title')] + list(strong)
+        client = posta_client(a, roots, 'share')
+        if not client:
+            return False
+        client.timeout = 8
+        client.check()
+        hit = megosztas.find_original(client, names, season, episode, titles)
+        if not hit:
+            return False
+        path, lang, hu_path = hit
+        film = '/filmek/' in path
+        if film:
+            stem = path.split('/')[-1][:-7]
+            title = next((t for t in titles if t and megosztas.film_slug(t) == stem), None) or \
+                next(t for t in titles if t and megosztas._year_off(megosztas.film_slug(t)) == megosztas._year_off(stem))
+            meta = {'film': True, 'title': title, 'series': '', 'season': None, 'episode': None}
+        else:
+            m = re.search(r's(\d+)e(\d+)\.', path)
+            meta = {'series': names[0], 'season': int(m.group(1)), 'episode': int(m.group(2)), 'title': info.get('title') or ''}
+        done = existing_translation(meta)
+        if again and redo_blocked(done):
+            return True
+        if done and not again:                         # egy korábbi indításkor már elkészült
+            apply_subtitle(player, done, token, state)
+            if sbool(a, 'notify', True):
+                notify('Magyar felirat betöltve: %s' % basename(done))
+            return True
+        dirs = []
+        if not film and roots:
+            dirs = match_series(all_series_dirs(roots), [names[0]], [names[0]])
+        src = dict(meta, kind=kind, lang=lang, heard=True, about=(it or {}).get('plot') or '')
+        hu = None if again or engine_mode(a, src) == '3' else client.read(hu_path)
+        if hu:                                         # egy másik doboz már lefordította
+            saved = forras.save(hu, dirs, roots, FILM_DIR if film else names[0], meta['season'], meta['episode'],
+                                meta['title'], fallback_root())
+            if not saved:
+                return False
+            log('a közös tárból: %s' % hu_path)
+            if state['token'] == token:
+                apply_subtitle(player, saved, token, state)
+                notify('Magyar felirat a közös tárból: %s' % short_path(saved), 6000)
+            return True
+        cues = forditas.parse_subs(client.read(path) or '')
+        if not cues:
+            log('üres vagy olvashatatlan eredeti felirat: %s' % path)
+            return False
+        used = {}
+        log('a PC-n leírt eredeti felirat: %s (%d sor), fordítom' % (path, len(cues)))
+        saved = run_translation(a, dict(src, cues=cues, used=used), roots, dirs, player, token, state,
+                                again={'old': done} if again else None)
+        # szükségből Google-lel készült fordítást nem osztunk meg: a többi doboz készíthet jobbat
+        if saved and (engine_mode(a, src) == '1' or not any(e.startswith('Google') for e in used.get('engines', ()))):
+            share_original_hu(client, saved, hu_path, meta['title'] or names[0], bool(again))
+        return True
+    except Exception as e:
+        log('eredeti felirat a közös tárból: %r' % e)
+        return False
+
+
+def share_original_hu(client, saved, hu_path, title, overwrite):
+    try:
+        import forditas
+        f = xbmcvfs.File(saved)
+        text = forditas.decode(bytes(f.readBytes()))
+        f.close()
+        client.timeout = 30
+        if client.write(hu_path, text, 'Fordítás: %s' % title[:60], overwrite=overwrite):
+            log('feltéve a közös tárba: %s' % hu_path)
+    except Exception as e:                             # csak a többi doboznak kényelem
+        log('közös tár (írás): %s' % e)
+
+
 def posta_slug(s):
     import posta
     return posta._slug(s)
@@ -1410,7 +1499,7 @@ def pc_transcribe(player, token, state, a, it, roots, again=False, kind='raiplay
             posta_error(e)
             return True
         if what != 'src':
-            return False
+            return bool(info) and original_by_name(player, token, state, a, info, prop, roots, it, kind, True)
         NOW.update(id=iid, token=token)
         posta.remember(iid, meta)
         pc_ready(a, client, iid, meta, what, data, player, state, again={'old': done})
@@ -1433,6 +1522,8 @@ def pc_transcribe(player, token, state, a, it, roots, again=False, kind='raiplay
         if what in ('hu', 'src'):                     # egy másik doboz már kérte: rögtön használható
             posta.remember(iid, meta)
             pc_ready(a, client, iid, meta, what, data, player, state)
+            return True
+        if not waiting and info and original_by_name(player, token, state, a, info, prop, roots, it, kind):
             return True
         if waiting and not (what == 'status' and data.get('allapot') == 'hiba'):
             notify('Ehhez a részhez már készül a felirat a PC-n', 6000)
