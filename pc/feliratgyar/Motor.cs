@@ -38,7 +38,7 @@ namespace Feliratgyar
 
     public class Beallitas
     {
-        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Nyelv = "it", Extra = "--standard --vad_filter True --vad_method silero_v4 --beam_size 3";
+        public string Tarolo = "erteerte1/felirat-posta", KulcsVedett = "", Whisper = "", Ffmpeg = "", Modell = "medium", Nyelv = "it"; public bool Feltolt; public string Extra = "--standard --vad_filter True --vad_method silero_v4 --beam_size 3";
         public int Percenkent = 2;
         public string Api = "https://api.github.com", Rai = "https://www.raiplay.it", Stvr = "https://www.stvr.sk";
 
@@ -70,7 +70,7 @@ namespace Feliratgyar
         public void Ment()
         {
             Directory.CreateDirectory(Mappa);
-            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Nyelv", Nyelv }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai }, { "Stvr", Stvr } };
+            var d = new D { { "Tarolo", Tarolo }, { "KulcsVedett", KulcsVedett }, { "Whisper", Whisper }, { "Ffmpeg", Ffmpeg }, { "Modell", Modell }, { "Nyelv", Nyelv }, { "Feltolt", Feltolt }, { "Extra", Extra }, { "Percenkent", Percenkent }, { "Api", Api }, { "Rai", Rai }, { "Stvr", Stvr } };
             File.WriteAllText(Fajl, J.Ki(d));
         }
         /// A Subtitle Edit által letöltött példányt keresi meg.
@@ -557,6 +557,18 @@ namespace Feliratgyar
             string ki = Helyben(m, Leir(m));
             Naplo("Kész: " + ki);
             return ki;
+        }
+
+        /// A saját fájl eredeti nyelvű felirata a felhőbe: az első doboz, amelyik elindítja a részt, lefordítja, és a magyart is visszateszi.
+        public void Feltolt(string srt, string hely, string nyelv, string cim)
+        {
+            Allapot("Feltöltés a felhőbe: " + hely);
+            var g = new GitHub(B); g.Ellenoriz();
+            string ut = "eredeti/" + hely + "." + nyelv + ".srt";
+            g.Ir(ut, File.ReadAllText(srt, Encoding.UTF8), "Eredeti felirat: " + (cim.Length > 50 ? cim.Substring(0, 50) : cim));
+            Naplo("Feltöltve a felhőbe: " + ut);
+            try { if (g.Olvas("magyar/sajat/" + hely + ".srt") != null || g.Olvas("magyar/regi/" + hely + ".srt") != null) Naplo("Ehhez már van magyar felirat a felhőben, a dobozok azt töltik be. Új fordítás a dobozon az újrafordítás gombbal kérhető."); }
+            catch (Hiba) { }
         }
 
         /// Másolat a Dokumentumok\Feliratgyar mappába (a Kész feliratok gomb ezt nyitja).

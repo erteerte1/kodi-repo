@@ -11,6 +11,7 @@ namespace Feliratgyar
     public class Tetel
     {
         public string Ut = "", Nyelv = "", NyelvNev = "", Hiba = ""; public bool Link;
+        public string Felho = "", Cim = "", Srt = ""; public int Evad, Resz;   // Felho: a helye a felhőben (üres: nem kell feltölteni); Srt: a már kész, de még fel nem töltött felirat
         public string Nev { get { return Link ? Ut : Path.GetFileName(Ut); } }
         public bool Ugyanaz(Tetel t) { return Link == t.Link && string.Equals(Ut, t.Ut, StringComparison.OrdinalIgnoreCase); }
     }
@@ -53,6 +54,7 @@ namespace Feliratgyar
         public Tetel Kovetkezo() { Tetel t = null; Modosit(() => { t = most = a.Tetelek.Find(x => x.Hiba == ""); }); return t; }
         /// hiba == null: kész, lekerül a listáról; "": még folytatni kell; más: a listán marad, a hiba szövegével.
         public void Vege(Tetel t, string hiba) { Modosit(() => { most = null; if (hiba == null) a.Tetelek.Remove(t); else t.Hiba = hiba; }); }
+        public void Megvan(Tetel t, string srt) { Modosit(() => t.Srt = srt); }
         public void Mozdit(Tetel t, int irany)
         {
             Modosit(() => { int i = a.Tetelek.IndexOf(t), j = i + irany; if (i < 0 || j < 0 || j >= a.Tetelek.Count) return; a.Tetelek.RemoveAt(i); a.Tetelek.Insert(j, t); });
