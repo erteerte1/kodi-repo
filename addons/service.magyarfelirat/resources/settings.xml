@@ -57,6 +57,8 @@
     <setting id="rte_engine" type="enum" label="32078" lvalues="32038|32039|32089|32088" default="0" visible="eq(-1,true)"/>
     <setting id="tr_orf" type="bool" label="32079" default="true"/>
     <setting id="orf_engine" type="enum" label="32080" lvalues="32038|32039|32089|32088" default="0" visible="eq(-1,true)"/>
+    <setting id="tr_hrt" type="bool" label="32101" default="true"/>
+    <setting id="hrt_engine" type="enum" label="32102" lvalues="32038|32039|32089|32088" default="0" visible="eq(-1,true)"/>
     <setting id="tr_other" type="bool" label="32025" default="false"/>
     <setting id="tr_downloaded" type="bool" label="32035" default="true"/>
     <setting id="dl_engine" type="enum" label="32037" lvalues="32038|32039|32089|32088" default="0" visible="eq(-1,true)"/>

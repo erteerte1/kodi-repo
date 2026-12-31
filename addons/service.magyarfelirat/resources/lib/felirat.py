@@ -749,7 +749,8 @@ def translation_enabled(a, kind):
             'tvr': sbool(a, 'tr_tvr', True),
             'bbc': sbool(a, 'tr_bbc', True),
             'rte': sbool(a, 'tr_rte', True),
-            'orf': sbool(a, 'tr_orf', True)}.get(kind, False)
+            'orf': sbool(a, 'tr_orf', True),
+            'hrt': sbool(a, 'tr_hrt', True)}.get(kind, False)
 
 
 def srg_enabled(a):
@@ -1102,7 +1103,7 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
     kind = forras.source_kind(it.get('path', ''), prop)
     log('forrás: %s, jelzés: %s, lejátszott: %s' % (kind or '?', 'van' if prop else 'nincs',
                                                    xbmc.getInfoLabel('Player.Filenameandpath')[:120]))
-    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf') and not prop and not again:
+    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf', 'hrt') and not prop and not again:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
         for _ in range(300 if kind in ('tf1', 'francetv') else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)
@@ -1557,7 +1558,7 @@ PREFETCH_ADDONS = ('plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video
                    'plugin.video.stvr', 'plugin.video.tvrplushu', 'plugin.video.videomediaset',
                    'plugin.video.videomediasethu', 'plugin.video.drnuhu', 'plugin.video.ivysilanihu',
                    'plugin.video.rtsplaytvhu', 'plugin.video.rsiplaytvhu', 'plugin.video.iplayerwwwhu',
-                   'plugin.video.rteplayerhu', 'plugin.video.orfonhu')
+                   'plugin.video.rteplayerhu', 'plugin.video.orfonhu', 'plugin.video.hrtihu')
 
 
 def _next_episode_file(container, season, episode):

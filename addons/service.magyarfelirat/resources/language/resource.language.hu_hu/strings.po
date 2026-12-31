@@ -382,3 +382,11 @@ msgstr "A Gemini gondolkodjon egy kicsit (jobb, de lassabb)"
 msgctxt "#32100"
 msgid "Nem létező szavak keresése és javíttatása"
 msgstr "Nem létező szavak keresése és javíttatása"
+
+msgctxt "#32101"
+msgid "HRTi (Croatian public TV)"
+msgstr "HRTi (horvát közmédia)"
+
+msgctxt "#32102"
+msgid "HRTi: start with"
+msgstr "HRTi-nél ez fordítson"

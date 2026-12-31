@@ -24,7 +24,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'tvr' | 'bbc' | 'rte' | 'orf' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'tvr' | 'bbc' | 'rte' | 'orf' | 'hrt' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if is_dr(p):
         return 'dr'
@@ -60,6 +60,8 @@ def source_kind(it_path, prop):
             return 'rte'
         if 'plugin.video.orfonhu' in addon:
             return 'orf'
+        if 'plugin.video.hrtihu' in addon:
+            return 'hrt'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -96,6 +98,8 @@ def source_kind(it_path, prop):
         return 'rte'
     if 'plugin.video.orfonhu' in p:
         return 'orf'
+    if 'plugin.video.hrtihu' in p:
+        return 'hrt'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''

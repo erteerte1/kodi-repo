@@ -382,3 +382,11 @@ msgstr ""
 msgctxt "#32100"
 msgid "Nem létező szavak keresése és javíttatása"
 msgstr ""
+
+msgctxt "#32101"
+msgid "HRTi (Croatian public TV)"
+msgstr ""
+
+msgctxt "#32102"
+msgid "HRTi: start with"
+msgstr ""

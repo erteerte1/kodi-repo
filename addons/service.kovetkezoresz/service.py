@@ -33,7 +33,8 @@ ADDONS = ('plugin.video.drnuhu', 'plugin.video.nrkhu', 'plugin.video.svtplayhu',
           'plugin.video.rtvvojvodina',
           'plugin.video.iplayerwwwhu',
           'plugin.video.rteplayerhu',
-          'plugin.video.orfonhu')
+          'plugin.video.orfonhu',
+          'plugin.video.hrtihu')
 RX = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episodio|puntata|folge|odcinek|odc|epizoda|epizod|episode|afsnit|avsnitt|episod|jakso|osa|þáttur|d[íi]l|epiz[óo]da|del|ep)'
                 r'\.?\s*)(\d+)\b|\b(\d+)\.\s*(?:rész|díl|del)', re.I)
 

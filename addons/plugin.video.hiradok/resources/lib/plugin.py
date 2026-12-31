@@ -51,12 +51,12 @@ CT, SRF, RTSCH, RSI = ('plugin.video.ivysilanihu', 'plugin.video.srfplaytvhu', '
                        'plugin.video.rsiplaytvhu')
 FTV, TF1, RTVSLO, TVR = ('plugin.video.francetvhu', 'plugin.video.tf1plus', 'plugin.video.rtvslohu',
                          'plugin.video.tvrplushu')
-STVRA, RTSRS = 'plugin.video.stvr', 'plugin.video.rts'
+STVRA, RTSRS, HRTI = 'plugin.video.stvr', 'plugin.video.rts', 'plugin.video.hrtihu'
 ADDON_NAMES.update({ORF: 'ORF ON (VPN)', BBC: 'BBC iPlayer (VPN)', RTE: 'RTÉ Player', NRK: 'NRK TV', SVT: 'SVT Play',
                     DR: 'DR TV (VPN)', YLE: 'Yle Areena', RUV: 'RÚV', TVP: 'TVP VOD', CT: 'iVysílání (VPN)',
                     SRF: 'SRF Play TV (VPN)', RTSCH: 'RTS Play TV (VPN)', RSI: 'RSI Play TV (VPN)',
                     FTV: 'france.tv', TF1: 'TF1+', RTVSLO: 'RTV Slovenija', TVR: 'TVR+',
-                    STVRA: 'STVR', RTSRS: 'RTS – szerb közmédia'})
+                    STVRA: 'STVR', RTSRS: 'RTS – szerb közmédia', HRTI: 'HRTi (horvát közmédia)'})
 
 
 def _ct(q):
@@ -175,7 +175,8 @@ COUNTRIES = [
         ('addon', 'ČT élő csatornák (ČT24)', 'Élő adások', (CT, {'action': 'list_channels', 'label': 'Živě'})),
     ]),
     ('Horvátország', [
-        ('official', 'HRT – Dnevnik', 'A hivatalos HRT-kiegészítő', r'hrti|\bhrt\b'),
+        ('addon', 'HRT – Dnevnik 2 (főhíradó)', 'A horvát közszolgálati esti híradó kiadásai', (HRTI, {'m': 'series', 'id': '12854'})),
+        ('addon', 'HRT – minden hírműsor', 'Dnevnik 1, 2, 3, Otvoreno, Regionalni dnevnik…', (HRTI, {'m': 'listing', 'l': '2319'})),
     ]),
     ('Szlovákia', [
         ('stvr', 'STVR Hírek (magyarul)', 'A szlovák közmédia magyar nyelvű hírműsora (STVR, Dvojka)', '16917'),

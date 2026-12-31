@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="HRTi-fiók">
+    <setting type="lsep" label="Ingyenes fiók (hrti.hrt.hr): a HRT 1–3-hoz és a legtöbb sorozathoz kell"/>
+    <setting id="email" type="text" label="E-mail-cím" default=""/>
+    <setting id="password" type="text" label="Jelszó" option="hidden" default=""/>
+    <setting id="proba" type="action" label="Bejelentkezés kipróbálása" action="RunPlugin(plugin://plugin.video.hrtihu/?m=logintest)"/>
+  </category>
+  <category label="Lejátszás">
+    <setting id="subs" type="bool" label="Horvát felirat betöltése (a magyar fordításhoz kell)" default="true"/>
+    <setting id="jelzes" type="bool" label="Jelezze a listában, ami most nem nézhető (VPN vagy fiók kell)" default="true"/>
+    <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.hrtihu/?m=debug)"/>
+    <setting id="reset" type="action" label="Tárolt hozzáférés törlése" action="RunPlugin(plugin://plugin.video.hrtihu/?m=reset)"/>
+  </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás horvát szerverre (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
+</settings>

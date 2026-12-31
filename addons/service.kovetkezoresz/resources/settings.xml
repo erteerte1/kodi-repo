@@ -28,6 +28,7 @@
     <setting id="plugin.video.iplayerwwwhu" type="bool" label="BBC iPlayer (brit)" default="true"/>
     <setting id="plugin.video.rteplayerhu" type="bool" label="RTÉ Player (ír)" default="true"/>
     <setting id="plugin.video.orfonhu" type="bool" label="ORF ON (osztrák)" default="true"/>
+    <setting id="plugin.video.hrtihu" type="bool" label="HRTi (horvát)" default="true"/>
     <setting type="sep"/>
     <setting id="elore" type="slider" label="Ennyi másodperccel a vége előtt szóljon" default="20" range="5,5,60" option="int"/>
   </category>
