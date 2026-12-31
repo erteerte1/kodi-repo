@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="context.letoltes" name="Letöltés (RaiPlay, iVysílání, france.tv)" version="1.0.0" provider-name="Tamas">
+<addon id="context.letoltes" name="Letöltés (RaiPlay, iVysílání, france.tv, ERTFLIX)" version="1.1.0" provider-name="Tamas">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -7,7 +7,7 @@
     <menu id="kodi.core.main">
       <item library="letoltes.py">
         <label>Letöltés</label>
-        <visible>[String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.raitvhu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.ivysilanihu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.francetvhu/)] + String.IsEqual(ListItem.Property(IsPlayable),true)</visible>
+        <visible>[String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.raitvhu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.ivysilanihu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.francetvhu/) | String.StartsWith(ListItem.FileNameAndPath,plugin://plugin.video.ertflixhu/)] + String.IsEqual(ListItem.Property(IsPlayable),true)</visible>
       </item>
       <item library="leallitas.py">
         <label>Letöltés leállítása</label>
@@ -17,9 +17,9 @@
   </extension>
   <extension point="xbmc.python.module" library="lib"/>
   <extension point="xbmc.addon.metadata">
-    <summary lang="hu_HU">Részek letöltése a RaiPlay, iVysílání és france.tv bővítményekből</summary>
+    <summary lang="hu_HU">Részek letöltése a RaiPlay, iVysílání, france.tv és ERTFLIX bővítményekből</summary>
     <description lang="hu_HU">Egy rész helyi menüjében (hosszan nyomott OK / menügomb) „Letöltés”: a videót a beállított mappába (pl. pendrive) menti egy fájlba, a feliratot mellé .srt-ként. A másolásvédett (DRM) műsorokat nem lehet letölteni – ezt jelzi. A letöltés leállítható a helyi menüből.</description>
-    <news>1.0.0: első kiadás.</news>
+    <news>1.1.0: az ERTFLIX nem védett műsorai is letölthetők. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <assets>

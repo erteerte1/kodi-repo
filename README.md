@@ -31,6 +31,7 @@ A már feltelepített bővítmények (ugyanazzal az azonosítóval) újratelepí
 | plugin.video.rsiplaytvhu | RSI Play TV (VPN) – a hivatalos RSI Play TV 3.1.0 saját példánya (GPL-3.0; eredeti szerző: Alexander Seiler) |
 | plugin.video.rtsplaytvhu | RTS Play TV (VPN) – a hivatalos RTS Play TV 3.1.0 saját példánya (GPL-3.0; eredeti szerző: Alexander Seiler) |
 | plugin.video.hrtihu | HRTi (horvát közmédia) – élő adók, archívum, magyar feliratfordítás, automatikus VPN |
+| plugin.video.ertflixhu | ERTFLIX (görög közmédia) – élő adók, sorozatok, filmek, magyar feliratfordítás, letöltés, automatikus VPN |
 | plugin.video.magyarstream | Magyar Stream Gyűjtő |
 | service.magyarfelirat | Magyar felirat automatikusan |
 | plugin.program.feliratszinkron | Feliratszinkron |

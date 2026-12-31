@@ -335,6 +335,29 @@ namespace Feliratgyar
         static double Mp(string s) { double x = 0; if (Regex.IsMatch(s, @"^\d+(?::\d+){1,2}$")) foreach (var r in s.Split(':')) x = x * 60 + double.Parse(r); return x; }
     }
 
+    /// ERTFLIX (görög közmédia): a külön felirat nélküli, nem védett műsorok. Az adás címét a doboz küldi, a PC csak a hangot tölti le.
+    public class Ertflix
+    {
+        const string Hol = "az ERTFLIX", Honnan = "https://www.ertflix.gr/", Kezd = "https://ert-ucdn.broadpeak-aas.com/";
+        public static bool Jo(string id) { return Regex.IsMatch(id ?? "", @"^ERT_[\w.-]+$"); }
+        public static string Azonosito(string id)
+        {
+            using (var h = SHA1.Create()) return string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes("ertflix:" + id)).Select(x => x.ToString("x2"))).Substring(0, 16);
+        }
+        public Musor Megold(string id, string url, string cim, string sorozat, string leiras)
+        {
+            Uri u;
+            if (!(url ?? "").StartsWith(Kezd) || !Uri.TryCreate(url, UriKind.Absolute, out u) || !u.AbsolutePath.EndsWith(".m3u8")) throw new Hiba("Az ERTFLIX-műsor címe hiányzik a kérésből.");
+            string hang;
+            try { hang = RaiPlay.HangSav(u.AbsoluteUri, "[a-z]", Hol, Honnan); }
+            catch (Varakozas x) { throw new Varakozas(x.Message + " Ha csak Görögországból érhető el, kapcsold a PC VPN-jét görögre."); }
+            if (cim == "") cim = "ERTFLIX " + id;
+            if (sorozat != "" && cim.IndexOf(sorozat, StringComparison.OrdinalIgnoreCase) < 0) cim = sorozat + " – " + cim;
+            var nevek = new List<string> { sorozat }; nevek.AddRange(RaiPlay.Nevek(leiras));
+            return new Musor { Id = Azonosito(id), PathId = id, Cim = cim, Nyelv = "en", Honnan = Honnan, Hang = hang, Nevek = RaiPlay.Osszefuz(nevek) };
+        }
+    }
+
     public class Motor
     {
         public Beallitas B; public Action<string> Naplo = s => { }; public Action<string> Allapot = s => { };
@@ -397,8 +420,8 @@ namespace Feliratgyar
             {
                 var k = J.Obj(J.Be(ker)); cim = J.Szov(k, "title");
                 string forras = J.Szov(k, "source"), ut = J.Szov(k, "path_id");
-                if (!(forras == "raiplay" && RaiPlay.Azonosito(ut) == id || forras == "stvr" && Stvr.Tisztit(ut) != "" && Stvr.Azonosito(ut) == id)) throw new Hiba("Ismeretlen kérés.");
-                var m = forras == "stvr" ? new Stvr(B).Megold(ut, cim) : new RaiPlay(B).Megold(ut);
+                if (!(forras == "raiplay" && RaiPlay.Azonosito(ut) == id || forras == "stvr" && Stvr.Tisztit(ut) != "" && Stvr.Azonosito(ut) == id || forras == "ertflix" && Ertflix.Jo(ut) && Ertflix.Azonosito(ut) == id)) throw new Hiba("Ismeretlen kérés.");
+                var m = forras == "stvr" ? new Stvr(B).Megold(ut, cim) : forras == "ertflix" ? new Ertflix().Megold(ut, J.Szov(k, "url"), cim, J.Szov(k, "series"), J.Szov(k, "about")) : new RaiPlay(B).Megold(ut);
                 string ny = J.Szov(k, "lang"); if (Regex.IsMatch(ny, "^[a-z]{2}$")) m.Nyelv = ny;
                 cim = m.Cim; Naplo("Kérés érkezett: " + cim);
                 Jelez(g, id, "dolgozik", "");

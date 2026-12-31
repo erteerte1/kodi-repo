@@ -390,3 +390,11 @@ msgstr "HRTi (horvát közmédia)"
 msgctxt "#32102"
 msgid "HRTi: start with"
 msgstr "HRTi-nél ez fordítson"
+
+msgctxt "#32103"
+msgid "ERTFLIX (Greek public TV)"
+msgstr "ERTFLIX (görög közmédia)"
+
+msgctxt "#32104"
+msgid "ERTFLIX: start with"
+msgstr "ERTFLIX: kezdés ezzel"

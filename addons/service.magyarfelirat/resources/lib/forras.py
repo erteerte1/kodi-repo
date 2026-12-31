@@ -24,7 +24,7 @@ def log(msg):
 
 # ---------------------------------------------------------------- forrás felismerése
 def source_kind(it_path, prop):
-    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'tvr' | 'bbc' | 'rte' | 'orf' | 'hrt' | 'other' | ''"""
+    """'raiplay' | 'mediaset' | 'ivysilani' | 'stvr' | 'tf1' | 'srgssr' | 'tvp' | 'playerpl' | 'francetv' | 'dr' | 'svt' | 'ruv' | 'nrk' | 'rtvslo' | 'yle' | 'tvr' | 'bbc' | 'rte' | 'orf' | 'hrt' | 'ertflix' | 'other' | ''"""
     p = (it_path or '') + ' ' + (xbmc.getInfoLabel('Player.Filenameandpath') or '')
     if is_dr(p):
         return 'dr'
@@ -62,6 +62,8 @@ def source_kind(it_path, prop):
             return 'orf'
         if 'plugin.video.hrtihu' in addon:
             return 'hrt'
+        if 'plugin.video.ertflixhu' in addon:
+            return 'ertflix'
         if addon:
             return 'other'
     if 'plugin.video.raitv' in p or 'raiplay' in p.lower() or 'mediapolis' in p.lower():
@@ -100,6 +102,8 @@ def source_kind(it_path, prop):
         return 'orf'
     if 'plugin.video.hrtihu' in p:
         return 'hrt'
+    if 'plugin.video.ertflixhu' in p:
+        return 'ertflix'
     if 'videomediaset' in p or 'mediaset' in p.lower():
         return 'mediaset'
     return ''
@@ -250,6 +254,19 @@ def stvr_without_subs(prop):
         return None
     return {'source': 'stvr', 'path_id': path, 'lang': 'sk', 'kind': 'stvr', 'series': prop.get('series') or '',
             'season': None, 'episode': None, 'film': True, 'title': short_title(prop.get('title') or prop.get('series')),
+            'about': prop.get('about') or ''}
+
+
+def ertflix_without_subs(prop):
+    """Egy külön felirat nélküli, nem védett ERTFLIX-műsor adatai a PC-s leíráshoz; None, ha nem az."""
+    prop = prop or {}
+    pid, url = prop.get('pc_id') or '', prop.get('pc_url') or ''
+    if prop.get('kind') != 'ertflix' or not re.match(r'^ERT_[\w.-]+$', pid) or not url.startswith('https://ert-ucdn.broadpeak-aas.com/'):
+        return None
+    ep = _int(prop.get('episode'))
+    return {'source': 'ertflix', 'path_id': pid, 'url': url, 'lang': (prop.get('lang') or 'en')[:2], 'kind': 'ertflix',
+            'series': (prop.get('series') or '') if ep else '', 'season': (_int(prop.get('season')) or 1) if ep else None,
+            'episode': ep, 'film': not ep, 'title': short_title(prop.get('title') or prop.get('series') or ''),
             'about': prop.get('about') or ''}
 
 

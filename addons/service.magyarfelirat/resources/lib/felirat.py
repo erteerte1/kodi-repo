@@ -750,7 +750,8 @@ def translation_enabled(a, kind):
             'bbc': sbool(a, 'tr_bbc', True),
             'rte': sbool(a, 'tr_rte', True),
             'orf': sbool(a, 'tr_orf', True),
-            'hrt': sbool(a, 'tr_hrt', True)}.get(kind, False)
+            'hrt': sbool(a, 'tr_hrt', True),
+            'ertflix': sbool(a, 'tr_ertflix', True)}.get(kind, False)
 
 
 def srg_enabled(a):
@@ -1103,9 +1104,9 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
     kind = forras.source_kind(it.get('path', ''), prop)
     log('forrás: %s, jelzés: %s, lejátszott: %s' % (kind or '?', 'van' if prop else 'nincs',
                                                    xbmc.getInfoLabel('Player.Filenameandpath')[:120]))
-    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf', 'hrt') and not prop and not again:
+    if kind in ('mediaset', 'stvr', 'tf1', 'tvp', 'playerpl', 'francetv', 'svt', 'ruv', 'nrk', 'rtvslo', 'yle', 'tvr', 'bbc', 'rte', 'orf', 'hrt', 'ertflix') and not prop and not again:
         # a Mediaset és az STVR a lejátszás indulásakor tölti le a feliratot: várunk a jelzésére
-        for _ in range(300 if kind in ('tf1', 'francetv') else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
+        for _ in range(300 if kind in ('tf1', 'francetv') else 180 if kind == 'ertflix' else 40):   # a TF1+ a manifestből szedi ki: tovább tarthat
             xbmc.sleep(500)
             if state['token'] != token:
                 return True
@@ -1340,7 +1341,7 @@ def posta_error(e):
         notify('Felirat-posta: %s' % e, 8000)
 
 
-PC_SITES = {'raiplay': 'a RaiPlayen', 'stvr': 'az STVR oldalán'}        # amit a PC-n futó Feliratgyár ismer
+PC_SITES = {'raiplay': 'a RaiPlayen', 'stvr': 'az STVR oldalán', 'ertflix': 'az ERTFLIX-en'}        # amit a PC-n futó Feliratgyár ismer
 
 
 def pc_meta(kind, it, prop):
@@ -1348,6 +1349,8 @@ def pc_meta(kind, it, prop):
     import forras
     if kind == 'stvr':
         return forras.stvr_without_subs(prop) if prop else None
+    if kind == 'ertflix':
+        return forras.ertflix_without_subs(prop)
     path_id = forras.plugin_params(it.get('path', '')).get('path_id') if it else ''
     if not path_id or 'plugin.video.raitv' not in it.get('path', ''):
         return None
@@ -1359,7 +1362,7 @@ def pc_meta(kind, it, prop):
 
 
 def pc_transcribe(player, token, state, a, it, roots, again=False, kind='raiplay', prop=None, info=None):
-    """Felirat nélküli műsor (RaiPlay, STVR): a kész leirat letöltése, vagy kérés a PC-nek.
+    """Felirat nélküli műsor (RaiPlay, STVR, ERTFLIX): a kész leirat letöltése, vagy kérés a PC-nek.
     True: kezeltük; False: nem lesz felirat; None: ez a műsor vagy doboz nem alkalmas rá."""
     import posta
     if kind not in PC_SITES:
@@ -1558,7 +1561,8 @@ PREFETCH_ADDONS = ('plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video
                    'plugin.video.stvr', 'plugin.video.tvrplushu', 'plugin.video.videomediaset',
                    'plugin.video.videomediasethu', 'plugin.video.drnuhu', 'plugin.video.ivysilanihu',
                    'plugin.video.rtsplaytvhu', 'plugin.video.rsiplaytvhu', 'plugin.video.iplayerwwwhu',
-                   'plugin.video.rteplayerhu', 'plugin.video.orfonhu', 'plugin.video.hrtihu')
+                   'plugin.video.rteplayerhu', 'plugin.video.orfonhu', 'plugin.video.hrtihu',
+                   'plugin.video.ertflixhu')
 
 
 def _next_episode_file(container, season, episode):

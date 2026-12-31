@@ -848,7 +848,9 @@ def _google_plain(lines, src='it', tries=4):
 
 # ---------------------------------------------------------------- az egész
 SRC_NAMES = {'it': 'olasz', 'de': 'német', 'fr': 'francia', 'en': 'angol', 'es': 'spanyol',
-             'auto': 'idegen', 'cs': 'cseh', 'sk': 'szlovák', 'pl': 'lengyel', 'hr': 'horvát', 'sr': 'szerb', 'da': 'dán', 'sv': 'svéd', 'no': 'norvég', 'nb': 'norvég', 'nn': 'norvég (nynorsk)', 'is': 'izlandi', 'sl': 'szlovén', 'fi': 'finn', 'ro': 'román'}
+             'auto': 'idegen', 'cs': 'cseh', 'sk': 'szlovák', 'pl': 'lengyel', 'hr': 'horvát', 'sr': 'szerb', 'da': 'dán', 'sv': 'svéd', 'no': 'norvég', 'nb': 'norvég', 'nn': 'norvég (nynorsk)', 'is': 'izlandi', 'sl': 'szlovén', 'fi': 'finn', 'ro': 'román',
+             'el': 'görög', 'pt': 'portugál', 'nl': 'holland', 'tr': 'török', 'ru': 'orosz', 'uk': 'ukrán', 'ko': 'koreai',
+             'ja': 'japán', 'zh': 'kínai', 'he': 'héber', 'fa': 'perzsa'}
 
 
 def cue_seconds(timing):

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Lejátszás">
+    <setting id="subs" type="bool" label="Külön felirat betöltése, ha van (a magyar fordításhoz kell)" default="true"/>
+    <setting id="sub_first" type="enum" label="Ha angol és görög felirat is van, ebből készüljön a magyar" values="angol|görög" default="0"/>
+    <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.ertflixhu/?m=debug)"/>
+    <setting id="reset" type="action" label="Tárolt adatok törlése" action="RunPlugin(plugin://plugin.video.ertflixhu/?m=reset)"/>
+  </category>
+  <category label="VPN">
+    <setting id="vpnvalto_auto" type="bool" label="Automatikus VPN-váltás görög szerverre (OpenVPN, VPN-váltó)" default="true"/>
+  </category>
+</settings>

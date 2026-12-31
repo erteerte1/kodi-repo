@@ -579,7 +579,7 @@ def _lang_of(path, default):
     lang = m.group(1) if m else default
     lang = {'ita': 'it', 'ces': 'cs', 'cze': 'cs', 'fra': 'fr', 'fre': 'fr', 'eng': 'en', 'deu': 'de', 'ger': 'de',
             'slk': 'sk', 'hun': 'hu'}.get(lang, lang)
-    return lang if lang in ('it', 'cs', 'fr', 'en', 'de', 'sk', 'hu', 'es', 'pl') else default
+    return lang if lang in ('it', 'cs', 'fr', 'en', 'de', 'sk', 'hu', 'es', 'pl', 'el') else default
 
 
 # ====================================================================== fő folyamat
@@ -741,7 +741,7 @@ def run(addon_id, li, subs):
         # feliratok
         saved = 0
         default_lang = announced.get('lang') or {'plugin.video.raitvhu': 'it', 'plugin.video.ivysilanihu': 'cs',
-                                                  'plugin.video.francetvhu': 'fr'}.get(addon_id, 'xx')
+                                                  'plugin.video.francetvhu': 'fr', 'plugin.video.ertflixhu': 'el'}.get(addon_id, 'xx')
         if not subs and announced.get('path'):
             subs = [announced['path']]
         used = set()

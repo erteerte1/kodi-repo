@@ -390,3 +390,11 @@ msgstr ""
 msgctxt "#32102"
 msgid "HRTi: start with"
 msgstr ""
+
+msgctxt "#32103"
+msgid "ERTFLIX (Greek public TV)"
+msgstr ""
+
+msgctxt "#32104"
+msgid "ERTFLIX: start with"
+msgstr ""
