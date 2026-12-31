@@ -639,6 +639,7 @@ def handle(player, token, state):
     apply_subtitle(player, sub, token, state)
     if sbool(a, 'notify', True):
         notify('Magyar felirat betöltve: %s' % basename(sub))
+    prefetch_after(a, token, state, roots, info)
 
 
 # ---------------------------------------------------------------- fordítás
@@ -1149,13 +1150,34 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
         apply_subtitle(player, done, token, state)
         if sbool(a, 'notify', True):
             notify('Magyar felirat betöltve: %s' % basename(done))
-        return True
-    run_translation(a, src, roots, paths, player, token, state)
+    else:
+        run_translation(a, src, roots, paths, player, token, state)
+    start_prefetch(a, kind, it, roots, src)
+    return True
+
+
+def start_prefetch(a, kind, it, roots, cur):
     if kind == 'raiplay' and sbool(a, 'prefetch', True):
         prefetch_next(a, it, roots)
     elif kind != 'raiplay' and sbool(a, 'prefetch_all', False):
-        prefetch_next_any(a, it, roots, src)
-    return True
+        prefetch_next_any(a, it, roots, cur)
+
+
+def prefetch_after(a, token, state, roots, info):
+    """Ha a mostani résznek már megvolt a magyar felirata (pl. épp az előfordításból), a következőt akkor is
+    előkészítjük; különben csak minden második rész készülne el előre."""
+    if state['token'] != token or not info.get('episode'):
+        return                                         # közben leállították vagy másik rész indult
+    import forras
+    it = PLAY.get('item') or {}
+    prop = forras.read_prop(PLAY.get('min_ts', 0))
+    kind = forras.source_kind(it.get('path', ''), prop)
+    if not kind or not translation_enabled(a, kind):
+        return
+    cur = {'series': prop.get('series') or info['show'] or (info['titles'] or [''])[0],
+           'season': prop.get('season') if prop.get('season') is not None else info['season'],
+           'episode': prop.get('episode') or info['episode'], 'kind': kind}
+    start_prefetch(a, kind, it, roots, cur)
 
 
 # ---------------------------------------------------------------- közös tár: amit egy doboz lefordított, a többi megkapja
@@ -1566,9 +1588,10 @@ PREFETCH_ADDONS = ('plugin.video.nrkhu', 'plugin.video.svtplayhu', 'plugin.video
 
 
 def _next_episode_file(container, season, episode):
-    """A mappában a következő rész (évad/részszám alapján, a lista sorrendjétől függetlenül)."""
+    """A mappában a következő rész (évad/részszám alapján, a lista sorrendjétől függetlenül):
+    {'file', 'season', 'episode', 'title'} vagy None."""
     q = {'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
-         'params': {'directory': container, 'media': 'video', 'properties': ['season', 'episode']}}
+         'params': {'directory': container, 'media': 'video', 'properties': ['season', 'episode', 'title']}}
     try:
         r = json.loads(xbmc.executeJSONRPC(json.dumps(q)))
         files = r.get('result', {}).get('files', []) or []
@@ -1577,6 +1600,9 @@ def _next_episode_file(container, season, episode):
         return None
     best = None
     by_label = []
+
+    def hit(f, sn, ep):
+        return {'file': f.get('file'), 'season': sn, 'episode': ep, 'title': f.get('title') or f.get('label') or ''}
     rx = re.compile(r'(?:S\d+\s*E|\b(?:[ée]pisode|episodio|episode|puntata|afsnit|d[íi]l|odcinek|odc|epiz[óo]da|del|osa|þáttur|ep)\.?\s*)(\d+)\b|\b(\d+)\.\s*rész',
                     re.I)
     for f in files:
@@ -1585,7 +1611,7 @@ def _next_episode_file(container, season, episode):
         if not isinstance(f.get('episode'), int) or f.get('episode', 0) <= 0:
             m = rx.search(f.get('label', '') or '')            # nincs részszám-adat: a címből (S01E05, Épisode 5…)
             if m and int(m.group(1) or m.group(2)) == episode + 1:
-                by_label.append(f.get('file'))
+                by_label.append(hit(f, season, episode + 1))
             continue
         ep = f.get('episode') if isinstance(f.get('episode'), int) else -1
         sn = f.get('season') if isinstance(f.get('season'), int) else -1
@@ -1593,9 +1619,9 @@ def _next_episode_file(container, season, episode):
             continue
         same = season is None or sn in (-1, 0, season)
         if same and ep == episode + 1:
-            return f.get('file')
+            return hit(f, season if season is not None else (sn if sn > 0 else None), ep)
         if season is not None and sn == season + 1 and ep == 1:
-            best = f.get('file')
+            best = hit(f, sn, ep)
     if not best and len(by_label) == 1:
         best = by_label[0]
     return best
@@ -1608,10 +1634,11 @@ def prefetch_next_any(a, it, roots, cur):
     container = it.get('container', '')
     if not any(x in container for x in PREFETCH_ADDONS):
         return
-    nxt = _next_episode_file(container, cur.get('season'), int(cur['episode']))
-    if not nxt:
+    info = _next_episode_file(container, cur.get('season'), int(cur['episode']))
+    if not info or not info['file']:
         log('előfordítás: nincs következő rész a mappában')
         return
+    nxt = info['file']
     import forras
     import forditas
     if 'plugin.video.rtsplaytvhu' in nxt or 'plugin.video.rsiplaytvhu' in nxt:
@@ -1667,6 +1694,10 @@ def prefetch_next_any(a, it, roots, cur):
     for k in ('series', 'season', 'episode', 'title'):
         if not src.get(k) and prop.get(k) not in (None, '', -1):
             src[k] = prop.get(k)
+    if prop.get('kind') == 'dr' and not src.get('episode'):
+        # a DR kiegészítő nem mondja meg, melyik részt jelenti: a lista adataiból tudjuk. A címet ugyanúgy
+        # használjuk sorozatnévnek, mint lejátszáskor, hogy a közös tárban is ugyanoda kerüljön.
+        src.update(season=info['season'], episode=info['episode'], series=src.get('series') or info['title'])
     _prefetch_translate(a, roots, cur, src)
 
 
@@ -1690,9 +1721,11 @@ def _prefetch_translate(a, roots, cur, src):
     if src.get('season') is None:
         src['season'] = cur.get('season')
     if not src.get('episode'):
+        log('előfordítás: a következő rész száma ismeretlen, kihagyom')
         return
     if existing_translation(src):
-        return                                               # már megvan
+        log('előfordítás: a következő résznek már van magyar felirata')
+        return
     series = all_series_dirs(roots) if roots else {}
     paths = match_series(series, [src.get('series', '')])
     if paths:
