@@ -425,6 +425,10 @@ def marks(v, own):
     return '  ' + grey('(%s)' % ', '.join(out)) if out else ''
 
 
+def title_menu(vid):
+    return [('Eredeti cím a feliratkereséshez…', 'RunPlugin(%s)' % url_for(m='cim', id=vid))]
+
+
 def add_entry(v, own=None, show=''):
     """Egy katalóguselem: sorozat, alkategória vagy sor → mappa; film/rész → lejátszható."""
     vid, title = text(v.get('id')), raw_title(v)
@@ -438,7 +442,7 @@ def add_entry(v, own=None, show=''):
         return True
     th, fa, po = art_of(v)
     if v.get('content_type') == 'serie':
-        add_item(title, url_for(m='series', id=vid), plot_of(v), th, fa, po)
+        add_item(title, url_for(m='series', id=vid), plot_of(v), th, fa, po, cm=title_menu(vid))
         return True
     if v.get('content_type') != 'vod':
         return False
@@ -450,7 +454,8 @@ def add_entry(v, own=None, show=''):
     if captions(v):
         label += '  ' + grey('[felirat]')
     add_item(label + marks(v, own), url_for(m='play', id=vid, s=show), plot_of(v), th, fa, po, folder=False, playable=True,
-             info={'show': show, 'season': season, 'episode': ep, 'duration': duration(v)})
+             info={'show': show, 'season': season, 'episode': ep, 'duration': duration(v)},
+             cm=title_menu(text(v.get('serie_id')) or vid))
     return True
 
 
@@ -672,6 +677,73 @@ def search_episodes(q, offset=0):
     end('episodes')
 
 
+# ---------------------------------------------------------------- nemzetközi cím a feliratkeresőknek
+def tmdb_key():
+    """Saját kulcs, vagy a Hol nézhetem?, illetve a Magyar Stream Gyűjtő beállításaiból."""
+    k = (ADDON.getSetting('tmdb_key') or '').strip()
+    for aid in ('plugin.video.holnezhetem', 'plugin.video.magyarstream'):
+        if not k:
+            try:
+                k = (xbmcaddon.Addon(aid).getSetting('tmdb_key') or '').strip()
+            except Exception:
+                pass
+    return k
+
+
+def tmdb_get(path, **params):
+    params['api_key'] = tmdb_key()
+    url = 'https://api.themoviedb.org/3%s?%s' % (path, urllib.parse.urlencode(params))
+    req = urllib.request.Request(url, headers={'User-Agent': 'Kodi hrtihu', 'Accept': 'application/json'})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def intl_title(v, tv):
+    """A sorozat vagy film nemzetközi címe: kézzel megadott, tárolt vagy most kikeresett; {} ha nincs."""
+    vid = text(v.get('id'))
+    p = v.get('properties') or {}
+    import cimek
+    store = load_json('cimek.json', {}) or {}
+    e = store.get(vid) or {}
+    if e.get('kezi'):
+        return {'cim': e['kezi']}
+    if 't' in e and 0 <= time.time() - e['t'] < (60 if e.get('cim') else 7) * 86400:
+        return e if e.get('cim') else {}
+    if ADDON.getSetting('intl') == 'false' or not tmdb_key() or 'HR' in cimek.countries(text(p.get('country_of_origin'))):
+        return {}
+    try:
+        kind = 'tv' if tv else 'movie'
+        lst = load_json('tmdb_%s.json' % kind, {}) or {}
+        if not 0 <= time.time() - lst.get('t', 0) < 7 * 86400:
+            lst = {'t': time.time(), 'lista': cimek.hrti_list(tmdb_get, kind)}
+            save_json('tmdb_%s.json' % kind, lst)
+        got = cimek.find(tmdb_get, lst['lista'], raw_title(v), text(p.get('country_of_origin')), number(p.get('year')), tv)
+    except Exception as ex:
+        log('TMDb: %s' % type(ex).__name__, xbmc.LOGWARNING)          # a címben kulcs van: nem írjuk ki
+        return {}
+    store = load_json('cimek.json', {}) or {}
+    store[vid] = dict(got or {}, t=time.time())
+    save_json('cimek.json', store)
+    log('nemzetközi cím: %s -> %s' % (raw_title(v), (got or {}).get('cim') or 'nincs biztos találat'))
+    return got or {}
+
+
+def edit_title(vid):
+    """Kézi cím megadása (helyi menü); üresen hagyva újra magától keres."""
+    store = load_json('cimek.json', {}) or {}
+    now = store.get(vid) or {}
+    new = xbmcgui.Dialog().input('Eredeti vagy angol cím (üresen: automatikus)', defaultt=now.get('kezi') or now.get('cim') or '')
+    new = (new or '').strip()
+    if new == (now.get('kezi') or now.get('cim') or '') and new:
+        return
+    if new:
+        store[vid] = {'kezi': new}
+    else:
+        store.pop(vid, None)
+    save_json('cimek.json', store)
+    notify('A feliratkereső ezt a címet kapja: %s' % new if new else 'A címet ezután magától keresi')
+
+
 # ---------------------------------------------------------------- lejátszás
 def save_srt(key, srt):
     folder = xbmcvfs.translatePath(SUB_DIR)
@@ -749,11 +821,15 @@ def play(vid, show=''):
     v = (catalog('/video_id/%s/include_listings/none' % vid).get('video') or [{}])[0]
     name, season, ep = parse_title(raw_title(v))
     sid = text(v.get('serie_id'))
-    if ep and not show and sid:
+    cc, main = captions(v), v
+    look = not cc and not PREFETCH and not v.get('audio_only')        # nincs horvát felirat: a feliratkereső segíthet
+    if ep and sid and (look or not show):
         try:
-            show = raw_title((catalog('/video_id/%s/include_listings/none' % sid).get('video') or [{}])[0])
+            main = (catalog('/video_id/%s/include_listings/none' % sid).get('video') or [{}])[0]
+            show = show or raw_title(main)
         except Exception as e:
             log('sorozatcím: %r' % e, xbmc.LOGWARNING)
+            look = False
     title = (episode_name(name, show) or name) if ep else name
     url, drm, kind = '', {}, 'mpd'
     if not PREFETCH:
@@ -766,14 +842,23 @@ def play(vid, show=''):
     tag = li.getVideoInfoTag()
     tag.setTitle(title)
     tag.setPlot(plot_of(v))
+    intl = intl_title(main, bool(ep)) if look and (ep or not sid) else {}
+    if not ep and intl:
+        tag.setMediaType('movie')
+        tag.setOriginalTitle(intl['cim'])
+        if number(intl.get('ev')):
+            tag.setYear(number(intl['ev']))
+        if intl.get('imdb'):
+            tag.setUniqueIDs({'imdb': intl['imdb'], 'tmdb': str(intl['id'])}, 'imdb')
     if ep:
         tag.setMediaType('episode')
-        tag.setTvShowTitle(show)
+        # sorozatnál csak a cím, évad, rész megy: a sorozat azonosítóját a keresők a részének vennék
+        tag.setTvShowTitle(intl.get('cim') or show)
         tag.setSeason(season)
         tag.setEpisode(ep)
     if ADDON.getSetting('subs') != 'false':
         import mpdsub
-        for c in captions(v)[:2]:
+        for c in cc[:2]:
             try:
                 cues = mpdsub.vtt_cues(request(c['file'], raw=True).decode('utf-8-sig', 'replace').replace('\r\n', '\n'))
                 if cues:
@@ -904,6 +989,8 @@ def run(argv):
             do_login()
         elif m == 'logout':
             do_logout()
+        elif m == 'cim':
+            edit_title(p['id'])
         elif m == 'debug':
             show_debug()
         elif m == 'reset':
@@ -926,7 +1013,7 @@ def run(argv):
             pass
         if m in ('play', 'playlive'):
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'reset', 'login', 'logout'):
+        elif m not in ('hist_del', 'hist_clear', 'noop', 'debug', 'reset', 'login', 'logout', 'cim'):
             log(tb, xbmc.LOGERROR)
             add_item('[COLOR red]Hiba: %s[/COLOR]' % str(e)[:120], url_for(m='debug'), tb[-1500:], folder=False)
             end()

@@ -7,6 +7,8 @@
   </category>
   <category label="Lejátszás">
     <setting id="subs" type="bool" label="Horvát felirat betöltése (a magyar fordításhoz kell)" default="true"/>
+    <setting id="intl" type="bool" label="Nemzetközi cím átadása a feliratkeresőknek (OpenSubtitles)" default="true"/>
+    <setting id="tmdb_key" type="text" label="TMDb-kulcs (üresen: a Hol nézhetem? vagy a Magyar Stream Gyűjtőé)" option="hidden" default="" visible="eq(-1,true)"/>
     <setting id="jelzes" type="bool" label="Jelezze a listában, ami most nem nézhető (VPN vagy fiók kell)" default="true"/>
     <setting id="debug" type="action" label="Az utolsó lejátszás adatai (hibakereséshez)" action="RunPlugin(plugin://plugin.video.hrtihu/?m=debug)"/>
     <setting id="reset" type="action" label="Tárolt adatok törlése (a belépés megmarad)" action="RunPlugin(plugin://plugin.video.hrtihu/?m=reset)"/>
