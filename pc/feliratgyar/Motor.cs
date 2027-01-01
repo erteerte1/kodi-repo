@@ -537,11 +537,11 @@ namespace Feliratgyar
             { "sl", "slv" }, { "hr", "hrv" }, { "sr", "srp" }, { "ro", "rum|ron" }, { "sv", "swe" }, { "da", "dan" }, { "no", "nor|nob" }, { "fi", "fin" }, { "is", "ice|isl" }, { "ru", "rus" }, { "uk", "ukr" }, { "hu", "hun" } };
 
         /// Saját videó- vagy hangfájl leirata; nyelv: kétbetűs kód, üres = a Whisper ismeri fel.
-        public string Fajl(string ut, string nyelv)
+        public string Fajl(string ut, string nyelv, string nev = "")
         {
             if (!File.Exists(ut)) throw new Hiba("Nem találom a fájlt: " + ut);
             if (!File.Exists(B.Ffmpeg)) throw new Hiba("Nem találom az ffmpeg.exe-t (Beállítások).");
-            var m = new Musor { Cim = Path.GetFileNameWithoutExtension(ut), Hang = ut, Nyelv = nyelv, Helyi = true };
+            var m = new Musor { Cim = nev != "" ? nev : Path.GetFileNameWithoutExtension(ut), Hang = ut, Nyelv = nyelv, Helyi = true };
             var inf = new FileInfo(ut); m.Valtozat = inf.Length + "|" + inf.LastWriteTimeUtc.Ticks;
             using (var h = SHA1.Create()) m.Id = "f" + string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes(ut)).Take(8).Select(x => x.ToString("x2")));
             var savok = new List<string>(); string v; double hossz = 0;

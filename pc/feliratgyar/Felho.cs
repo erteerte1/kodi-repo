@@ -34,6 +34,16 @@ namespace Feliratgyar
             Resz = new Regex(@"(?:episodio|episode|puntata|parte|folge|rész|resz|(?<![a-z])ep|(?<![a-z])e)\s*[ ._-]?\s*(\d{1,3})(?!\d)", I),
             Evad = new Regex(@"(?:stagione|season|staffel|évad|evad|serie|(?<![a-z])s)\s*[ ._-]?\s*(\d{1,2})(?!\d)", I), Elol = new Regex(@"(\d{1,2})\.?\s*(?:évad|evad|staffel|stagione)", I),
             Szemet = new Regex(@"[\[(]?(?<![a-z0-9])(?:(?:19|20)\d\d(?!\d)|\d{3,4}[pi](?![a-z])|web|webrip|web-?dl|hdtv|bluray|brrip|dvdrip|x26[45]|h\.?26[45]|hevc|ita|eng|aac|ac3|raiplay|mediaset)(?![a-z0-9]).*$", I);
+        // „[S2E11] Squadra Mobile - Puntate intere Undicesima puntata”: a letöltött Mediaset-fájlok nevében elöl áll a rész, utána a sorozat
+        static readonly Regex Toldalek = new Regex(@"\s*[-–|:_]*\s*(?<![a-z])(?:puntat[ae]\s+inter[ae]|episodi[oa]?\s+(?:completi|completo|interi|intero)|(?:prima|seconda|terza|quarta|quinta|sesta|settima|ottava|nona|decima|\w+esima|ultima)\s+puntata|(?:puntata|episodio)\s*\d+).*$", I);
+        static string Mediaset(string t, Match m)
+        {
+            string u = t.Substring(m.Index + m.Length); var z = Regex.Match(u, @"^\s*[\])]"); string v = Toldalek.Replace(u, "");
+            if (!z.Success && v == u) return "";                   // „S01E03 - A rész címe”: itt a sorozat a mappa neve
+            v = v.TrimStart(' ', ']', ')', '-', '–', '_', '.');
+            if (v.Length > 0 && !Toldalek.IsMatch(u)) v = Regex.Split(v, @"\s+[-–]\s+")[0];
+            return Tiszta(v);
+        }
         static string Tiszta(string s)
         {
             s = Regex.Replace(Regex.Replace(s, @"[._]+", " "), @"\s+", " ").Trim(' ', '-', '–', '(', '[', ',');
@@ -59,6 +69,7 @@ namespace Feliratgyar
             if (resz == 0) { evad = 0; cim = Tiszta(t); return; }
             if (evad == 0) evad = 1;
             cim = Tiszta(elotte);
+            if (m != null && Slug(cim).Length < 2) cim = Mediaset(t, m);
             if (Slug(cim).Length < 2) { cim = Tiszta(Elol.Replace(Evad.Replace(mappa, ""), "")); if (Slug(cim).Length < 2) cim = Tiszta(felette); }
         }
     }
