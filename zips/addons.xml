@@ -132,7 +132,7 @@
   </extension>
 </addon>
 
-<addon id="plugin.video.drnuhu" version="7.3.0+hu.3" name="DR TV (VPN)" provider-name="TermeHansen">
+<addon id="plugin.video.drnuhu" version="7.3.0+hu.4" name="DR TV (VPN)" provider-name="TermeHansen">
     <requires>
     <import addon="script.vpnvalto" version="1.2.1"/>
         <import addon="xbmc.python" version="3.0.1"/>
@@ -166,7 +166,7 @@
             <screenshot>resources/media/screenshot3.jpg</screenshot>
             <screenshot>resources/media/screenshot4.jpg</screenshot>
        </assets>
-       <news>7.3.0+hu.3: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 7.3.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
+       <news>7.3.0+hu.4: új beállítás (Lejátszás): csak a kiválasztott rész induljon el – megszakadás után nem ugrik a következő részre; alapból be van kapcsolva, kikapcsolható. 7.3.0+hu.3: leírások magyarul: a műsorok ismertetőjét a Google Fordító magyarra fordítja, és megjegyzi (a beállításokban kikapcsolható). 7.3.0+hu.2: a Magyar felirat előfordításához (lejátszás nélküli feliratátadás). 7.3.0+hu.1: saját azonosítójú példány automatikus VPN-váltással – megnyitáskor magától dán szerverre kapcsol (VPN-váltó, OpenVPN); a beállításokban kikapcsolható.
 [B]Version 7.3.0 - 2026-11-27[/B]
         - Move to DR's new drtv-platform API. The old host's editorial lists
           were frozen, so "Nye programmer" and the other front page rows
@@ -1106,7 +1106,7 @@ v2.1.0 (2022-06-01)
   </extension>
 </addon>
 
-<addon id="service.kovetkezoresz" name="Következő rész automatikusan" version="1.4.1" provider-name="Tamás">
+<addon id="service.kovetkezoresz" name="Következő rész automatikusan" version="1.4.2" provider-name="Tamás">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -1115,7 +1115,7 @@ v2.1.0 (2022-06-01)
     <summary lang="hu_HU">Egy rész végén elindítja a következőt (minden saját sorozatos bővítményben)</summary>
     <description lang="hu_HU">Ha egy sorozatrész a végéig lement, a saját sorozatos bővítményekben (RaiPlay, Mediaset, DR, NRK, SVT, RÚV, Yle, iVysílání, ZDF, ARD, ARTE, france.tv, TF1+, svájci, lengyel, szlovák, szlovén, román, szerb és vajdasági adók) automatikusan elindítja a következő részt. A vége előtt értesít; ha nem kéred, állítsd le a lejátszást (Stop), akkor nem indul a következő. A Kodi saját beállításait nem változtatja meg. Bővítményenként kapcsolható.</description>
     <summary lang="en_GB">Plays the next episode automatically in Tamás's public-TV add-ons</summary>
-    <news>1.4.1: csak akkor indítja a következő részt, ha a mostani tényleg a végéig lement; ha az adás megszakad, megáll és szól (eddig ilyenkor egymás után elindította a többi részt). 1.4.0: ERTFLIX (görög) is. 1.3.0: HRTi (horvát) is. 1.2.0: BBC iPlayer, RTÉ Player és ORF ON is. 1.1.0: az összes saját sorozatos bővítménnyel működik (RaiPlay, Mediaset, ZDF, ARD, ARTE, france.tv, TF1+, svájci, lengyel, szlovák, szlovén, román, szerb, vajdasági is); bővítményenként kikapcsolható. 1.0.0: első kiadás.</news>
+    <news>1.4.2: akkor sem lép tovább, ha a megszakadt adás hamis, pár másodperces hosszt jelent; figyelembe veszi a DR TV új „Csak a kiválasztott rész induljon el” beállítását. 1.4.1: csak akkor indítja a következő részt, ha a mostani tényleg a végéig lement; ha az adás megszakad, megáll és szól (eddig ilyenkor egymás után elindította a többi részt). 1.4.0: ERTFLIX (görög) is. 1.3.0: HRTi (horvát) is. 1.2.0: BBC iPlayer, RTÉ Player és ORF ON is. 1.1.0: az összes saját sorozatos bővítménnyel működik (RaiPlay, Mediaset, ZDF, ARD, ARTE, france.tv, TF1+, svájci, lengyel, szlovák, szlovén, román, szerb, vajdasági is); bővítményenként kikapcsolható. 1.0.0: első kiadás.</news>
     <platform>all</platform>
     <assets><icon>icon.png</icon></assets>
   </extension>

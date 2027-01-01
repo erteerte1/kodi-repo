@@ -113,7 +113,14 @@ class Figyelo(xbmc.Player):
     def enabled(self, container):
         m = re.match(r'plugin://([^/?]+)', container or '')
         aid = m.group(1) if m else ''
-        return aid in ADDONS and ADDON.getSetting(aid) != 'false'
+        if aid not in ADDONS or ADDON.getSetting(aid) == 'false':
+            return False
+        if aid == 'plugin.video.drnuhu':                 # a DR saját kapcsolója: csak a kiválasztott rész induljon el
+            try:
+                return xbmcaddon.Addon(aid).getSetting('csak_ez_a_resz') != 'true'
+            except Exception:
+                pass
+        return True
 
     def onAVStarted(self):
         self.warned, self.nxt = False, None
@@ -153,7 +160,7 @@ class Figyelo(xbmc.Player):
         if self.total <= 0:                              # ismeretlen hossz
             return self.played >= 300
         lead = to_int(ADDON.getSetting('elore')) or 20
-        return self.total - self.pos <= max(30, lead + 10) and self.played >= min(60, self.total / 2)
+        return self.total - self.pos <= max(30, lead + 10) and self.played >= 60   # hamis, pár másodperces hossznál sem
 
     def near_end(self):
         if not self.cur or self.warned:

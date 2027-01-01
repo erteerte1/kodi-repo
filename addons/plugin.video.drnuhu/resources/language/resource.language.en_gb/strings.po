@@ -376,3 +376,11 @@ msgstr ""
 msgctxt "#30993"
 msgid "Műsorleírások fordítása magyarra (Google Fordító, ingyenes)"
 msgstr ""
+
+msgctxt "#30994"
+msgid "Lejátszás"
+msgstr ""
+
+msgctxt "#30995"
+msgid "Csak a kiválasztott rész induljon el (megszakadás után és a rész végén sem indul másik)"
+msgstr ""

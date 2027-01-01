@@ -243,6 +243,14 @@
 		</group>
   </category>
 
+  <category id="lejatszas" label="30994">
+    <group id="1">
+      <setting id="csak_ez_a_resz" label="30995" type="boolean">
+        <level>0</level> <default>true</default> <control type="toggle"/>
+      </setting>
+    </group>
+  </category>
+
   <category id="leirasok" label="30992">
     <group id="1">
       <setting id="leiras_hu" label="30993" type="boolean">

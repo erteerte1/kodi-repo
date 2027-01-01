@@ -24,6 +24,8 @@ if len(sys.argv) > 2 and 'mfprefetch=1' in str(sys.argv[2]):
 
 # Start of Module
 if __name__ == "__main__":
+    from resources.lib import egyresz
+    egyresz.indul(sys.argv[2] if len(sys.argv) > 2 else '')
     # Automatikus VPN-váltás (VPN-váltó / OpenVPN); a beállításokban kikapcsolható
     try:
         import vpnvalto
