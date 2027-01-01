@@ -1145,6 +1145,8 @@ def translate_if_possible(player, token, state, a, info, roots, paths, again=Fal
         src['title'] = src.get('title') or info['title'] or (info['titles'] or ['felirat'])[0]
     if not src.get('about'):
         src['about'] = it.get('plot') or ''
+    import torles
+    torles.remember_item(it, src)
     done = existing_translation(src)
     if again:
         if not redo_blocked(done):
@@ -1187,6 +1189,8 @@ def prefetch_after(a, token, state, roots, info):
     cur = {'series': prop.get('series') or info['show'] or (info['titles'] or [''])[0],
            'season': prop.get('season') if prop.get('season') is not None else info['season'],
            'episode': prop.get('episode') or info['episode'], 'kind': kind}
+    import torles
+    torles.remember_item(it, cur)
     start_prefetch(a, kind, it, roots, cur)
 
 
@@ -1794,6 +1798,9 @@ def prefetch_next_any(a, it, roots, cur):
         # a DR kiegészítő nem mondja meg, melyik részt jelenti: a lista adataiból tudjuk. A címet ugyanúgy
         # használjuk sorozatnévnek, mint lejátszáskor, hogy a közös tárban is ugyanoda kerüljön.
         src.update(season=info['season'], episode=info['episode'], series=src.get('series') or info['title'])
+    import torles
+    if src.get('series') and src.get('episode'):
+        torles.remember(nxt, src)
     _prefetch_translate(a, roots, cur, src)
 
 
