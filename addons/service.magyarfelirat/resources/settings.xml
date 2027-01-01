@@ -78,8 +78,30 @@
     <setting id="proof" type="bool" label="32098" default="false"/>
     <setting type="lsep" label="32032"/>
     <setting id="model" type="text" label="32033" default=""/>
+  </category>
+  <category label="32105">
     <setting id="prefetch" type="bool" label="32034" default="true"/>
     <setting id="prefetch_all" type="bool" label="32074" default="false"/>
+    <setting type="lsep" label="32106"/>
+    <setting id="pf_mediaset" type="bool" label="32024" default="true" visible="eq(-2,true)"/>
+    <setting id="pf_ivysilani" type="bool" label="32040" default="true" visible="eq(-3,true)"/>
+    <setting id="pf_stvr" type="bool" label="32042" default="true" visible="eq(-4,true)"/>
+    <setting id="pf_tf1" type="bool" label="32045" default="true" visible="eq(-5,true)"/>
+    <setting id="pf_srgssr" type="bool" label="32047" default="true" visible="eq(-6,true)"/>
+    <setting id="pf_tvp" type="bool" label="32052" default="true" visible="eq(-7,true)"/>
+    <setting id="pf_francetv" type="bool" label="32056" default="true" visible="eq(-8,true)"/>
+    <setting id="pf_dr" type="bool" label="32058" default="false" visible="eq(-9,true)"/>
+    <setting id="pf_svt" type="bool" label="32060" default="true" visible="eq(-10,true)"/>
+    <setting id="pf_ruv" type="bool" label="32062" default="true" visible="eq(-11,true)"/>
+    <setting id="pf_nrk" type="bool" label="32064" default="true" visible="eq(-12,true)"/>
+    <setting id="pf_rtvslo" type="bool" label="32067" default="true" visible="eq(-13,true)"/>
+    <setting id="pf_yle" type="bool" label="32069" default="true" visible="eq(-14,true)"/>
+    <setting id="pf_tvr" type="bool" label="32071" default="true" visible="eq(-15,true)"/>
+    <setting id="pf_bbc" type="bool" label="32075" default="true" visible="eq(-16,true)"/>
+    <setting id="pf_rte" type="bool" label="32077" default="true" visible="eq(-17,true)"/>
+    <setting id="pf_orf" type="bool" label="32079" default="true" visible="eq(-18,true)"/>
+    <setting id="pf_hrt" type="bool" label="32101" default="true" visible="eq(-19,true)"/>
+    <setting id="pf_ertflix" type="bool" label="32103" default="true" visible="eq(-20,true)"/>
   </category>
   <category label="32081">
     <setting type="lsep" label="32082"/>

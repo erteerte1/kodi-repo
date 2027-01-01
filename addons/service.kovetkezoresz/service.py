@@ -94,6 +94,10 @@ class Figyelo(xbmc.Player):
         self.cur = None         # a most játszott rész (ha a figyelt bővítményből jön)
         self.nxt = None
         self.warned = False
+        self.reset()
+
+    def reset(self):
+        self.total = self.pos = self.played = 0.0
 
     # -- a listában kijelölt elem követése (a lejátszás indulása előtt)
     def track(self):
@@ -113,6 +117,7 @@ class Figyelo(xbmc.Player):
 
     def onAVStarted(self):
         self.warned, self.nxt = False, None
+        self.reset()
         if self.cur and self.cur.get('chained'):          # mi indítottuk: a láncot folytatjuk
             self.cur['chained'] = False
             return
@@ -131,6 +136,24 @@ class Figyelo(xbmc.Player):
 
     def onPlayBackError(self):
         self.cur, self.nxt = None, None
+
+    def measure(self):
+        """Másodpercenként: hol tart a rész, és ténylegesen mennyi ment le belőle (a tekerés nem számít)."""
+        try:
+            total, pos = self.getTotalTime(), self.getTime()
+        except Exception:
+            return
+        if 0 < pos - self.pos < 5:
+            self.played += pos - self.pos
+        self.total, self.pos = total, pos
+
+    def finished(self):
+        """Tényleg a végéig ment-e. A Kodi a megszakadt adást is „véget ért” jelzéssel zárja, és olyankor
+        egymás után elindulna az összes többi rész is."""
+        if self.total <= 0:                              # ismeretlen hossz
+            return self.played >= 300
+        lead = to_int(ADDON.getSetting('elore')) or 20
+        return self.total - self.pos <= max(30, lead + 10) and self.played >= min(60, self.total / 2)
 
     def near_end(self):
         if not self.cur or self.warned:
@@ -154,6 +177,13 @@ class Figyelo(xbmc.Player):
     def onPlayBackEnded(self):
         if not self.cur:
             return
+        if not self.finished():
+            log('a rész nem ment végig (%.0f / %.0f mp, lement: %.0f mp), nem indítom a következőt'
+                % (self.pos, self.total, self.played))
+            self.cur, self.nxt = None, None
+            xbmcgui.Dialog().notification('Következő rész', 'A lejátszás megszakadt, nem léptem tovább',
+                                          xbmcgui.NOTIFICATION_INFO, 7000)
+            return
         nxt = self.nxt or next_episode(self.cur['container'], self.cur['season'], self.cur['episode'])
         if not nxt:
             self.cur = None
@@ -174,6 +204,7 @@ def main():
     while not mon.abortRequested():
         try:
             if p.isPlayingVideo():
+                p.measure()
                 p.near_end()
             else:
                 p.track()

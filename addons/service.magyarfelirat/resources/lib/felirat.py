@@ -1165,7 +1165,12 @@ def start_prefetch(a, kind, it, roots, cur):
     if kind == 'raiplay' and sbool(a, 'prefetch', True):
         prefetch_next(a, it, roots)
     elif kind != 'raiplay' and sbool(a, 'prefetch_all', False):
-        prefetch_next_any(a, it, roots, cur)
+        # csatornánként külön kapcsolható; a DR alapból ki van kapcsolva, mert minden rész dán feliratát ugyanabba
+        # a fájlba menti, és az előfordítás felülírhatja az épp nézett részét
+        if sbool(a, 'pf_%s' % kind, kind != 'dr'):
+            prefetch_next_any(a, it, roots, cur)
+        else:
+            log('előfordítás: ennél a csatornánál ki van kapcsolva (%s)' % kind)
 
 
 def prefetch_after(a, token, state, roots, info):
